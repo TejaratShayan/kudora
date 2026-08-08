@@ -113,7 +113,19 @@ export interface WalletDto {
   givingBalance: number;
   /** Never expires. Rendered as a jade BAR, always. */
   earnedBalance: number;
-  /** Reserved by open redemptions. spendable = earnedBalance - heldBalance. */
+  /**
+   * DISPLAY ONLY — the sum of currently-open redemption holds.
+   *
+   * DO NOT SUBTRACT THIS TO WORK OUT WHAT SOMEBODY CAN AFFORD. A hold is posted to
+   * the ledger as a REDEEM_HOLD that debits `earnedBalance` directly, so the coins
+   * have already left by the time this number is non-zero. Subtracting it again
+   * charges the same voucher twice and under-reports the balance.
+   *
+   *     spendable === earnedBalance
+   *
+   * This field exists so a profile can say "45ᵏ is tied up in an open voucher",
+   * which is a different sentence from "you have 45ᵏ less".
+   */
   heldBalance: number;
   lifetimeGiven: number;
   lifetimeEarned: number;
@@ -228,6 +240,43 @@ export interface RewardDto {
   sortOrder: number;
   /** Null when nobody has attributed it to a supplier yet. */
   vendorId: string | null;
+}
+
+/* ── Rewards admin (feature 5) ───────────────────────────────────────────── */
+
+/**
+ * A reward as the catalogue admin sees one.
+ *
+ * Two fields here are absent from the storefront shape on purpose:
+ * `visibleToDepartmentIds` tells a reader which teams get perks they do not, and
+ * `lowStockAt` is an operational threshold. Neither belongs on a page every employee
+ * loads.
+ */
+export interface AdminRewardDto extends RewardDto {
+  lowStockAt: number | null;
+  visibleToDepartmentIds: string[];
+  vendor: { id: string; slug: string; name: I18nText; isActive: boolean } | null;
+  _count: { redemptions: number };
+}
+
+export interface UpdateRewardInput {
+  title?: I18nText;
+  description?: I18nText;
+  cost?: number;
+  isActive?: boolean;
+  requiresApproval?: boolean;
+  dailyLimitPerUser?: number | null;
+  voucherTtlMinutes?: number | null;
+  lowStockAt?: number | null;
+  etaDays?: number | null;
+  sortOrder?: number;
+  vendorId?: string | null;
+}
+
+/** A DELTA, never a value — see the note on the endpoint. */
+export interface AdjustStockInput {
+  delta: number;
+  reason: string;
 }
 
 /* ── Vendors (feature 1) ─────────────────────────────────────────────────── */

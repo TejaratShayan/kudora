@@ -1,5 +1,7 @@
 import type { KudoraApi } from '../client';
 import type {
+  AdjustStockInput,
+  AdminRewardDto,
   AdminTagDto,
   AdminVendorDto,
   AllowanceBundle,
@@ -16,6 +18,7 @@ import type {
   RewardDto,
   SettingsBundle,
   TagDto,
+  UpdateRewardInput,
   UpdateTagInput,
   UpdateVendorInput,
   UserBadgeDto,
@@ -183,6 +186,24 @@ export const httpClient: KudoraApi = {
 
   clearAllowanceOverride: (userId: string) =>
     request<void>(`/admin/allowance/overrides/${userId}`, { method: 'DELETE' }),
+
+  getAdminRewards: () => request<AdminRewardDto[]>('/admin/rewards'),
+
+  updateAdminReward: (id: string, input: UpdateRewardInput) =>
+    request<AdminRewardDto>(`/admin/rewards/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify(input),
+    }),
+
+  adjustRewardStock: (id: string, input: AdjustStockInput) =>
+    request<{ id: string; stock: number | null }>(`/admin/rewards/${id}/stock`, {
+      method: 'POST',
+      body: JSON.stringify(input),
+    }),
+
+  // POST, not DELETE: nothing is deleted, and the verb should not suggest otherwise.
+  retireAdminReward: (id: string) =>
+    request<AdminRewardDto>(`/admin/rewards/${id}/retire`, { method: 'POST' }),
 
   getAdminVendors: () => request<AdminVendorDto[]>('/admin/vendors'),
 

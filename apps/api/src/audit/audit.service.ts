@@ -50,6 +50,11 @@ export const AUDIT_ACTIONS = {
   vendorRetired: 'admin.vendor.retired',
   vendorDeleted: 'admin.vendor.deleted',
   vendorRewardsAssigned: 'admin.vendor.rewards_assigned',
+  /** Feature 5 — the catalogue. Stock is separate: it moves far more often. */
+  rewardCreated: 'admin.reward.created',
+  rewardChanged: 'admin.reward.changed',
+  rewardRetired: 'admin.reward.retired',
+  rewardStockAdjusted: 'admin.reward.stock_adjusted',
   tagCreated: 'admin.tag.created',
   tagChanged: 'admin.tag.changed',
   tagDeactivated: 'admin.tag.deactivated',

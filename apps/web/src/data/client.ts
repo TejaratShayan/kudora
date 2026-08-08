@@ -1,4 +1,6 @@
 import type {
+  AdjustStockInput,
+  AdminRewardDto,
   AdminTagDto,
   AdminVendorDto,
   AllowanceBundle,
@@ -15,6 +17,7 @@ import type {
   RewardDto,
   SettingsBundle,
   TagDto,
+  UpdateRewardInput,
   UpdateTagInput,
   UpdateVendorInput,
   UserBadgeDto,
@@ -77,6 +80,11 @@ export interface KudoraApi {
     reason: string;
   }): Promise<AllowanceOverrideDto>;
   clearAllowanceOverride(userId: string): Promise<void>;
+
+  getAdminRewards(): Promise<AdminRewardDto[]>;
+  updateAdminReward(id: string, input: UpdateRewardInput): Promise<AdminRewardDto>;
+  adjustRewardStock(id: string, input: AdjustStockInput): Promise<{ id: string; stock: number | null }>;
+  retireAdminReward(id: string): Promise<AdminRewardDto>;
 
   getAdminVendors(): Promise<AdminVendorDto[]>;
   updateAdminVendor(id: string, input: UpdateVendorInput): Promise<AdminVendorDto>;

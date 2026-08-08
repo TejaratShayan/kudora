@@ -32,6 +32,7 @@ import { QueueModule } from './queue/queue.module.js';
 import { RedisModule } from './redis/redis.module.js';
 import { SettingsModule } from './settings/settings.module.js';
 import { LdapSyncModule } from './sync/ldap-sync.module.js';
+import { RewardsModule } from './rewards/rewards.module.js';
 import { VendorsModule } from './vendors/vendors.module.js';
 
 @Module({
@@ -98,6 +99,7 @@ import { VendorsModule } from './vendors/vendors.module.js';
     PrismaModule,
     CelebrationsModule,
     RecognitionsModule,
+    RewardsModule,
     VendorsModule,
     RedisModule,
     SettingsModule,

@@ -104,7 +104,8 @@ export function Header() {
           <HeaderWallet
             total={me.period.defaultAmount}
             remaining={me.wallet.givingBalance}
-            earned={me.wallet.earnedBalance - me.wallet.heldBalance}
+            // Not minus heldBalance: a hold already debited the earned wallet.
+            earned={me.wallet.earnedBalance}
             closesAt={me.period.closesAt}
             denomination={me.settings.coinDenomination}
           />

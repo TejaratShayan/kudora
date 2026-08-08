@@ -225,6 +225,24 @@ export const en = {
     forbidden: 'You do not have access to this screen',
     forbiddenBody: 'Company settings are limited to administrators.',
 
+    tabRewards: 'Rewards',
+    rewardsIntro:
+      'Prices apply to new requests only — anything already in the queue keeps the price it was requested at. Stock moves by one at a time, so two people correcting the same number both land.',
+    rewardCost: 'Cost',
+    rewardStock: 'Stock',
+    rewardUnlimited: 'Unlimited',
+    rewardNoVendor: 'No supplier',
+    rewardRedemptions_one: '{{count, number}} redemption',
+    rewardRedemptions_other: '{{count, number}} redemptions',
+    rewardRetire: 'Retire',
+    rewardRetired: 'Retired',
+    rewardShowRetired: 'Show {{count, number}} retired',
+    rewardHideRetired: 'Hide retired',
+    rewardRetireHelp:
+      'Retiring takes a reward out of the store. It is never deleted — every redemption, voucher and wishlist entry keeps pointing at it.',
+    stockIncrease: 'Add one',
+    stockDecrease: 'Remove one',
+    stockManualReason: 'Adjusted by hand from the admin screen',
     tabVendors: 'Suppliers',
     vendorsIntro:
       'The company café is a supplier here, not a special case in the code. Add another counter or an external provider and the storefront gains a filter.',

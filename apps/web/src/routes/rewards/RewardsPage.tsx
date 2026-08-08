@@ -19,10 +19,11 @@ import { formatKudos } from '@/lib/format';
  *
  * Two product rules are visible here rather than buried in the API:
  *
- *  - SPENDABLE is `earnedBalance - heldBalance`. Coins reserved by an open café
- *    voucher are already gone as far as this screen is concerned, because they
- *    are held at issue, not at burn — otherwise one balance could back ten
- *    vouchers.
+ *  - SPENDABLE IS `earnedBalance`, full stop. Coins reserved by an open café
+ *    voucher are held at issue, not at burn — and the hold is a REDEEM_HOLD ledger
+ *    entry that debits `earnedBalance` directly, so they have already left. This
+ *    screen used to subtract `heldBalance` on top of that, charging the same
+ *    voucher twice and telling people they could not afford things they could.
  *  - "Affordable now" is a JADE filter, because affordability is a property of
  *    the earned wallet, and jade means earned everywhere in this app.
  *
@@ -41,7 +42,7 @@ export default function RewardsPage() {
   /** null = every supplier. A vendor id, never a slug — slugs are not switches. */
   const [vendorId, setVendorId] = useState<string | null>(null);
 
-  const spendable = me ? me.wallet.earnedBalance - me.wallet.heldBalance : 0;
+  const spendable = me ? me.wallet.earnedBalance : 0;
 
   if (rewards.isPending) {
     return (

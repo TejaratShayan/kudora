@@ -31,6 +31,9 @@ const PROTECTED = [
   // express the WHERE clause, so a diff would replace it with a full index and
   // quietly change the plan for the queries that run most often.
   'User_people_only_idx',
+  // Partial index behind every storefront read. Same reason as above: Prisma cannot
+  // express `WHERE "isActive"` and would replace it with a full index.
+  'Reward_storefront_idx',
 ];
 
 /** Statements that are always wrong in this codebase. */

@@ -13,6 +13,8 @@ import type {
   MeBundle,
   Page,
   RecognitionDto,
+  AdjustStockInput,
+  UpdateRewardInput,
   UpdateTagInput,
   UpdateVendorInput,
 } from './types';
@@ -43,6 +45,7 @@ export const qk = {
   adminAllowancePreview: (userId: string) => ['admin', 'allowance', 'preview', userId] as const,
   adminTags: ['admin', 'tags'] as const,
   adminVendors: ['admin', 'vendors'] as const,
+  adminRewards: ['admin', 'rewards'] as const,
 };
 
 export function useMe() {
@@ -392,5 +395,49 @@ export function useRetireAdminVendor() {
       void qc.invalidateQueries({ queryKey: qk.adminVendors });
       void qc.invalidateQueries({ queryKey: qk.vendors });
     },
+  });
+}
+
+/* ── rewards admin (feature 5) ────────────────────────────────────────────── */
+
+export function useAdminRewards() {
+  return useQuery({
+    queryKey: qk.adminRewards,
+    queryFn: () => api.getAdminRewards(),
+    ...ADMIN_QUERY_OPTIONS,
+  });
+}
+
+/** Every write here also changes the store, which is a separate cache entry. */
+function invalidateCatalogue(qc: ReturnType<typeof useQueryClient>): void {
+  void qc.invalidateQueries({ queryKey: qk.adminRewards });
+  void qc.invalidateQueries({ queryKey: qk.rewards });
+  // A retired reward changes a vendor's active count, and so its filter chip.
+  void qc.invalidateQueries({ queryKey: qk.vendors });
+}
+
+export function useUpdateAdminReward() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, input }: { id: string; input: UpdateRewardInput }) =>
+      api.updateAdminReward(id, input),
+    onSuccess: () => invalidateCatalogue(qc),
+  });
+}
+
+export function useAdjustRewardStock() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, input }: { id: string; input: AdjustStockInput }) =>
+      api.adjustRewardStock(id, input),
+    onSuccess: () => invalidateCatalogue(qc),
+  });
+}
+
+export function useRetireAdminReward() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => api.retireAdminReward(id),
+    onSuccess: () => invalidateCatalogue(qc),
   });
 }

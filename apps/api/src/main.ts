@@ -149,7 +149,22 @@ async function bootstrap(): Promise<void> {
 
   await app.listen(config.http.port);
 
-  logger.log(`Kudora API listening on ${config.http.apiUrl} (${config.http.nodeEnv})`);
+  /**
+   * The port we ACTUALLY bound, read back from the server rather than echoed from
+   * config.
+   *
+   * `API_URL` is the public address behind the proxy and is frequently not where the
+   * process is listening — running with `API_PORT=3100` printed
+   * "listening on http://localhost:3000" and cost twenty minutes of confusion. A
+   * boot line that can lie about where to reach the service is worse than no boot
+   * line at all.
+   */
+  const address = app.getHttpServer().address() as { port: number } | string | null;
+  const boundPort = typeof address === 'object' && address !== null ? address.port : config.http.port;
+
+  logger.log(
+    `Kudora API listening on port ${boundPort} (${config.http.nodeEnv}), public URL ${config.http.apiUrl}`,
+  );
   logger.log(`OpenAPI at ${config.http.apiUrl}/${GLOBAL_PREFIX}/docs`);
   if (config.auth.devAuthBypass) {
     logger.warn('DEV_AUTH_BYPASS is ON — POST /api/v1/auth/dev-login signs in with no password');

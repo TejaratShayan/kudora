@@ -218,7 +218,14 @@ product it claims to be.
 | 5 — privacy tests | **done** | private recognitions proven not to leak to a third party |
 | 6 — M3 + admin settings | **done** | see ADR-0004; API, UI, 79 new tests |
 | 7 — M2 + vendors | **done** | supplier CRUD, storefront filter, slug regression guard |
-| 8–11 | not started | profiles, rewards admin, redemption queue, surveys |
+| 9 — rewards admin | **done** | storefront read, catalogue CRUD, stock by delta |
+| 8, 10, 11 | not started | profiles, redemption queue, surveys |
+
+Step 9 also closed three pieces of carried-over debt: `spendable` was being computed
+as `earnedBalance - heldBalance` in three places, which double-charged an open
+voucher; the boot log printed the configured URL rather than the port it had actually
+bound; and `Reward` had carried no CHECK constraints since init, which stopped being
+survivable the moment an API could write it.
 
 Step 7 confirmed the gap analysis was right that the café is not special-cased — the
 guard it ships (`test/rewards/no-slug-behaviour.test.ts`) was written to fail first,

@@ -228,6 +228,24 @@ export const fa: Resources = {
     forbidden: 'به این صفحه دسترسی ندارید',
     forbiddenBody: 'تنظیمات شرکت تنها در اختیار مدیران است.',
 
+    tabRewards: 'جوایز',
+    rewardsIntro:
+      'قیمت‌ها فقط برای درخواست‌های تازه اعمال می‌شوند؛ آنچه در صف است قیمت زمان درخواست را نگه می‌دارد. موجودی یکی‌یکی تغییر می‌کند تا اصلاح دو نفر روی یک عدد هر دو ثبت شود.',
+    rewardCost: 'هزینه',
+    rewardStock: 'موجودی',
+    rewardUnlimited: 'نامحدود',
+    rewardNoVendor: 'بدون تأمین‌کننده',
+    rewardRedemptions_one: '{{count, number}} بازخرید',
+    rewardRedemptions_other: '{{count, number}} بازخرید',
+    rewardRetire: 'بازنشستگی',
+    rewardRetired: 'بازنشسته',
+    rewardShowRetired: 'نمایش {{count, number}} بازنشسته',
+    rewardHideRetired: 'پنهان کردن بازنشسته‌ها',
+    rewardRetireHelp:
+      'بازنشستگی جایزه را از فروشگاه برمی‌دارد. هرگز حذف نمی‌شود — هر بازخرید، کد تحویل و فهرست علاقه‌مندی همچنان به آن اشاره می‌کند.',
+    stockIncrease: 'افزودن یکی',
+    stockDecrease: 'کاستن یکی',
+    stockManualReason: 'اصلاح دستی از صفحهٔ مدیریت',
     tabVendors: 'تأمین‌کنندگان',
     vendorsIntro:
       'کافهٔ شرکت اینجا یک تأمین‌کننده است، نه استثنایی در کد. پیشخوان دیگر یا تأمین‌کنندهٔ بیرونی اضافه کنید تا فروشگاه فیلتر تازه‌ای بگیرد.',

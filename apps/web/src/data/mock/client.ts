@@ -2,6 +2,8 @@ import { applyPairCap, ANTI_TRADING_DEFAULTS } from '@kudora/shared';
 
 import type { KudoraApi } from '../client';
 import type {
+  AdjustStockInput,
+  AdminRewardDto,
   AdminTagDto,
   AdminVendorDto,
   AllowanceBundle,
@@ -13,6 +15,7 @@ import type {
   FeedQuery,
   SettingDto,
   SettingsBundle,
+  UpdateRewardInput,
   UpdateTagInput,
   UpdateVendorInput,
   LeaderboardRow,
@@ -202,6 +205,22 @@ const adminVendors: AdminVendorDto[] = fx.vendors.map((v, i) => ({
   defaultRequiresApproval: v.slug === 'company-cafe' ? false : null,
   defaultVoucherTtlMinutes: v.slug === 'company-cafe' ? 15 : null,
   _count: { rewards: fx.rewards.filter((r) => r.vendorId === v.id).length },
+}));
+
+const adminRewards: AdminRewardDto[] = fx.rewards.map((r) => ({
+  ...r,
+  lowStockAt: r.stock === null ? null : 5,
+  visibleToDepartmentIds: [],
+  vendor:
+    fx.vendors.find((v) => v.id === r.vendorId) === undefined
+      ? null
+      : {
+          id: r.vendorId as string,
+          slug: fx.vendors.find((v) => v.id === r.vendorId)!.slug,
+          name: fx.vendors.find((v) => v.id === r.vendorId)!.name,
+          isActive: true,
+        },
+  _count: { redemptions: 0 },
 }));
 
 const adminTags: AdminTagDto[] = fx.tags.map((t, i) => ({
@@ -557,6 +576,44 @@ export const mockClient: KudoraApi = {
   clearAllowanceOverride: (userId: string) => {
     allowance.overrides = allowance.overrides.filter((o) => o.userId !== userId);
     return delay(undefined);
+  },
+
+  getAdminRewards: () => delay(structuredClone(adminRewards)),
+
+  updateAdminReward: (id: string, input: UpdateRewardInput) => {
+    const reward = adminRewards.find((r) => r.id === id);
+    if (!reward) return Promise.reject(new Error(`mock: no reward ${id}`));
+
+    // The same coherence rule the server checks against the merged row, so the
+    // error path is reachable in development rather than only in production.
+    const merged = { ...reward, ...input };
+    if (merged.fulfillmentType === 'INSTANT_VOUCHER' && merged.requiresApproval) {
+      return Promise.reject(
+        new Error('An instant voucher cannot need approval — the code is issued straight away'),
+      );
+    }
+    Object.assign(reward, input);
+    return delay(structuredClone(reward));
+  },
+
+  adjustRewardStock: (id: string, input: AdjustStockInput) => {
+    const reward = adminRewards.find((r) => r.id === id);
+    if (!reward) return Promise.reject(new Error(`mock: no reward ${id}`));
+    if (reward.stock === null) {
+      return Promise.reject(new Error('That reward has unlimited stock.'));
+    }
+    if (reward.stock + input.delta < 0) {
+      return Promise.reject(new Error(`That would take stock below zero — there are ${reward.stock} left`));
+    }
+    reward.stock += input.delta;
+    return delay({ id: reward.id, stock: reward.stock });
+  },
+
+  retireAdminReward: (id: string) => {
+    const reward = adminRewards.find((r) => r.id === id);
+    if (!reward) return Promise.reject(new Error(`mock: no reward ${id}`));
+    reward.isActive = false;
+    return delay(structuredClone(reward));
   },
 
   getAdminVendors: () => delay(structuredClone(adminVendors)),
