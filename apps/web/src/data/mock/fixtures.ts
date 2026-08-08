@@ -7,11 +7,13 @@ import type {
   MeBundle,
   NotificationDto,
   RecognitionDto,
+  RewardCategory,
   RewardDto,
   TagDto,
   UserBadgeDto,
   UserDetail,
   UserSummary,
+  VendorDto,
   WalletDto,
 } from '../types';
 
@@ -515,6 +517,7 @@ export const rewards: RewardDto[] = [
     voucherTtlMinutes: 15,
     etaDays: null,
     sortOrder: 1,
+    vendorId: null,
   },
   {
     id: id(2, 'rwrd'),
@@ -532,6 +535,7 @@ export const rewards: RewardDto[] = [
     voucherTtlMinutes: 15,
     etaDays: null,
     sortOrder: 2,
+    vendorId: null,
   },
   {
     id: id(3, 'rwrd'),
@@ -549,6 +553,7 @@ export const rewards: RewardDto[] = [
     voucherTtlMinutes: null,
     etaDays: 10,
     sortOrder: 3,
+    vendorId: null,
   },
   {
     id: id(4, 'rwrd'),
@@ -566,8 +571,59 @@ export const rewards: RewardDto[] = [
     voucherTtlMinutes: null,
     etaDays: 3,
     sortOrder: 4,
+    vendorId: null,
   },
 ];
+
+/* ── Vendors (feature 1) ──────────────────────────────────────────────────── */
+
+/**
+ * The café is a row here, not a branch anywhere. A reward's behaviour comes from
+ * `category` + `fulfillmentType`; the vendor is who supplies it.
+ */
+export const vendors: VendorDto[] = [
+  {
+    id: id(1, 'vndr'),
+    slug: 'company-cafe',
+    name: { en: 'Company Café', fa: 'کافهٔ شرکت' },
+    description: {
+      en: 'The counter on the ground floor.',
+      fa: 'پیشخوان طبقهٔ همکف.',
+    },
+    logoUrl: null,
+    rewardCount: 0,
+  },
+  {
+    id: id(2, 'vndr'),
+    slug: 'workplace-supplies',
+    name: { en: 'Workplace Supplies', fa: 'تدارکات اداری' },
+    description: { en: 'Physical items, ordered in batches.', fa: 'اقلام فیزیکی، سفارش دسته‌ای.' },
+    logoUrl: null,
+    rewardCount: 0,
+  },
+  {
+    id: id(3, 'vndr'),
+    slug: 'people-team',
+    name: { en: 'People Team', fa: 'تیم منابع انسانی' },
+    description: { en: 'Time off and anything needing a manager.', fa: 'مرخصی و مواردی که تأیید مدیر می‌خواهد.' },
+    logoUrl: null,
+    rewardCount: 0,
+  },
+];
+
+/** Attribution by category, mirroring what the seed does server-side. */
+const VENDOR_BY_CATEGORY: Partial<Record<RewardCategory, string>> = {
+  CAFE: id(1, 'vndr'),
+  PHYSICAL: id(2, 'vndr'),
+  EXPERIENCE: id(3, 'vndr'),
+};
+
+for (const reward of rewards) {
+  reward.vendorId = VENDOR_BY_CATEGORY[reward.category] ?? null;
+}
+for (const vendor of vendors) {
+  vendor.rewardCount = rewards.filter((r) => r.vendorId === vendor.id && r.isActive).length;
+}
 
 /* ── Leaderboard / badges ────────────────────────────────────────────────── */
 

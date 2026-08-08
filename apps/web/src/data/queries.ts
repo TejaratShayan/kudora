@@ -14,6 +14,7 @@ import type {
   Page,
   RecognitionDto,
   UpdateTagInput,
+  UpdateVendorInput,
 } from './types';
 
 /**
@@ -35,11 +36,13 @@ export const qk = {
   leaderboard: ['leaderboard'] as const,
   rewards: ['rewards'] as const,
   celebrations: ['celebrations'] as const,
+  vendors: ['vendors'] as const,
   profile: (userId: string) => ['profile', userId] as const,
   adminSettings: ['admin', 'settings'] as const,
   adminAllowance: ['admin', 'allowance'] as const,
   adminAllowancePreview: (userId: string) => ['admin', 'allowance', 'preview', userId] as const,
   adminTags: ['admin', 'tags'] as const,
+  adminVendors: ['admin', 'vendors'] as const,
 };
 
 export function useMe() {
@@ -338,5 +341,56 @@ export function useCelebrations() {
     queryKey: qk.celebrations,
     queryFn: () => api.getCelebrations(),
     staleTime: 30 * 60_000,
+  });
+}
+
+/* ── vendors (feature 1) ──────────────────────────────────────────────────── */
+
+/**
+ * Suppliers, for the storefront filter.
+ *
+ * Long `staleTime`: the supplier list changes a few times a year, and refetching it
+ * behind a shopper who is mid-filter would reorder the chips under their cursor.
+ */
+export function useVendors() {
+  return useQuery({
+    queryKey: qk.vendors,
+    queryFn: () => api.getVendors(),
+    staleTime: 10 * 60_000,
+  });
+}
+
+export function useAdminVendors() {
+  return useQuery({
+    queryKey: qk.adminVendors,
+    queryFn: () => api.getAdminVendors(),
+    ...ADMIN_QUERY_OPTIONS,
+  });
+}
+
+export function useUpdateAdminVendor() {
+  const qc = useQueryClient();
+
+  return useMutation({
+    mutationFn: ({ id, input }: { id: string; input: UpdateVendorInput }) =>
+      api.updateAdminVendor(id, input),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: qk.adminVendors });
+      // The storefront's list is filtered differently (active, non-empty), so it is
+      // a separate cache entry that also has to go.
+      void qc.invalidateQueries({ queryKey: qk.vendors });
+    },
+  });
+}
+
+export function useRetireAdminVendor() {
+  const qc = useQueryClient();
+
+  return useMutation({
+    mutationFn: (id: string) => api.retireAdminVendor(id),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: qk.adminVendors });
+      void qc.invalidateQueries({ queryKey: qk.vendors });
+    },
   });
 }

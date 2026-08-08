@@ -45,6 +45,11 @@ export const AUDIT_ACTIONS = {
   allowanceRuleDeleted: 'admin.allowance_rule.deleted',
   allowanceOverrideSet: 'admin.allowance_override.set',
   allowanceOverrideCleared: 'admin.allowance_override.cleared',
+  /** Feature 1 — suppliers. `retired` and `deleted` are genuinely different events. */
+  vendorChanged: 'admin.vendor.changed',
+  vendorRetired: 'admin.vendor.retired',
+  vendorDeleted: 'admin.vendor.deleted',
+  vendorRewardsAssigned: 'admin.vendor.rewards_assigned',
   tagCreated: 'admin.tag.created',
   tagChanged: 'admin.tag.changed',
   tagDeactivated: 'admin.tag.deactivated',

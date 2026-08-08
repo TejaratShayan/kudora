@@ -226,6 +226,52 @@ export interface RewardDto {
   voucherTtlMinutes: number | null;
   etaDays: number | null;
   sortOrder: number;
+  /** Null when nobody has attributed it to a supplier yet. */
+  vendorId: string | null;
+}
+
+/* ── Vendors (feature 1) ─────────────────────────────────────────────────── */
+
+/**
+ * A supplier as the storefront sees one.
+ *
+ * Contact details are deliberately absent: this list is loaded by every employee on
+ * every visit to the rewards page, and a supplier's phone number is not something a
+ * shopper needs. The admin list is a different endpoint with a different shape.
+ */
+export interface VendorDto {
+  id: string;
+  slug: string;
+  name: I18nText;
+  description: I18nText | null;
+  logoUrl: string | null;
+  /** Active rewards only — the number the filter chip promises. */
+  rewardCount: number;
+}
+
+export interface AdminVendorDto {
+  id: string;
+  slug: string;
+  name: I18nText;
+  description: I18nText | null;
+  logoUrl: string | null;
+  contactEmail: string | null;
+  contactPhone: string | null;
+  isActive: boolean;
+  sortOrder: number;
+  defaultFulfillmentType: FulfillmentType | null;
+  defaultRequiresApproval: boolean | null;
+  defaultVoucherTtlMinutes: number | null;
+  _count: { rewards: number };
+}
+
+export interface UpdateVendorInput {
+  name?: I18nText;
+  description?: I18nText | null;
+  contactEmail?: string | null;
+  contactPhone?: string | null;
+  isActive?: boolean;
+  sortOrder?: number;
 }
 
 /* ── Notifications ───────────────────────────────────────────────────────── */

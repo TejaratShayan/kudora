@@ -1,6 +1,7 @@
 import type { KudoraApi } from '../client';
 import type {
   AdminTagDto,
+  AdminVendorDto,
   AllowanceBundle,
   AllowanceOverrideDto,
   AllowancePreview,
@@ -16,8 +17,10 @@ import type {
   SettingsBundle,
   TagDto,
   UpdateTagInput,
+  UpdateVendorInput,
   UserBadgeDto,
   UserSummary,
+  VendorDto,
 } from '../types';
 
 /**
@@ -140,6 +143,8 @@ export const httpClient: KudoraApi = {
 
   getCelebrations: () => request<CelebrationsBundle>('/celebrations'),
 
+  getVendors: () => request<VendorDto[]>('/vendors'),
+
   getProfile: (userId: string) =>
     request<{
       user: UserSummary;
@@ -178,6 +183,19 @@ export const httpClient: KudoraApi = {
 
   clearAllowanceOverride: (userId: string) =>
     request<void>(`/admin/allowance/overrides/${userId}`, { method: 'DELETE' }),
+
+  getAdminVendors: () => request<AdminVendorDto[]>('/admin/vendors'),
+
+  updateAdminVendor: (id: string, input: UpdateVendorInput) =>
+    request<AdminVendorDto>(`/admin/vendors/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify(input),
+    }),
+
+  // DELETE retires a supplier that has rewards and removes one that never had any.
+  // The response says which, because they are genuinely different outcomes.
+  retireAdminVendor: (id: string) =>
+    request<{ deleted: boolean }>(`/admin/vendors/${id}`, { method: 'DELETE' }),
 
   getAdminTags: () => request<AdminTagDto[]>('/admin/tags'),
 

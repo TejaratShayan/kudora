@@ -8,8 +8,9 @@ import { useMe } from '@/data/queries';
 import { AllowancePanel } from './AllowancePanel';
 import { LabelsPanel } from './LabelsPanel';
 import { SettingsPanel } from './SettingsPanel';
+import { VendorsPanel } from './VendorsPanel';
 
-type Tab = 'settings' | 'allowance' | 'labels';
+type Tab = 'settings' | 'allowance' | 'labels' | 'vendors';
 
 /**
  * The admin screen (feature 3).
@@ -54,6 +55,7 @@ export default function AdminPage() {
     { id: 'settings', label: t('admin.tabSettings') },
     { id: 'allowance', label: t('admin.tabAllowance') },
     { id: 'labels', label: t('admin.tabLabels') },
+    { id: 'vendors', label: t('admin.tabVendors') },
   ];
 
   return (
@@ -88,6 +90,7 @@ export default function AdminPage() {
       {tab === 'settings' && <SettingsPanel canEdit={isSuperAdmin} />}
       {tab === 'allowance' && <AllowancePanel />}
       {tab === 'labels' && <LabelsPanel canEdit={isSuperAdmin} />}
+      {tab === 'vendors' && <VendorsPanel canEdit={isSuperAdmin} />}
     </div>
   );
 }

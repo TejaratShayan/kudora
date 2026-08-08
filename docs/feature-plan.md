@@ -217,7 +217,12 @@ product it claims to be.
 | 4 — send endpoint | **done** | verified over real HTTP, including idempotent replay |
 | 5 — privacy tests | **done** | private recognitions proven not to leak to a third party |
 | 6 — M3 + admin settings | **done** | see ADR-0004; API, UI, 79 new tests |
-| 7–11 | not started | vendors, profiles, rewards admin, redemption queue, surveys |
+| 7 — M2 + vendors | **done** | supplier CRUD, storefront filter, slug regression guard |
+| 8–11 | not started | profiles, rewards admin, redemption queue, surveys |
+
+Step 7 confirmed the gap analysis was right that the café is not special-cased — the
+guard it ships (`test/rewards/no-slug-behaviour.test.ts`) was written to fail first,
+against a deliberately planted `slug === 'espresso'`, and named the offending file.
 
 Step 3 also turned up two problems of its own:
 

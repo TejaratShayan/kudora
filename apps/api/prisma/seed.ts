@@ -221,6 +221,101 @@ const REWARDS = [
   { slug: 'custom-request', en: 'Something Else (ask us)', fa: 'چیز دیگر', cost: 2500, cat: 'CUSTOM', stock: null },
 ] as const;
 
+/**
+ * Suppliers. The company café is one of these, not a special case in the code.
+ *
+ * `rewardSlugs` is how the seed attributes existing items; anything not listed stays
+ * unattributed rather than being assigned an invented supplier. The `default*` fields
+ * pre-fill the admin's reward form and are never read at redemption time.
+ */
+const VENDORS = [
+  {
+    slug: 'company-cafe',
+    en: 'Company Café',
+    fa: 'کافهٔ شرکت',
+    descEn: 'The counter on the ground floor. Show the code on your phone; it is valid for a few minutes.',
+    descFa: 'پیشخوان طبقهٔ همکف. کد را روی گوشی نشان دهید؛ چند دقیقه اعتبار دارد.',
+    contactEmail: null,
+    // Everything the café sells is instant, unapproved and short-lived, so the form
+    // for a new café item starts correct instead of starting at MANUAL.
+    defaultFulfillmentType: 'INSTANT_VOUCHER' as const,
+    defaultRequiresApproval: false,
+    defaultVoucherTtlMinutes: CAFE_DEFAULTS.voucherTtlMinutes,
+    // Café items are matched by category rather than listed: the menu is long and
+    // changes, and `category = CAFE` is already the thing that decides behaviour.
+    matchCategory: 'CAFE' as const,
+    rewardSlugs: [] as readonly string[],
+  },
+  {
+    slug: 'people-team',
+    en: 'People Team',
+    fa: 'تیم منابع انسانی',
+    descEn: 'Time off, career and anything that needs a manager in the loop.',
+    descFa: 'مرخصی، مسیر شغلی و هر چیزی که نیاز به تأیید مدیر دارد.',
+    contactEmail: 'people@example.invalid',
+    defaultFulfillmentType: 'MANUAL' as const,
+    defaultRequiresApproval: true,
+    defaultVoucherTtlMinutes: null,
+    matchCategory: null,
+    rewardSlugs: ['day-off', 'late-start', 'lunch-with-ceo', 'team-dinner'],
+  },
+  {
+    slug: 'workplace-supplies',
+    en: 'Workplace Supplies',
+    fa: 'تدارکات اداری',
+    descEn: 'Physical items, ordered in batches. Expect a couple of weeks.',
+    descFa: 'اقلام فیزیکی که دسته‌ای سفارش می‌شوند. حدود دو هفته زمان می‌برد.',
+    contactEmail: 'supplies@example.invalid',
+    defaultFulfillmentType: 'MANUAL' as const,
+    defaultRequiresApproval: false,
+    defaultVoucherTtlMinutes: null,
+    matchCategory: null,
+    rewardSlugs: [
+      'hoodie', 'mechanical-keyboard', 'noise-cancelling-headphones',
+      'ergonomic-mouse', 'water-bottle', 'desk-plant',
+    ],
+  },
+  {
+    slug: 'learning-budget',
+    en: 'Learning Budget',
+    fa: 'بودجهٔ یادگیری',
+    descEn: 'Courses, conferences and books.',
+    descFa: 'دوره‌ها، کنفرانس‌ها و کتاب.',
+    contactEmail: 'learning@example.invalid',
+    defaultFulfillmentType: 'EXTERNAL' as const,
+    defaultRequiresApproval: true,
+    defaultVoucherTtlMinutes: null,
+    matchCategory: null,
+    rewardSlugs: ['conference-ticket', 'online-course', 'book-budget'],
+  },
+  {
+    slug: 'payroll',
+    en: 'Payroll',
+    fa: 'حقوق و دستمزد',
+    descEn: 'Anything that arrives as money. Lands with the next payroll run.',
+    descFa: 'هر چیزی که به‌صورت پول پرداخت می‌شود. با فیش حقوقی بعدی واریز می‌شود.',
+    contactEmail: 'payroll@example.invalid',
+    defaultFulfillmentType: 'PAYROLL' as const,
+    defaultRequiresApproval: true,
+    defaultVoucherTtlMinutes: null,
+    matchCategory: null,
+    rewardSlugs: ['gift-card-small', 'gift-card-large', 'bonus-payout'],
+  },
+  {
+    slug: 'charity-partners',
+    en: 'Charity Partners',
+    fa: 'شرکای خیریه',
+    descEn: 'Donations made on your behalf. You get the receipt.',
+    descFa: 'کمک‌هایی که به نام شما انجام می‌شود. رسید آن را دریافت می‌کنید.',
+    contactEmail: 'giving@example.invalid',
+    defaultFulfillmentType: 'EXTERNAL' as const,
+    defaultRequiresApproval: false,
+    defaultVoucherTtlMinutes: null,
+    matchCategory: null,
+    rewardSlugs: ['charity-education', 'charity-animals', 'charity-trees'],
+  },
+] as const;
+
 const BADGES = [
   { slug: 'first-thanks', en: 'First Thanks', tier: 'BRONZE', icon: 'sparkle', criteria: { kind: 'GIVEN_COUNT', threshold: 1 } },
   { slug: 'mentor', en: 'Mentor', tier: 'SILVER', icon: 'sprout', criteria: { kind: 'TAG_COUNT', tag: 'mentoring', threshold: 10 } },
@@ -473,6 +568,43 @@ async function main() {
       },
     });
   }
+
+  // Vendors, and the attribution of every reward we actually know the supplier of.
+  // `custom-request` is deliberately left unattributed: "Something Else (ask us)" has
+  // no supplier until somebody asks.
+  for (const [i, v] of VENDORS.entries()) {
+    const vendor = await prisma.vendor.upsert({
+      where: { slug: v.slug },
+      update: {},
+      create: {
+        slug: v.slug,
+        name: { en: v.en, fa: v.fa },
+        description: { en: v.descEn, fa: v.descFa },
+        contactEmail: v.contactEmail,
+        sortOrder: i,
+        defaultFulfillmentType: v.defaultFulfillmentType,
+        defaultRequiresApproval: v.defaultRequiresApproval,
+        defaultVoucherTtlMinutes: v.defaultVoucherTtlMinutes,
+      },
+    });
+
+    // updateMany, so re-running never overwrites an attribution an admin changed by
+    // hand — it only fills in rewards that are still unattributed.
+    if (v.matchCategory !== null) {
+      await prisma.reward.updateMany({
+        where: { category: v.matchCategory, vendorId: null },
+        data: { vendorId: vendor.id },
+      });
+    }
+    if (v.rewardSlugs.length > 0) {
+      await prisma.reward.updateMany({
+        where: { slug: { in: [...v.rewardSlugs] }, vendorId: null },
+        data: { vendorId: vendor.id },
+      });
+    }
+  }
+  const unattributed = await prisma.reward.count({ where: { vendorId: null } });
+  console.log(`  vendors: ${VENDORS.length} (${unattributed} reward(s) left unattributed)`);
 
   for (const b of BADGES) {
     await prisma.badge.upsert({

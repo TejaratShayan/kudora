@@ -1,5 +1,6 @@
 import type {
   AdminTagDto,
+  AdminVendorDto,
   AllowanceBundle,
   AllowanceOverrideDto,
   AllowancePreview,
@@ -15,8 +16,10 @@ import type {
   SettingsBundle,
   TagDto,
   UpdateTagInput,
+  UpdateVendorInput,
   UserBadgeDto,
   UserSummary,
+  VendorDto,
 } from './types';
 import { mockClient } from './mock/client';
 import { httpClient } from './http/client';
@@ -55,6 +58,9 @@ export interface KudoraApi {
   /** Today's celebrations and the next few days. Every employee may read it. */
   getCelebrations(): Promise<CelebrationsBundle>;
 
+  /** Suppliers the storefront can be filtered by. */
+  getVendors(): Promise<VendorDto[]>;
+
   /**
    * Admin surface (feature 3). SUPER_ADMIN for the writes, HR_ADMIN may read —
    * enforced by the server, mirrored in the UI only so the screen does not offer
@@ -71,6 +77,11 @@ export interface KudoraApi {
     reason: string;
   }): Promise<AllowanceOverrideDto>;
   clearAllowanceOverride(userId: string): Promise<void>;
+
+  getAdminVendors(): Promise<AdminVendorDto[]>;
+  updateAdminVendor(id: string, input: UpdateVendorInput): Promise<AdminVendorDto>;
+  /** Retires when the vendor supplies anything; deletes only when it never has. */
+  retireAdminVendor(id: string): Promise<{ deleted: boolean }>;
 
   getAdminTags(): Promise<AdminTagDto[]>;
   updateAdminTag(id: string, input: UpdateTagInput): Promise<AdminTagDto>;

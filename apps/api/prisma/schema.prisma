@@ -714,11 +714,52 @@ model Comment {
 /// the admin panel is the sole authority. Nothing in the app may branch on a
 /// hardcoded reward name or id — behaviour comes from `category` and
 /// `fulfillmentType`, which admins can change per item.
+/// Who actually supplies a reward.
+///
+/// The company café is one row in this table, not a special case in the code. That
+/// is the whole point: the café's behaviour comes from `category = CAFE` and
+/// `fulfillmentType = INSTANT_VOUCHER` on its rewards, so a second in-house counter,
+/// an external gift-card provider or a charity partner is configuration rather than
+/// a deploy. `test/rewards/no-slug-behaviour.test.ts` enforces that nothing branches
+/// on a slug.
+///
+/// The `default*` columns are TEMPLATE VALUES for the admin form, copied onto a
+/// reward when it is created and never read at redemption time. A vendor that could
+/// change how an existing reward is fulfilled would silently rewrite the terms of
+/// requests already in the queue.
+model Vendor {
+  id          String  @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  slug        String  @unique
+  /// { "en": "Company Café", "fa": "کافهٔ شرکت" }
+  name        Json
+  description Json?
+  logoUrl     String?
+  contactEmail String?
+  contactPhone String?
+  isActive    Boolean @default(true)
+  sortOrder   Int     @default(0)
+
+  /// Pre-fills the reward form. Never consulted once a reward exists.
+  defaultFulfillmentType   FulfillmentType?
+  defaultRequiresApproval  Boolean?
+  defaultVoucherTtlMinutes Int?
+
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+
+  rewards Reward[]
+
+  @@index([isActive, sortOrder])
+}
+
 model Reward {
   id               String          @id @default(dbgenerated("uuidv7()")) @db.Uuid
   /// Stable, admin-editable handle for deep links (/rewards/espresso). Unique so
   /// the seed is idempotent, but it is a slug, never a behaviour switch.
   slug             String          @unique
+  /// Nullable: rewards predate vendors, and inventing a supplier for an existing
+  /// item would put a false fact in the database. Unset means "not attributed".
+  vendorId         String?         @db.Uuid
   title            Json
   description      Json
   imageUrl         String?
@@ -744,11 +785,15 @@ model Reward {
   createdAt        DateTime @default(now()) @db.Timestamptz(3)
   updatedAt        DateTime @updatedAt @db.Timestamptz(3)
 
+  /// SetNull, not Cascade: retiring a supplier must never delete the rewards people
+  /// have already redeemed against, and a Redemption's FK to Reward is required.
+  vendor      Vendor?       @relation(fields: [vendorId], references: [id], onDelete: SetNull)
   redemptions Redemption[]
   wishlisted  WishlistItem[]
 
   @@index([isActive, category, cost])
   @@index([category, isActive, sortOrder])
+  @@index([vendorId, isActive, sortOrder])
 }
 
 model Redemption {

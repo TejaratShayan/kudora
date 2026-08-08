@@ -3,6 +3,7 @@ import { applyPairCap, ANTI_TRADING_DEFAULTS } from '@kudora/shared';
 import type { KudoraApi } from '../client';
 import type {
   AdminTagDto,
+  AdminVendorDto,
   AllowanceBundle,
   AllowanceOverrideDto,
   AllowancePreview,
@@ -13,6 +14,7 @@ import type {
   SettingDto,
   SettingsBundle,
   UpdateTagInput,
+  UpdateVendorInput,
   LeaderboardRow,
   MeBundle,
   NotificationDto,
@@ -22,6 +24,7 @@ import type {
   TagDto,
   UserBadgeDto,
   UserSummary,
+  VendorDto,
 } from '../types';
 import * as fx from './fixtures';
 
@@ -183,6 +186,23 @@ const allowance: AllowanceBundle = {
   rules: [],
   overrides: [],
 };
+
+/**
+ * The admin view of the same suppliers, with the fields the storefront must not
+ * carry: contact details, retired ones, and the total reward count rather than the
+ * active one.
+ */
+const adminVendors: AdminVendorDto[] = fx.vendors.map((v, i) => ({
+  ...v,
+  contactEmail: i === 0 ? null : `${v.slug}@example.invalid`,
+  contactPhone: null,
+  isActive: true,
+  sortOrder: i,
+  defaultFulfillmentType: v.slug === 'company-cafe' ? ('INSTANT_VOUCHER' as const) : null,
+  defaultRequiresApproval: v.slug === 'company-cafe' ? false : null,
+  defaultVoucherTtlMinutes: v.slug === 'company-cafe' ? 15 : null,
+  _count: { rewards: fx.rewards.filter((r) => r.vendorId === v.id).length },
+}));
 
 const adminTags: AdminTagDto[] = fx.tags.map((t, i) => ({
   ...t,
@@ -440,6 +460,8 @@ export const mockClient: KudoraApi = {
     });
   },
 
+  getVendors: () => delay(structuredClone(fx.vendors)),
+
   /* ── admin (feature 3) ─────────────────────────────────────────────────── */
 
   getAdminSettings: () => delay(settingsBundle()),
@@ -535,6 +557,28 @@ export const mockClient: KudoraApi = {
   clearAllowanceOverride: (userId: string) => {
     allowance.overrides = allowance.overrides.filter((o) => o.userId !== userId);
     return delay(undefined);
+  },
+
+  getAdminVendors: () => delay(structuredClone(adminVendors)),
+
+  updateAdminVendor: (id: string, input: UpdateVendorInput) => {
+    const vendor = adminVendors.find((v) => v.id === id);
+    if (!vendor) return Promise.reject(new Error(`mock: no vendor ${id}`));
+    Object.assign(vendor, input);
+    return delay(structuredClone(vendor));
+  },
+
+  retireAdminVendor: (id: string) => {
+    const vendor = adminVendors.find((v) => v.id === id);
+    if (!vendor) return Promise.reject(new Error(`mock: no vendor ${id}`));
+    // Same rule as the server: a supplier with rewards is retired, never deleted —
+    // deleting one would orphan a catalogue people have already redeemed against.
+    if (vendor._count.rewards > 0) {
+      vendor.isActive = false;
+      return delay({ deleted: false });
+    }
+    adminVendors.splice(adminVendors.indexOf(vendor), 1);
+    return delay({ deleted: true });
   },
 
   getAdminTags: () => delay(structuredClone(adminTags)),

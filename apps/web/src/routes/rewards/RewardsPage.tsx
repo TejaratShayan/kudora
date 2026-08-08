@@ -10,7 +10,7 @@ import { Skeleton } from '@/components/primitives/Skeleton';
 import { EmptyState } from '@/components/primitives/EmptyState';
 import { LoadFailed } from '@/app/ErrorBoundary';
 import { toast } from '@/components/primitives/Toast';
-import { useMe, useRewards } from '@/data/queries';
+import { useMe, useRewards, useVendors } from '@/data/queries';
 import { useLocale } from '@/stores/ui';
 import { formatKudos } from '@/lib/format';
 
@@ -36,7 +36,10 @@ export default function RewardsPage() {
   const locale = useLocale();
   const { data: me } = useMe();
   const rewards = useRewards();
+  const vendors = useVendors();
   const [affordableOnly, setAffordableOnly] = useState(false);
+  /** null = every supplier. A vendor id, never a slug — slugs are not switches. */
+  const [vendorId, setVendorId] = useState<string | null>(null);
 
   const spendable = me ? me.wallet.earnedBalance - me.wallet.heldBalance : 0;
 
@@ -58,7 +61,10 @@ export default function RewardsPage() {
     );
   }
 
-  const items = rewards.data.filter((r) => !affordableOnly || r.cost <= spendable);
+  const items = rewards.data.filter(
+    (r) =>
+      (!affordableOnly || r.cost <= spendable) && (vendorId === null || r.vendorId === vendorId),
+  );
 
   return (
     <div className="mx-auto max-w-5xl px-4 py-8">
@@ -88,12 +94,37 @@ export default function RewardsPage() {
         </div>
       </header>
 
+      {/* Suppliers, as filter chips. Rendered only when there is more than one:
+          a single chip labelled "Company Café" beside an "All" chip is a control
+          that cannot change anything. */}
+      {(vendors.data?.length ?? 0) > 1 && (
+        <div className="mb-6 flex flex-wrap gap-2" role="group" aria-label={t('rewards.vendors')}>
+          <VendorChip
+            label={t('rewards.allVendors')}
+            selected={vendorId === null}
+            onSelect={() => setVendorId(null)}
+          />
+          {vendors.data?.map((vendor) => (
+            <VendorChip
+              key={vendor.id}
+              label={vendor.name[locale] || vendor.name.en}
+              count={vendor.rewardCount}
+              selected={vendorId === vendor.id}
+              onSelect={() => setVendorId(vendor.id)}
+            />
+          ))}
+        </div>
+      )}
+
       {items.length === 0 ? (
         <EmptyState
           title={t('rewards.title')}
           body={t('feed.emptyFilteredBody')}
           actionLabel={t('feed.emptyFilteredAction')}
-          onAction={() => setAffordableOnly(false)}
+          onAction={() => {
+            setAffordableOnly(false);
+            setVendorId(null);
+          }}
         />
       ) : (
         <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -163,5 +194,42 @@ export default function RewardsPage() {
         </ul>
       )}
     </div>
+  );
+}
+
+/**
+ * A supplier filter chip.
+ *
+ * Deliberately NOT jade or marigold: those two mean earned and giving everywhere in
+ * this app, and a filter is not a wallet. Selection is carried by the border and the
+ * surface, which is also what keeps it legible in both themes without a second
+ * colour decision.
+ */
+function VendorChip({
+  label,
+  count,
+  selected,
+  onSelect,
+}: {
+  label: string;
+  count?: number;
+  selected: boolean;
+  onSelect: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      aria-pressed={selected}
+      onClick={onSelect}
+      className={cn(
+        'rounded-chip border px-3 py-1.5 text-sm transition-colors',
+        selected
+          ? 'border-border-strong bg-sunken text-text font-medium'
+          : 'border-border text-text-muted hover:border-border-strong hover:text-text',
+      )}
+    >
+      {label}
+      {count !== undefined && <span className="ms-1.5 text-xs text-text-faint">{count}</span>}
+    </button>
   );
 }
