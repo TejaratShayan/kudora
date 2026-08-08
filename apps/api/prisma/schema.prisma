@@ -258,6 +258,16 @@ model User {
   timezone    String   @default("Asia/Tehran")
   /// §9 — opt out of public leaderboards where policy allows.
   hideFromLeaderboard Boolean @default(false)
+  /// Not a person. The café counter login, the bootstrap administrator — logins
+  /// that represent a capability rather than a colleague.
+  ///
+  /// Distinct from `hideFromLeaderboard`, which is a PREFERENCE a real employee
+  /// may set. This is a statement of fact about the account, and it is what keeps
+  /// a shared counter device from being paid a birthday gift and announced on the
+  /// wall. The directory sync never sets it: AD service accounts are filtered out
+  /// before provisioning (ADR-0002), so the only rows carrying it are created
+  /// locally.
+  isServiceAccount Boolean @default(false)
   lastSyncedAt DateTime? @db.Timestamptz(3)
   createdAt   DateTime @default(now()) @db.Timestamptz(3)
   updatedAt   DateTime @updatedAt @db.Timestamptz(3)

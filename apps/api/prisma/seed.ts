@@ -333,8 +333,37 @@ async function main() {
   const seedUsers = parseLdifUsers(readFileSync(LDIF_PATH, 'utf8'));
   if (seedUsers.length === 0) throw new Error(`no users parsed from ${LDIF_PATH}`);
 
+  /**
+   * Birthdays for the fixture.
+   *
+   * The live directory carries none — 0 of 72 — so without this the celebrations
+   * rail has nothing to render and the birthday half of feature 7/8 cannot be
+   * eyeballed at all. Real AD data will overwrite these on the first sync for
+   * anyone who actually has the attribute.
+   *
+   * SPREAD ACROSS THE YEAR, then a handful deliberately dropped on the next few
+   * REAL days. Same exception the café vouchers make and for the same reason: a
+   * celebration is "today" relative to wall-clock time, and seeding it against the
+   * frozen NOW would leave the rail permanently empty a few days after the seed ran.
+   *
+   * Includes 29 February on purpose. It is the one date whose handling is a
+   * judgement call (celebrated on the 28th in common years), and a fixture that
+   * omits it is a fixture that never exercises the rule.
+   */
+  const realToday = new Date();
+  const birthdayFor = (index: number): Date => {
+    if (index < 4) {
+      // Today, tomorrow, and two later in the week — so the rail is populated the
+      // moment you open it, with both a "today" and an "upcoming" case.
+      const at = new Date(realToday.getTime() + [0, 0, 1, 3][index]! * 864e5);
+      return new Date(Date.UTC(1990 + index, at.getUTCMonth(), at.getUTCDate()));
+    }
+    if (index === 4) return new Date(Date.UTC(1992, 1, 29));
+    return new Date(Date.UTC(randInt(1968, 2001), randInt(0, 11), randInt(1, 28)));
+  };
+
   const userIdByUid = new Map<string, string>();
-  for (const u of seedUsers) {
+  for (const [index, u] of seedUsers.entries()) {
     const slug = canonicalDepartmentSlug(u.departmentRaw);
     const row = await prisma.user.upsert({
       where: { samAccountName: u.uid },
@@ -354,6 +383,11 @@ async function main() {
         hasDirectoryPhoto: rand() < 0.11,
         locale: 'fa',
         joinedAt: new Date(NOW.getTime() - randInt(60, 2200) * 864e5),
+        birthday: birthdayFor(index),
+        // One person opted out, so the privacy path is visible in development
+        // rather than only in a test. Their grant is still paid; only the
+        // announcement is suppressed.
+        showBirthday: index !== 1,
         isActive: true,
       },
     });
@@ -729,6 +763,7 @@ async function seedLocalAdmin() {
       joinedAt: NOW,
       // Not a person: no allowance, no leaderboard, nothing to celebrate.
       hideFromLeaderboard: true,
+      isServiceAccount: true,
       showBirthday: false,
     },
   });
@@ -765,8 +800,10 @@ async function seedCafe(users: string[]) {
       roles: ['CAFE_OPERATOR'],
       locale: 'fa',
       joinedAt: NOW,
-      // Not a person: must never appear on leaderboards or receive an allowance.
+      // Not a person: no leaderboard, no allowance, and — since feature 8 — no
+      // birthday gift and no anniversary announcement either.
       hideFromLeaderboard: true,
+      isServiceAccount: true,
     },
   });
 

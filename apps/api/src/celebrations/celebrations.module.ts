@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 
+import { CelebrationsController } from './celebrations.controller.js';
 import { CelebrationsService } from './celebrations.service.js';
 
 /**
@@ -10,6 +11,7 @@ import { CelebrationsService } from './celebrations.service.js';
  * double-payment bug to live.
  */
 @Module({
+  controllers: [CelebrationsController],
   providers: [CelebrationsService],
   exports: [CelebrationsService],
 })

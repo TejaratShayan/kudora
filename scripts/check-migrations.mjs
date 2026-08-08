@@ -27,6 +27,10 @@ const PROTECTED = [
   // them and let two rules of equal specificity coexist again.
   'AllowanceRule_role_only_key',
   'AllowanceRule_department_only_key',
+  // Partial index behind every celebration and leaderboard scan. Prisma cannot
+  // express the WHERE clause, so a diff would replace it with a full index and
+  // quietly change the plan for the queries that run most often.
+  'User_people_only_idx',
 ];
 
 /** Statements that are always wrong in this codebase. */

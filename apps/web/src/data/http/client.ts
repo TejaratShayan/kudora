@@ -4,17 +4,18 @@ import type {
   AllowanceBundle,
   AllowanceOverrideDto,
   AllowancePreview,
+  CelebrationsBundle,
   CreateRecognitionInput,
   FeedQuery,
-  SettingsBundle,
-  UpdateTagInput,
   LeaderboardRow,
   MeBundle,
   NotificationDto,
   Page,
   RecognitionDto,
   RewardDto,
+  SettingsBundle,
   TagDto,
+  UpdateTagInput,
   UserBadgeDto,
   UserSummary,
 } from '../types';
@@ -136,6 +137,8 @@ export const httpClient: KudoraApi = {
     request<LeaderboardRow[]>(`/leaderboard${qs({ type: 'MOST_APPRECIATED', scope: 'COMPANY' })}`),
 
   getRewards: () => request<RewardDto[]>('/rewards'),
+
+  getCelebrations: () => request<CelebrationsBundle>('/celebrations'),
 
   getProfile: (userId: string) =>
     request<{

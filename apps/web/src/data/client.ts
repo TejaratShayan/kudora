@@ -3,17 +3,18 @@ import type {
   AllowanceBundle,
   AllowanceOverrideDto,
   AllowancePreview,
+  CelebrationsBundle,
   CreateRecognitionInput,
   FeedQuery,
-  SettingsBundle,
-  UpdateTagInput,
   LeaderboardRow,
   MeBundle,
   NotificationDto,
   Page,
   RecognitionDto,
   RewardDto,
+  SettingsBundle,
   TagDto,
+  UpdateTagInput,
   UserBadgeDto,
   UserSummary,
 } from './types';
@@ -50,6 +51,9 @@ export interface KudoraApi {
 
   getLeaderboard(): Promise<LeaderboardRow[]>;
   getRewards(): Promise<RewardDto[]>;
+
+  /** Today's celebrations and the next few days. Every employee may read it. */
+  getCelebrations(): Promise<CelebrationsBundle>;
 
   /**
    * Admin surface (feature 3). SUPER_ADMIN for the writes, HR_ADMIN may read —

@@ -84,7 +84,10 @@ export class CelebrationsService {
     // as an index-friendly predicate. At 72 employees this is trivial; if it ever
     // matters, the fix is a generated month/day column, not a clever query.
     const users = await this.prisma.db.user.findMany({
-      where: { isActive: true },
+      // Service accounts are excluded here rather than at the announcement layer,
+      // so the grant job and the wall agree: a counter device is neither paid nor
+      // congratulated. Backed by the `User_people_only_idx` partial index.
+      where: { isActive: true, isServiceAccount: false },
       select: {
         id: true,
         birthday: true,
@@ -111,6 +114,60 @@ export class CelebrationsService {
     }
 
     return { birthdays, anniversaries };
+  }
+
+  /**
+   * What the wall shows: today, plus the next few days.
+   *
+   * UPCOMING IS PART OF THE FEATURE, not a nicety. At 72 employees a birthday falls
+   * on roughly one day in five, so a today-only rail reads "Nobody today" most of
+   * the week and becomes furniture people stop seeing. "Nima's tenth anniversary is
+   * on Thursday" is also the version that actually prompts anyone to write
+   * something, which is the point of putting it beside the composer.
+   *
+   * `showBirthday: false` removes a person from the birthday list entirely — for
+   * everyone, including themselves. The opt-out is about not being announced, and a
+   * card that only they can see is still a card they asked not to have. Their grant
+   * is paid regardless; that is `runFor`'s business, not this method's.
+   *
+   * Anniversaries are not opt-outable. A start date is a work fact, and the brief
+   * treats it as one.
+   */
+  async upcomingFrom(
+    instant: Date,
+    days: number,
+  ): Promise<
+    Array<{
+      date: string;
+      birthdays: { userId: string }[];
+      anniversaries: { userId: string; years: number }[];
+    }>
+  > {
+    const tz = this.config.company.timezone;
+    const out: Array<{
+      date: string;
+      birthdays: { userId: string }[];
+      anniversaries: { userId: string; years: number }[];
+    }> = [];
+
+    for (let offset = 0; offset < days; offset++) {
+      // Stepping by whole days from the instant, then re-deriving the calendar date
+      // in company time — rather than incrementing a local y/m/d, which would have
+      // to reimplement month lengths and DST for a zone that may have it.
+      const at = new Date(instant.getTime() + offset * 24 * 3600_000);
+      const local = localCalendarDate(at, tz);
+      const date = `${local.year}-${String(local.month).padStart(2, '0')}-${String(local.day).padStart(2, '0')}`;
+
+      const { birthdays, anniversaries } = await this.findCelebrantsOn(at);
+
+      out.push({
+        birthdays: birthdays.filter((b) => b.showBirthday).map((b) => ({ userId: b.userId })),
+        anniversaries,
+        date,
+      });
+    }
+
+    return out;
   }
 
   /**

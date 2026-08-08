@@ -57,10 +57,19 @@ interface UiState {
   locale: Locale;
   /** The composer is a route-less modal reachable from anywhere (`G` / ⌘K). */
   composerOpen: boolean;
+  /**
+   * Who the composer should open with already chosen.
+   *
+   * Id plus display name, and nothing else: the composer resolves this to a real
+   * `UserSummary` through the same search the picker uses, so there is one path to
+   * a recipient and no way for a stale summary from another screen to end up in a
+   * send. The name is carried only because it is what the search takes.
+   */
+  composerPrefill: { id: string; displayName: string } | null;
   commandOpen: boolean;
   setTheme: (theme: ThemeChoice) => void;
   setLocale: (locale: Locale) => void;
-  openComposer: () => void;
+  openComposer: (prefill?: { id: string; displayName: string }) => void;
   closeComposer: () => void;
   setCommandOpen: (open: boolean) => void;
 }
@@ -69,6 +78,7 @@ export const useUiStore = create<UiState>((set) => ({
   theme: read<ThemeChoice>(STORAGE_KEYS.theme, ['light', 'dark', 'system'], 'system'),
   locale: read<Locale>(STORAGE_KEYS.locale, SUPPORTED_LOCALES, DEFAULT_LOCALE),
   composerOpen: false,
+  composerPrefill: null,
   commandOpen: false,
 
   setTheme: (theme) =>
@@ -85,8 +95,10 @@ export const useUiStore = create<UiState>((set) => ({
       return { locale };
     }),
 
-  openComposer: () => set({ composerOpen: true }),
-  closeComposer: () => set({ composerOpen: false }),
+  openComposer: (prefill) => set({ composerOpen: true, composerPrefill: prefill ?? null }),
+  // Clearing the prefill on close matters: without it, the next ⌘K composer would
+  // silently reopen with whoever the celebrations rail last suggested.
+  closeComposer: () => set({ composerOpen: false, composerPrefill: null }),
   setCommandOpen: (commandOpen) => set({ commandOpen }),
 }));
 

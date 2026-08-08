@@ -6,6 +6,8 @@ import type {
   AllowanceBundle,
   AllowanceOverrideDto,
   AllowancePreview,
+  Celebrant,
+  CelebrationsBundle,
   CreateRecognitionInput,
   FeedQuery,
   SettingDto,
@@ -403,6 +405,38 @@ export const mockClient: KudoraApi = {
       badges: userId === fx.CURRENT_USER_ID ? fx.badges : [],
       recognitions: received,
       tagMix: Object.fromEntries([...counts].map(([slug, n]) => [slug, n / total])),
+    });
+  },
+
+  /**
+   * Celebrations, generated relative to the real clock.
+   *
+   * Deliberately not a frozen fixture: "today" is the entire point of this rail, so
+   * a hardcoded date would leave it rendering the empty state on every day but one
+   * — and the empty state is the one view that needs the LEAST design attention.
+   */
+  getCelebrations: () => {
+    const at = (offsetDays: number): string => {
+      const d = new Date(Date.now() + offsetDays * 864e5);
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    };
+    const person = (index: number): Celebrant => {
+      const u = fx.users[index % fx.users.length]!;
+      return { id: u.id, displayName: u.displayName, avatarUrl: u.avatarUrl, title: u.title };
+    };
+
+    return delay<CelebrationsBundle>({
+      timezone: 'Asia/Tehran',
+      today: { date: at(0), birthdays: [person(1)], anniversaries: [] },
+      upcoming: [
+        { date: at(1), birthdays: [person(2)], anniversaries: [] },
+        {
+          date: at(3),
+          birthdays: [],
+          // A milestone year, so the emphasised variant is visible in development.
+          anniversaries: [{ user: person(3), years: 5 }],
+        },
+      ],
     });
   },
 

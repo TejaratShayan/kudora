@@ -213,11 +213,23 @@ product it claims to be.
 |---|---|---|
 | 1 — M1 + celebration grants | **done** | `SystemGrant` unique constraint is the guarantee |
 | 2 — grant tests | **done** | double-pay, restart, timezone boundary, conservation |
-| 3 — celebrations UI | not started | pure read of step 1 |
+| 3 — celebrations UI | **done** | rail on the wall; opens the composer on the celebrant |
 | 4 — send endpoint | **done** | verified over real HTTP, including idempotent replay |
 | 5 — privacy tests | **done** | private recognitions proven not to leak to a third party |
 | 6 — M3 + admin settings | **done** | see ADR-0004; API, UI, 79 new tests |
 | 7–11 | not started | vendors, profiles, rewards admin, redemption queue, surveys |
+
+Step 3 also turned up two problems of its own:
+
+- **The seed's service accounts would have been paid celebration grants.** The café
+  counter login and the bootstrap administrator both carry a `joinedAt`, so the job
+  would have minted real Kudos for a shared counter device every year and the wall
+  would have congratulated it. `User.isServiceAccount` now separates "not a person"
+  from `hideFromLeaderboard`, which is a preference a real employee may set.
+- **No seeded user had a birthday at all** — 0 of 72, because the live directory
+  carries none. The rail had nothing to render. The seed now generates them, with a
+  handful deliberately falling on the next few real days and one person opted out, so
+  both the populated and the privacy paths are visible in development.
 
 Three things surfaced during step 6 that were not in the original gap analysis:
 

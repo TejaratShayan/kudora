@@ -187,9 +187,6 @@ export const en = {
     title: 'Nudges',
     youHave: 'You have {{amount}} and {{days}}',
     give: 'Give some away',
-    birthdays: 'Birthdays',
-    anniversaries: 'Work anniversaries',
-    nobodyToday: 'Nobody today',
   },
 
   errors: {
@@ -203,6 +200,21 @@ export const en = {
     notFoundBody: 'The link may be old, or the recognition may have been removed.',
     loadFailed: 'Could not load this',
     loadFailedBody: 'The connection dropped or the server is busy.',
+  },
+
+  celebrations: {
+    title: 'Celebrations',
+    today: 'Today',
+    soon: 'Coming up',
+    nobodyToday: 'Nobody today.',
+    noneAtAll: 'Nothing in the next couple of weeks.',
+    birthdayToday: 'Birthday today',
+    birthdayOn: 'Birthday on {{when}}',
+    anniversaryToday_one: '{{count, number}} year today',
+    anniversaryToday_other: '{{count, number}} years today',
+    anniversaryOn_one: '{{count, number}} year on {{when}}',
+    anniversaryOn_other: '{{count, number}} years on {{when}}',
+    thank: 'Write something for {{name}}',
   },
 
   admin: {

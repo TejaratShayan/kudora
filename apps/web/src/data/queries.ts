@@ -34,6 +34,7 @@ export const qk = {
   notifications: ['notifications'] as const,
   leaderboard: ['leaderboard'] as const,
   rewards: ['rewards'] as const,
+  celebrations: ['celebrations'] as const,
   profile: (userId: string) => ['profile', userId] as const,
   adminSettings: ['admin', 'settings'] as const,
   adminAllowance: ['admin', 'allowance'] as const,
@@ -320,5 +321,22 @@ export function useRetireAdminTag() {
       void qc.invalidateQueries({ queryKey: qk.adminTags });
       void qc.invalidateQueries({ queryKey: qk.tags });
     },
+  });
+}
+
+/* ── celebrations (feature 8) ─────────────────────────────────────────────── */
+
+/**
+ * Today's celebrations and the next few days.
+ *
+ * `staleTime` is generous because the answer changes at most once a day, and the
+ * refetch on window focus is what makes it roll over for someone who leaves the tab
+ * open across midnight — which, for a wall display, is every night.
+ */
+export function useCelebrations() {
+  return useQuery({
+    queryKey: qk.celebrations,
+    queryFn: () => api.getCelebrations(),
+    staleTime: 30 * 60_000,
   });
 }

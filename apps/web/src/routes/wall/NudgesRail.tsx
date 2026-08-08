@@ -8,6 +8,8 @@ import { useMe } from '@/data/queries';
 import { useUiStore } from '@/stores/ui';
 import { daysUntil } from '@/lib/format';
 
+import { CelebrationsRail } from './CelebrationsRail';
+
 /**
  * The nudge rail.
  *
@@ -44,22 +46,17 @@ export function NudgesRail() {
 
               <p className="mt-1 text-xs text-text-faint">{t('wallet.expiresNote')}</p>
 
-              <Button variant="primary" size="sm" block className="mt-3" onClick={openComposer}>
+              <Button variant="primary" size="sm" block className="mt-3" onClick={() => openComposer()}>
                 {t('nudges.give')}
               </Button>
             </>
           )}
         </Card>
 
-        <Card className="p-4">
-          <h2 className="text-sm font-semibold text-text">{t('nudges.birthdays')}</h2>
-          <p className="mt-2 text-sm text-text-faint">{t('nudges.nobodyToday')}</p>
-        </Card>
-
-        <Card className="p-4">
-          <h2 className="text-sm font-semibold text-text">{t('nudges.anniversaries')}</h2>
-          <p className="mt-2 text-sm text-text-faint">{t('nudges.nobodyToday')}</p>
-        </Card>
+        {/* One card, not the two placeholders that were here. Birthdays and
+            anniversaries are the same prompt — "somebody could use a message
+            today" — and splitting them meant two empty states on most days. */}
+        <CelebrationsRail />
       </div>
     </aside>
   );

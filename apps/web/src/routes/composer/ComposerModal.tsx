@@ -43,6 +43,7 @@ export function ComposerModal() {
 
   const open = useUiStore((s) => s.composerOpen);
   const close = useUiStore((s) => s.closeComposer);
+  const prefill = useUiStore((s) => s.composerPrefill);
 
   const { data: me } = useMe();
   const { data: tags } = useTags();
@@ -78,6 +79,31 @@ export function ComposerModal() {
     setSearch('');
     setOverdraft(false);
   }, [open]);
+
+  /**
+   * Opened with somebody already in mind — from the celebrations rail, which is
+   * the whole reason that rail is clickable.
+   *
+   * Resolved through the recent-recipients list, and only when it is already to
+   * hand: the prefill is a convenience, and a composer that waits on a network
+   * round trip before it will accept typing is worse than one that opens empty.
+   * If the person is not in the list, the picker is right there and focused.
+   */
+  const prefillSearch = useUserSearch(prefill?.displayName ?? '', open && prefill !== null);
+
+  useEffect(() => {
+    if (!open || prefill === null) return;
+    // Recent first — it is already in cache, so the name appears instantly for the
+    // common case. The search is the fallback for a colleague you have not thanked
+    // before, which on a celebrations rail is most of them.
+    const person =
+      recent?.find((u) => u.id === prefill.id) ??
+      prefillSearch.data?.find((u) => u.id === prefill.id);
+    if (person === undefined) return;
+    // Never overwrite a choice already made: the effect re-runs when the search
+    // resolves, and by then the user may have picked somebody else.
+    setRecipients((current) => (current.length === 0 ? [person] : current));
+  }, [open, prefill, recent, prefillSearch.data]);
 
   /* The stack refuses: a one-shot shake plus a blush-ink caption, no dialog. */
   useEffect(() => {

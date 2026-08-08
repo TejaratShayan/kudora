@@ -114,13 +114,13 @@ export function Header() {
         <ThemeSwitcher />
         <LocaleSwitcher />
 
-        <Button variant="primary" size="md" onClick={openComposer} className="hidden sm:inline-flex">
+        <Button variant="primary" size="md" onClick={() => openComposer()} className="hidden sm:inline-flex">
           {t('header.give')}
         </Button>
         <Button
           variant="primary"
           size="sm"
-          onClick={openComposer}
+          onClick={() => openComposer()}
           aria-label={t('header.give')}
           className="sm:hidden"
         >

@@ -190,9 +190,6 @@ export const fa: Resources = {
     title: 'یادآوری‌ها',
     youHave: '{{amount}} دارید و {{days}}',
     give: 'کمی از آن را ببخشید',
-    birthdays: 'تولدها',
-    anniversaries: 'سالگرد همکاری',
-    nobodyToday: 'امروز کسی نیست',
   },
 
   errors: {
@@ -206,6 +203,21 @@ export const fa: Resources = {
     notFoundBody: 'ممکن است پیوند قدیمی باشد یا آن قدردانی حذف شده باشد.',
     loadFailed: 'بارگذاری نشد',
     loadFailedBody: 'ارتباط قطع شد یا سرور شلوغ است.',
+  },
+
+  celebrations: {
+    title: 'مناسبت‌ها',
+    today: 'امروز',
+    soon: 'به‌زودی',
+    nobodyToday: 'امروز کسی نیست.',
+    noneAtAll: 'در دو هفتهٔ آینده مناسبتی نیست.',
+    birthdayToday: 'امروز تولدشان است',
+    birthdayOn: 'تولد در {{when}}',
+    anniversaryToday_one: 'امروز {{count, number}} سال',
+    anniversaryToday_other: 'امروز {{count, number}} سال',
+    anniversaryOn_one: '{{count, number}} سال در {{when}}',
+    anniversaryOn_other: '{{count, number}} سال در {{when}}',
+    thank: 'برای {{name}} چیزی بنویسید',
   },
 
   admin: {

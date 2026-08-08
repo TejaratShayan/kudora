@@ -293,6 +293,31 @@ export interface MeBundle {
   };
 }
 
+/* ── Celebrations (feature 8) ────────────────────────────────────────────── */
+
+/** Narrower than `UserSummary` on purpose: this is a list everyone can see. */
+export interface Celebrant {
+  id: string;
+  displayName: string;
+  avatarUrl: string | null;
+  title: string | null;
+}
+
+export interface CelebrationDay {
+  /** A calendar date in COMPANY time, `YYYY-MM-DD` — not a UTC instant. */
+  date: string;
+  birthdays: Celebrant[];
+  anniversaries: Array<{ user: Celebrant; years: number }>;
+}
+
+export interface CelebrationsBundle {
+  /** The zone `date` was decided in. Formatting without it would drift by a day. */
+  timezone: string;
+  today: CelebrationDay;
+  /** Days with nothing on them are already dropped by the server. */
+  upcoming: CelebrationDay[];
+}
+
 /* ── Admin (feature 3) ───────────────────────────────────────────────────── */
 
 /**
