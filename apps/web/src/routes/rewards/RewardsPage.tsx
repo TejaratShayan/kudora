@@ -10,7 +10,7 @@ import { Skeleton } from '@/components/primitives/Skeleton';
 import { EmptyState } from '@/components/primitives/EmptyState';
 import { LoadFailed } from '@/app/ErrorBoundary';
 import { toast } from '@/components/primitives/Toast';
-import { useMe, useRewards, useVendors } from '@/data/queries';
+import { useMe, useRequestRedemption, useRewards, useVendors } from '@/data/queries';
 import { useLocale } from '@/stores/ui';
 import { formatKudos } from '@/lib/format';
 
@@ -41,6 +41,7 @@ export default function RewardsPage() {
   const [affordableOnly, setAffordableOnly] = useState(false);
   /** null = every supplier. A vendor id, never a slug — slugs are not switches. */
   const [vendorId, setVendorId] = useState<string | null>(null);
+  const requestRedemption = useRequestRedemption();
 
   const spendable = me ? me.wallet.earnedBalance : 0;
 
@@ -171,12 +172,27 @@ export default function RewardsPage() {
                     variant={check.ok ? 'earned' : 'secondary'}
                     size="sm"
                     disabled={!check.ok}
+                    busy={requestRedemption.isPending}
                     onClick={() =>
-                      toast(
-                        t('rewards.voucherNote', {
-                          minutes: reward.voucherTtlMinutes ?? 15,
-                        }),
-                        { tone: 'earned' },
+                      requestRedemption.mutate(
+                        { rewardId: reward.id },
+                        {
+                          onSuccess: (result) => {
+                            // An instant item hands back a code to show at the
+                            // counter; anything else has joined a queue a person
+                            // will look at. Two different sentences, deliberately.
+                            toast(
+                              result.voucher
+                                ? t('rewards.voucherIssued', { code: result.voucher.code })
+                                : t('rewards.requested'),
+                              { tone: 'earned' },
+                            );
+                          },
+                          onError: (error: unknown) =>
+                            toast(
+                              error instanceof Error ? error.message : t('errors.loadFailed'),
+                            ),
+                        },
                       )
                     }
                   >

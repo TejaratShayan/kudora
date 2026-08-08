@@ -7,11 +7,12 @@ import { Skeleton } from '@/components/primitives/Skeleton';
 import { useMe } from '@/data/queries';
 import { AllowancePanel } from './AllowancePanel';
 import { LabelsPanel } from './LabelsPanel';
+import { QueuePanel } from './QueuePanel';
 import { RewardsPanel } from './RewardsPanel';
 import { SettingsPanel } from './SettingsPanel';
 import { VendorsPanel } from './VendorsPanel';
 
-type Tab = 'settings' | 'allowance' | 'labels' | 'rewards' | 'vendors';
+type Tab = 'settings' | 'queue' | 'allowance' | 'labels' | 'rewards' | 'vendors';
 
 /**
  * The admin screen (feature 3).
@@ -30,7 +31,7 @@ type Tab = 'settings' | 'allowance' | 'labels' | 'rewards' | 'vendors';
 export default function AdminPage() {
   const { t } = useTranslation();
   const { data: me, isPending } = useMe();
-  const [tab, setTab] = useState<Tab>('settings');
+  const [tab, setTab] = useState<Tab>('queue');
 
   if (isPending) {
     return (
@@ -53,6 +54,8 @@ export default function AdminPage() {
   }
 
   const tabs: Array<{ id: Tab; label: string }> = [
+    // First, because it is the only tab with people waiting on the other end.
+    { id: 'queue', label: t('admin.tabQueue') },
     { id: 'settings', label: t('admin.tabSettings') },
     { id: 'allowance', label: t('admin.tabAllowance') },
     { id: 'labels', label: t('admin.tabLabels') },
@@ -89,6 +92,7 @@ export default function AdminPage() {
         ))}
       </div>
 
+      {tab === 'queue' && <QueuePanel canDecide={canRead} />}
       {tab === 'settings' && <SettingsPanel canEdit={isSuperAdmin} />}
       {tab === 'allowance' && <AllowancePanel />}
       {tab === 'labels' && <LabelsPanel canEdit={isSuperAdmin} />}

@@ -55,6 +55,13 @@ export const AUDIT_ACTIONS = {
   rewardChanged: 'admin.reward.changed',
   rewardRetired: 'admin.reward.retired',
   rewardStockAdjusted: 'admin.reward.stock_adjusted',
+  /** Feature 6 — the redemption lifecycle. Every one of these moves or frees coins. */
+  redemptionApproved: 'admin.redemption.approved',
+  redemptionRejected: 'admin.redemption.rejected',
+  redemptionFulfilled: 'admin.redemption.fulfilled',
+  redemptionCancelled: 'redemption.cancelled_by_user',
+  redemptionExported: 'admin.redemption.exported',
+  voucherBurned: 'cafe.voucher.burned',
   tagCreated: 'admin.tag.created',
   tagChanged: 'admin.tag.changed',
   tagDeactivated: 'admin.tag.deactivated',

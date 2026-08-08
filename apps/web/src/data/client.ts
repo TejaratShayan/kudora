@@ -2,6 +2,7 @@ import type {
   AdjustStockInput,
   AdminRewardDto,
   AdminTagDto,
+  BulkDecisionResult,
   AdminVendorDto,
   AllowanceBundle,
   AllowanceOverrideDto,
@@ -11,9 +12,13 @@ import type {
   FeedQuery,
   LeaderboardRow,
   MeBundle,
+  MyRedemptionDto,
   NotificationDto,
   Page,
+  QueuedRedemptionDto,
   RecognitionDto,
+  RedemptionStatus,
+  RequestRedemptionResult,
   RewardDto,
   SettingsBundle,
   TagDto,
@@ -64,6 +69,11 @@ export interface KudoraApi {
   /** Suppliers the storefront can be filtered by. */
   getVendors(): Promise<VendorDto[]>;
 
+  /** Coins are held the moment this returns, not at approval. */
+  requestRedemption(rewardId: string, notes?: string | null): Promise<RequestRedemptionResult>;
+  getMyRedemptions(): Promise<MyRedemptionDto[]>;
+  cancelRedemption(id: string): Promise<void>;
+
   /**
    * Admin surface (feature 3). SUPER_ADMIN for the writes, HR_ADMIN may read —
    * enforced by the server, mirrored in the UI only so the screen does not offer
@@ -80,6 +90,14 @@ export interface KudoraApi {
     reason: string;
   }): Promise<AllowanceOverrideDto>;
   clearAllowanceOverride(userId: string): Promise<void>;
+
+  getRedemptionQueue(status?: RedemptionStatus): Promise<QueuedRedemptionDto[]>;
+  decideRedemption(id: string, decision: 'approve' | 'reject', note: string | null): Promise<void>;
+  bulkDecideRedemptions(
+    ids: string[],
+    decision: 'APPROVE' | 'REJECT',
+    note: string | null,
+  ): Promise<BulkDecisionResult>;
 
   getAdminRewards(): Promise<AdminRewardDto[]>;
   updateAdminReward(id: string, input: UpdateRewardInput): Promise<AdminRewardDto>;

@@ -219,7 +219,8 @@ product it claims to be.
 | 6 — M3 + admin settings | **done** | see ADR-0004; API, UI, 79 new tests |
 | 7 — M2 + vendors | **done** | supplier CRUD, storefront filter, slug regression guard |
 | 9 — rewards admin | **done** | storefront read, catalogue CRUD, stock by delta |
-| 8, 10, 11 | not started | profiles, redemption queue, surveys |
+| 10 — redemption queue | **done** | full lifecycle through the ledger, counter, CSV |
+| 8, 11 | not started | profiles, surveys |
 
 Step 9 also closed three pieces of carried-over debt: `spendable` was being computed
 as `earnedBalance - heldBalance` in three places, which double-charged an open

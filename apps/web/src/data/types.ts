@@ -242,6 +242,47 @@ export interface RewardDto {
   vendorId: string | null;
 }
 
+/* ── Redemptions (feature 6) ─────────────────────────────────────────────── */
+
+export type RedemptionStatus = 'REQUESTED' | 'APPROVED' | 'FULFILLED' | 'REJECTED' | 'CANCELLED';
+
+export interface MyRedemptionDto {
+  id: string;
+  cost: number;
+  status: RedemptionStatus;
+  notes: string | null;
+  decisionNote: string | null;
+  createdAt: string;
+  reward: { id: string; slug: string; title: I18nText; category: RewardCategory };
+  voucher: { code: string; expiresAt: string; redeemedAt: string | null } | null;
+}
+
+export interface QueuedRedemptionDto {
+  id: string;
+  cost: number;
+  status: RedemptionStatus;
+  notes: string | null;
+  decisionNote: string | null;
+  createdAt: string;
+  user: { id: string; displayName: string; samAccountName: string };
+  reward: { id: string; slug: string; title: I18nText; cost: number };
+  approver: { id: string; displayName: string } | null;
+}
+
+export interface RequestRedemptionResult {
+  redemptionId: string;
+  status: RedemptionStatus;
+  cost: number;
+  /** Present only for an instant voucher — the code to show at the counter. */
+  voucher: { code: string; expiresAt: string } | null;
+  remainingBalance: number;
+}
+
+export interface BulkDecisionResult {
+  applied: number;
+  results: Array<{ id: string; ok: boolean; reason?: string }>;
+}
+
 /* ── Rewards admin (feature 5) ───────────────────────────────────────────── */
 
 /**

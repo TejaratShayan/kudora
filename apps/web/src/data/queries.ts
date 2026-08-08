@@ -15,6 +15,7 @@ import type {
   RecognitionDto,
   AdjustStockInput,
   UpdateRewardInput,
+  RedemptionStatus,
   UpdateTagInput,
   UpdateVendorInput,
 } from './types';
@@ -46,6 +47,8 @@ export const qk = {
   adminTags: ['admin', 'tags'] as const,
   adminVendors: ['admin', 'vendors'] as const,
   adminRewards: ['admin', 'rewards'] as const,
+  myRedemptions: ['redemptions', 'mine'] as const,
+  redemptionQueue: ['admin', 'redemptions'] as const,
 };
 
 export function useMe() {
@@ -439,5 +442,101 @@ export function useRetireAdminReward() {
   return useMutation({
     mutationFn: (id: string) => api.retireAdminReward(id),
     onSuccess: () => invalidateCatalogue(qc),
+  });
+}
+
+/* ── redemptions (feature 6) ──────────────────────────────────────────────── */
+
+export function useMyRedemptions() {
+  return useQuery({
+    queryKey: qk.myRedemptions,
+    queryFn: () => api.getMyRedemptions(),
+    staleTime: 15_000,
+  });
+}
+
+/**
+ * Requesting a reward is NOT optimistic.
+ *
+ * The wallet could be decremented eagerly — the send path does exactly that — but a
+ * redemption can fail for reasons the client cannot predict: out of stock, over the
+ * daily limit, a restriction it cannot see. Showing coins leaving and then putting
+ * them back is a worse experience than a short wait, on the one screen where people
+ * are watching their balance.
+ */
+export function useRequestRedemption() {
+  const qc = useQueryClient();
+
+  return useMutation({
+    mutationFn: ({ rewardId, notes }: { rewardId: string; notes?: string | null }) =>
+      api.requestRedemption(rewardId, notes ?? null),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: qk.me });
+      void qc.invalidateQueries({ queryKey: qk.myRedemptions });
+      // Stock changed, so the store did too.
+      void qc.invalidateQueries({ queryKey: qk.rewards });
+    },
+  });
+}
+
+export function useCancelRedemption() {
+  const qc = useQueryClient();
+
+  return useMutation({
+    mutationFn: (id: string) => api.cancelRedemption(id),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: qk.me });
+      void qc.invalidateQueries({ queryKey: qk.myRedemptions });
+      void qc.invalidateQueries({ queryKey: qk.rewards });
+      void qc.invalidateQueries({ queryKey: qk.redemptionQueue });
+    },
+  });
+}
+
+export function useRedemptionQueue(status?: RedemptionStatus) {
+  return useQuery({
+    queryKey: qk.redemptionQueue,
+    queryFn: () => api.getRedemptionQueue(status),
+    ...ADMIN_QUERY_OPTIONS,
+  });
+}
+
+export function useDecideRedemption() {
+  const qc = useQueryClient();
+
+  return useMutation({
+    mutationFn: ({
+      id,
+      decision,
+      note,
+    }: {
+      id: string;
+      decision: 'approve' | 'reject';
+      note: string | null;
+    }) => api.decideRedemption(id, decision, note),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: qk.redemptionQueue });
+      void qc.invalidateQueries({ queryKey: qk.myRedemptions });
+    },
+  });
+}
+
+export function useBulkDecideRedemptions() {
+  const qc = useQueryClient();
+
+  return useMutation({
+    mutationFn: ({
+      ids,
+      decision,
+      note,
+    }: {
+      ids: string[];
+      decision: 'APPROVE' | 'REJECT';
+      note: string | null;
+    }) => api.bulkDecideRedemptions(ids, decision, note),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: qk.redemptionQueue });
+      void qc.invalidateQueries({ queryKey: qk.myRedemptions });
+    },
   });
 }

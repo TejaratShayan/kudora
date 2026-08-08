@@ -177,6 +177,8 @@ export const fa: Resources = {
     vendors: 'تأمین‌کنندگان',
     allVendors: 'همه',
     cafe: 'کافه',
+    requested: 'ثبت شد. به‌زودی بررسی می‌شود.',
+    voucherIssued: 'کد شما {{code}} است — آن را در پیشخوان نشان دهید.',
     voucherNote: 'کد را در پیشخوان نشان دهید. تا {{minutes, number}} دقیقه معتبر است.',
   },
 
@@ -228,6 +230,22 @@ export const fa: Resources = {
     forbidden: 'به این صفحه دسترسی ندارید',
     forbiddenBody: 'تنظیمات شرکت تنها در اختیار مدیران است.',
 
+    tabQueue: 'درخواست‌ها',
+    queueIntro:
+      'سکه‌ها همین حالا رزرو شده‌اند — هنگام ثبت درخواست از موجودی کم شدند. تأیید چیزی را جابه‌جا نمی‌کند؛ رد کردن است که آن‌ها را برمی‌گرداند.',
+    queueHeld: 'رزروشده',
+    queueEmpty: 'چیزی در انتظار نیست',
+    queueEmptyBody: 'به همهٔ درخواست‌ها رسیدگی شده است. موارد تازه اینجا ظاهر می‌شوند.',
+    queueApprove: 'تأیید',
+    queueReject: 'رد',
+    queueRejectConfirm: 'رد کن و سکه‌ها را برگردان',
+    queueRejectPlaceholder: 'چرا؟ این متن را می‌خوانند.',
+    queueRejectHelp: 'رد کردن، سکه‌ها را بی‌درنگ به موجودی‌شان بازمی‌گرداند.',
+    queueRejected: 'رد شد. سکه‌ها به موجودی‌شان بازگشت.',
+    queueSelect: 'انتخاب درخواست {{name}}',
+    queueApproveSelected: 'تأیید {{count, number}} مورد',
+    queueBulkDone: '{{count, number}} مورد تأیید شد.',
+    queueBulkPartial: '{{applied, number}} مورد از {{total, number}} تأیید شد — بقیه پیش‌تر تعیین‌تکلیف شده بودند.',
     tabRewards: 'جوایز',
     rewardsIntro:
       'قیمت‌ها فقط برای درخواست‌های تازه اعمال می‌شوند؛ آنچه در صف است قیمت زمان درخواست را نگه می‌دارد. موجودی یکی‌یکی تغییر می‌کند تا اصلاح دو نفر روی یک عدد هر دو ثبت شود.',

@@ -5,6 +5,7 @@ import type {
   AdjustStockInput,
   AdminRewardDto,
   AdminTagDto,
+  BulkDecisionResult,
   AdminVendorDto,
   AllowanceBundle,
   AllowanceOverrideDto,
@@ -20,9 +21,13 @@ import type {
   UpdateVendorInput,
   LeaderboardRow,
   MeBundle,
+  MyRedemptionDto,
   NotificationDto,
   Page,
+  QueuedRedemptionDto,
   RecognitionDto,
+  RedemptionStatus,
+  RequestRedemptionResult,
   RewardDto,
   TagDto,
   UserBadgeDto,
@@ -206,6 +211,16 @@ const adminVendors: AdminVendorDto[] = fx.vendors.map((v, i) => ({
   defaultVoucherTtlMinutes: v.slug === 'company-cafe' ? 15 : null,
   _count: { rewards: fx.rewards.filter((r) => r.vendorId === v.id).length },
 }));
+
+/**
+ * Redemptions the mock has issued this session.
+ *
+ * Held coins are modelled properly rather than faked: a request debits `wallet`
+ * exactly as the API does, so the rewards page really does show a smaller balance
+ * afterwards and the "you cannot afford this" path is reachable in development.
+ */
+const myRedemptions: MyRedemptionDto[] = [];
+let queue: QueuedRedemptionDto[] = [];
 
 const adminRewards: AdminRewardDto[] = fx.rewards.map((r) => ({
   ...r,
@@ -480,6 +495,137 @@ export const mockClient: KudoraApi = {
   },
 
   getVendors: () => delay(structuredClone(fx.vendors)),
+
+  requestRedemption: (rewardId: string, notes: string | null = null) => {
+    const reward = fx.rewards.find((r) => r.id === rewardId);
+    if (!reward) return Promise.reject(new Error(`mock: no reward ${rewardId}`));
+    if (wallet.earnedBalance < reward.cost) {
+      return Promise.reject(
+        new Error(`That costs ${reward.cost}ᵏ but you have ${wallet.earnedBalance}ᵏ`),
+      );
+    }
+
+    const isInstant = reward.fulfillmentType === 'INSTANT_VOUCHER';
+    const status: RedemptionStatus = reward.requiresApproval ? 'REQUESTED' : 'APPROVED';
+    const id = `redemption-${nextId++}`;
+
+    // The hold. Coins leave now, not at approval.
+    wallet = {
+      ...wallet,
+      earnedBalance: wallet.earnedBalance - reward.cost,
+      heldBalance: wallet.heldBalance + reward.cost,
+    };
+
+    const row: MyRedemptionDto = {
+      id,
+      cost: reward.cost,
+      status,
+      notes,
+      decisionNote: null,
+      createdAt: new Date().toISOString(),
+      reward: {
+        id: reward.id,
+        slug: reward.slug,
+        title: reward.title,
+        category: reward.category,
+      },
+      voucher: isInstant
+        ? {
+            code: `MOCK${String(nextId).padStart(4, '0')}`,
+            expiresAt: new Date(Date.now() + (reward.voucherTtlMinutes ?? 15) * 60_000).toISOString(),
+            redeemedAt: null,
+          }
+        : null,
+    };
+    myRedemptions.unshift(row);
+
+    if (status === 'REQUESTED') {
+      queue = [
+        {
+          id,
+          cost: reward.cost,
+          status,
+          notes,
+          decisionNote: null,
+          createdAt: row.createdAt,
+          user: {
+            id: fx.currentUser.id,
+            displayName: fx.currentUser.displayName,
+            samAccountName: fx.currentUser.samAccountName,
+          },
+          reward: { id: reward.id, slug: reward.slug, title: reward.title, cost: reward.cost },
+          approver: null,
+        },
+        ...queue,
+      ];
+    }
+
+    return delay<RequestRedemptionResult>({
+      redemptionId: id,
+      status,
+      cost: reward.cost,
+      voucher: row.voucher === null ? null : { code: row.voucher.code, expiresAt: row.voucher.expiresAt },
+      remainingBalance: wallet.earnedBalance,
+    });
+  },
+
+  getMyRedemptions: () => delay(structuredClone(myRedemptions)),
+
+  cancelRedemption: (id: string) => {
+    const row = myRedemptions.find((r) => r.id === id);
+    if (!row) return Promise.reject(new Error(`mock: no redemption ${id}`));
+    if (row.status !== 'REQUESTED') {
+      return Promise.reject(new Error('That request can no longer be withdrawn'));
+    }
+    row.status = 'CANCELLED';
+    // The hold comes back.
+    wallet = {
+      ...wallet,
+      earnedBalance: wallet.earnedBalance + row.cost,
+      heldBalance: Math.max(0, wallet.heldBalance - row.cost),
+    };
+    queue = queue.filter((q) => q.id !== id);
+    return delay(undefined);
+  },
+
+  getRedemptionQueue: (status?: RedemptionStatus) =>
+    delay(structuredClone(status === undefined ? queue : queue.filter((q) => q.status === status))),
+
+  decideRedemption: (id: string, decision: 'approve' | 'reject', note: string | null) => {
+    const row = queue.find((q) => q.id === id);
+    if (!row) return Promise.reject(new Error('That request is already decided'));
+    row.status = decision === 'approve' ? 'APPROVED' : 'REJECTED';
+    row.decisionNote = note;
+
+    const mine = myRedemptions.find((r) => r.id === id);
+    if (mine) {
+      mine.status = row.status;
+      mine.decisionNote = note;
+      // Rejecting returns the coins; approving moves nothing — they left at hold.
+      if (decision === 'reject') {
+        wallet = {
+          ...wallet,
+          earnedBalance: wallet.earnedBalance + mine.cost,
+          heldBalance: Math.max(0, wallet.heldBalance - mine.cost),
+        };
+      }
+    }
+    queue = queue.filter((q) => q.id !== id);
+    return delay(undefined);
+  },
+
+  bulkDecideRedemptions: async (ids: string[], decision: 'APPROVE' | 'REJECT', note: string | null) => {
+    const results: BulkDecisionResult['results'] = [];
+    for (const id of ids) {
+      try {
+        await mockClient.decideRedemption(id, decision === 'APPROVE' ? 'approve' : 'reject', note);
+        results.push({ id, ok: true });
+      } catch {
+        results.push({ id, ok: false, reason: 'Already decided' });
+      }
+    }
+    return { applied: results.filter((r) => r.ok).length, results };
+  },
 
   /* ── admin (feature 3) ─────────────────────────────────────────────────── */
 

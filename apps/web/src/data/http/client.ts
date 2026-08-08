@@ -3,6 +3,7 @@ import type {
   AdjustStockInput,
   AdminRewardDto,
   AdminTagDto,
+  BulkDecisionResult,
   AdminVendorDto,
   AllowanceBundle,
   AllowanceOverrideDto,
@@ -12,9 +13,13 @@ import type {
   FeedQuery,
   LeaderboardRow,
   MeBundle,
+  MyRedemptionDto,
   NotificationDto,
   Page,
+  QueuedRedemptionDto,
   RecognitionDto,
+  RedemptionStatus,
+  RequestRedemptionResult,
   RewardDto,
   SettingsBundle,
   TagDto,
@@ -147,6 +152,31 @@ export const httpClient: KudoraApi = {
   getCelebrations: () => request<CelebrationsBundle>('/celebrations'),
 
   getVendors: () => request<VendorDto[]>('/vendors'),
+
+  // Idempotent, like sending: a retried tap at the counter must not charge twice,
+  // and must return the SAME voucher code.
+  requestRedemption: (rewardId: string, notes: string | null = null) =>
+    request<RequestRedemptionResult>('/redemptions', idempotent({ rewardId, notes })),
+
+  getMyRedemptions: () => request<MyRedemptionDto[]>('/redemptions/mine'),
+
+  cancelRedemption: (id: string) =>
+    request<void>(`/redemptions/${id}/cancel`, { method: 'POST' }),
+
+  getRedemptionQueue: (status?: RedemptionStatus) =>
+    request<QueuedRedemptionDto[]>(`/admin/redemptions${qs({ status: status ?? undefined })}`),
+
+  decideRedemption: (id: string, decision: 'approve' | 'reject', note: string | null) =>
+    request<void>(`/admin/redemptions/${id}/${decision}`, {
+      method: 'POST',
+      body: JSON.stringify({ decisionNote: note }),
+    }),
+
+  bulkDecideRedemptions: (ids: string[], decision: 'APPROVE' | 'REJECT', note: string | null) =>
+    request<BulkDecisionResult>('/admin/redemptions/bulk', {
+      method: 'POST',
+      body: JSON.stringify({ ids, decision, decisionNote: note }),
+    }),
 
   getProfile: (userId: string) =>
     request<{

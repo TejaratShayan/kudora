@@ -174,6 +174,8 @@ export const en = {
     vendors: 'Suppliers',
     allVendors: 'All',
     cafe: 'Café',
+    requested: 'Requested. Someone will look at it shortly.',
+    voucherIssued: 'Your code is {{code}} — show it at the counter.',
     voucherNote: 'Show the code at the counter. It is valid for {{minutes, number}} minutes.',
   },
 
@@ -225,6 +227,22 @@ export const en = {
     forbidden: 'You do not have access to this screen',
     forbiddenBody: 'Company settings are limited to administrators.',
 
+    tabQueue: 'Requests',
+    queueIntro:
+      'The coins are already held — they left the balance when the request was made. Approving moves nothing; rejecting is what gives them back.',
+    queueHeld: 'already held',
+    queueEmpty: 'Nothing waiting',
+    queueEmptyBody: 'Every request has been dealt with. Anything new will appear here.',
+    queueApprove: 'Approve',
+    queueReject: 'Reject',
+    queueRejectConfirm: 'Reject and return the coins',
+    queueRejectPlaceholder: 'Why? They will read this.',
+    queueRejectHelp: 'Rejecting returns the coins to their balance straight away.',
+    queueRejected: 'Rejected. The coins are back in their balance.',
+    queueSelect: 'Select the request from {{name}}',
+    queueApproveSelected: 'Approve {{count, number}}',
+    queueBulkDone: 'Approved {{count, number}}.',
+    queueBulkPartial: 'Approved {{applied, number}} of {{total, number}} — the rest were already decided.',
     tabRewards: 'Rewards',
     rewardsIntro:
       'Prices apply to new requests only — anything already in the queue keeps the price it was requested at. Stock moves by one at a time, so two people correcting the same number both land.',
