@@ -1,0 +1,1215 @@
+dn: uid=a.alizadeh,ou=people,dc=kudora,dc=local
+objectClass: inetOrgPerson
+objectClass: organizationalPerson
+objectClass: person
+objectClass: top
+uid: a.alizadeh
+cn: Amin Alizadeh Maleki
+sn: Alizadeh Maleki
+givenName: Amin
+displayName: Amin Alizadeh Maleki
+mail: A.Alizadeh@tejaratshayan.com
+title: Backend Developer
+departmentNumber: Development
+manager: uid=m.nejati,ou=people,dc=kudora,dc=local
+preferredLanguage: fa
+userPassword: kudora123
+
+dn: uid=a.barzi,ou=people,dc=kudora,dc=local
+objectClass: inetOrgPerson
+objectClass: organizationalPerson
+objectClass: person
+objectClass: top
+uid: a.barzi
+cn: Ali Barzi
+sn: Barzi
+givenName: Ali
+displayName: Ali Barzi
+mail: A.Barzi@tejaratshayan.com
+title: Backend Developer
+departmentNumber: Development
+manager: uid=m.nejati,ou=people,dc=kudora,dc=local
+preferredLanguage: fa
+userPassword: kudora123
+
+dn: uid=a.bivar,ou=people,dc=kudora,dc=local
+objectClass: inetOrgPerson
+objectClass: organizationalPerson
+objectClass: person
+objectClass: top
+uid: a.bivar
+cn: Azita Bivar
+sn: Bivar
+givenName: Azita
+displayName: Azita Bivar
+mail: a.bivar@tejaratshayan.com
+title: Operations & Support Expert
+departmentNumber: Business & Support
+manager: uid=mr.abedi,ou=people,dc=kudora,dc=local
+preferredLanguage: fa
+userPassword: kudora123
+
+dn: uid=a.fadaeizadeh,ou=people,dc=kudora,dc=local
+objectClass: inetOrgPerson
+objectClass: organizationalPerson
+objectClass: person
+objectClass: top
+uid: a.fadaeizadeh
+cn: Atbin Fadaeizadeh
+sn: Fadaeizadeh
+givenName: Atbin
+displayName: Atbin Fadaeizadeh
+mail: A.Fadaeizadeh@tejaratshayan.com
+title: Procurement Commission & Legal Advisors
+departmentNumber: Office
+manager: uid=mr.kazemi,ou=people,dc=kudora,dc=local
+preferredLanguage: fa
+userPassword: kudora123
+
+dn: uid=a.ghafari,ou=people,dc=kudora,dc=local
+objectClass: inetOrgPerson
+objectClass: organizationalPerson
+objectClass: person
+objectClass: top
+uid: a.ghafari
+cn: Arshia Ghafari
+sn: Ghafari
+givenName: Arshia
+displayName: Arshia Ghafari
+mail: a.ghafari@tejaratshayan.com
+departmentNumber: Security & AI
+ou: Security
+manager: uid=m.nikoukam,ou=people,dc=kudora,dc=local
+preferredLanguage: fa
+userPassword: kudora123
+
+dn: uid=a.gheyasi,ou=people,dc=kudora,dc=local
+objectClass: inetOrgPerson
+objectClass: organizationalPerson
+objectClass: person
+objectClass: top
+uid: a.gheyasi
+cn: Abbas Gheyasi
+sn: Gheyasi
+givenName: Abbas
+displayName: Abbas Gheyasi
+mail: A.Gheyasi@tejaratshayan.com
+title: Company Governance Manager
+departmentNumber: Product
+manager: uid=mr.kazemi,ou=people,dc=kudora,dc=local
+preferredLanguage: fa
+userPassword: kudora123
+
+dn: uid=a.haddadi,ou=people,dc=kudora,dc=local
+objectClass: inetOrgPerson
+objectClass: organizationalPerson
+objectClass: person
+objectClass: top
+uid: a.haddadi
+cn: Amirhossein Haddadi
+sn: Haddadi
+givenName: Amirhossein
+displayName: Amirhossein Haddadi
+mail: A.Haddadi@tejaratshayan.com
+preferredLanguage: fa
+userPassword: kudora123
+
+dn: uid=a.mohammadiha,ou=people,dc=kudora,dc=local
+objectClass: inetOrgPerson
+objectClass: organizationalPerson
+objectClass: person
+objectClass: top
+uid: a.mohammadiha
+cn: Amin Mohammadiha
+sn: Mohammadiha
+givenName: Amin
+displayName: Amin Mohammadiha
+mail: A.Mohammadiha@tejaratshayan.com
+title: Design Lead
+departmentNumber: Product
+ou: Product Design
+manager: uid=mr.kazemi,ou=people,dc=kudora,dc=local
+preferredLanguage: fa
+userPassword: kudora123
+
+dn: uid=a.pakroo,ou=people,dc=kudora,dc=local
+objectClass: inetOrgPerson
+objectClass: organizationalPerson
+objectClass: person
+objectClass: top
+uid: a.pakroo
+cn: Arezoo Pakroo
+sn: Pakroo
+givenName: Arezoo
+displayName: Arezoo Pakroo
+mail: a.pakroo@tejaratshayan.com
+title: Operations & Support Expert
+departmentNumber: Business & Support
+manager: uid=mr.abedi,ou=people,dc=kudora,dc=local
+preferredLanguage: fa
+userPassword: kudora123
+
+dn: uid=a.shamsinezhad,ou=people,dc=kudora,dc=local
+objectClass: inetOrgPerson
+objectClass: organizationalPerson
+objectClass: person
+objectClass: top
+uid: a.shamsinezhad
+cn: Aryan Shamsinezhad
+sn: Shamsinezhad
+givenName: Aryan
+displayName: Aryan Shamsinezhad
+mail: a.Shamsinezhad@tejaratshayan.com
+title: Frontend Developer
+departmentNumber: Development
+manager: uid=m.nejati,ou=people,dc=kudora,dc=local
+preferredLanguage: fa
+userPassword: kudora123
+
+dn: uid=a.taji,ou=people,dc=kudora,dc=local
+objectClass: inetOrgPerson
+objectClass: organizationalPerson
+objectClass: person
+objectClass: top
+uid: a.taji
+cn: Alireza Taji
+sn: Taji
+givenName: Alireza
+displayName: Alireza Taji
+mail: a.taji@tejaratshayan.com
+title: Backend Developer
+departmentNumber: Development
+manager: uid=m.nejati,ou=people,dc=kudora,dc=local
+preferredLanguage: fa
+userPassword: kudora123
+
+dn: uid=a.talebi,ou=people,dc=kudora,dc=local
+objectClass: inetOrgPerson
+objectClass: organizationalPerson
+objectClass: person
+objectClass: top
+uid: a.talebi
+cn: Ali Talebi
+sn: Talebi
+givenName: Ali
+displayName: Ali Talebi
+mail: a.talebi@tejaratshayan.Com
+title: Data & AI Expert
+departmentNumber: Security & AI
+ou: AI
+manager: uid=p.hejazi,ou=people,dc=kudora,dc=local
+preferredLanguage: fa
+userPassword: kudora123
+
+dn: uid=aa.najafi,ou=people,dc=kudora,dc=local
+objectClass: inetOrgPerson
+objectClass: organizationalPerson
+objectClass: person
+objectClass: top
+uid: aa.najafi
+cn: Ali Akbar Najafi
+sn: Najafi
+givenName: Ali Akbar
+displayName: Ali Akbar Najafi
+mail: aa.najafi@tejaratshayan.com
+title: Physical Security
+departmentNumber: Logistics
+manager: uid=b.taghipour,ou=people,dc=kudora,dc=local
+preferredLanguage: fa
+userPassword: kudora123
+
+dn: uid=am.kangarloo,ou=people,dc=kudora,dc=local
+objectClass: inetOrgPerson
+objectClass: organizationalPerson
+objectClass: person
+objectClass: top
+uid: am.kangarloo
+cn: AmirMahmood Kangarloo
+sn: Kangarloo
+givenName: AmirMahmood
+displayName: AmirMahmood Kangarloo
+mail: am.kangarloo@tejaratshayan.com
+title: Backend Developer
+departmentNumber: Development
+manager: uid=m.nejati,ou=people,dc=kudora,dc=local
+preferredLanguage: fa
+userPassword: kudora123
+
+dn: uid=b.shafiei,ou=people,dc=kudora,dc=local
+objectClass: inetOrgPerson
+objectClass: organizationalPerson
+objectClass: person
+objectClass: top
+uid: b.shafiei
+cn: Behzad Shafiei
+sn: Shafiei
+givenName: Behzad
+displayName: Behzad Shafiei
+mail: b.shafiei@tejaratshayan.com
+title: Backend Developer
+departmentNumber: Development
+manager: uid=m.nejati,ou=people,dc=kudora,dc=local
+preferredLanguage: fa
+userPassword: kudora123
+
+dn: uid=b.taghipour,ou=people,dc=kudora,dc=local
+objectClass: inetOrgPerson
+objectClass: organizationalPerson
+objectClass: person
+objectClass: top
+uid: b.taghipour
+cn: Bahram Taghipour
+sn: Taghipour
+givenName: Bahram
+displayName: Bahram Taghipour
+mail: b.taghipour@tejaratshayan.com
+title: Supply & Administrative Services Management
+departmentNumber: Logistics
+manager: uid=mr.kazemi,ou=people,dc=kudora,dc=local
+preferredLanguage: fa
+userPassword: kudora123
+
+dn: uid=f.kolivand,ou=people,dc=kudora,dc=local
+objectClass: inetOrgPerson
+objectClass: organizationalPerson
+objectClass: person
+objectClass: top
+uid: f.kolivand
+cn: Fereshteh Kolivand
+sn: Kolivand
+givenName: Fereshteh
+displayName: Fereshteh Kolivand
+mail: f.kolivand@tejaratshayan.com
+title: Company Governance Expert
+departmentNumber: Product
+manager: uid=a.gheyasi,ou=people,dc=kudora,dc=local
+preferredLanguage: fa
+userPassword: kudora123
+
+dn: uid=f.rajabloo,ou=people,dc=kudora,dc=local
+objectClass: inetOrgPerson
+objectClass: organizationalPerson
+objectClass: person
+objectClass: top
+uid: f.rajabloo
+cn: Fatemeh Rajabloo
+sn: Rajabloo
+givenName: Fatemeh
+displayName: Fatemeh Rajabloo
+mail: f.rajabloo@tejaratshayan.com
+title: Operations & Support Expert
+departmentNumber: Business & Support
+manager: uid=mr.abedi,ou=people,dc=kudora,dc=local
+preferredLanguage: fa
+userPassword: kudora123
+
+dn: uid=f.safaeipour,ou=people,dc=kudora,dc=local
+objectClass: inetOrgPerson
+objectClass: organizationalPerson
+objectClass: person
+objectClass: top
+uid: f.safaeipour
+cn: Fatemeh Safaei Pour
+sn: Safaei Pour
+givenName: Fatemeh
+displayName: Fatemeh Safaei Pour
+mail: f.safaeipour@tejaratshayan.com
+title: Financial Expert
+departmentNumber: Finance
+ou: Financial
+manager: uid=m.moghadam,ou=people,dc=kudora,dc=local
+preferredLanguage: fa
+userPassword: kudora123
+
+dn: uid=f.samadi,ou=people,dc=kudora,dc=local
+objectClass: inetOrgPerson
+objectClass: organizationalPerson
+objectClass: person
+objectClass: top
+uid: f.samadi
+cn: Farokh Samadi
+sn: Samadi
+givenName: Farokh
+displayName: Farokh Samadi
+mail: F.Samadi@tejaratshayan.com
+title: DevOps & Infrastructure Expert
+departmentNumber: Infrastructure & DevOps
+manager: uid=m.nikoukam,ou=people,dc=kudora,dc=local
+preferredLanguage: fa
+userPassword: kudora123
+
+dn: uid=f.yousefi,ou=people,dc=kudora,dc=local
+objectClass: inetOrgPerson
+objectClass: organizationalPerson
+objectClass: person
+objectClass: top
+uid: f.yousefi
+cn: Fereshteh Yousefi
+sn: Yousefi
+givenName: Fereshteh
+displayName: Fereshteh Yousefi
+mail: f.yousefi@tejaratshayan.com
+title: Human Resource Expert
+departmentNumber: Human Resources
+ou: Human Resource
+manager: uid=p.arfania,ou=people,dc=kudora,dc=local
+preferredLanguage: fa
+userPassword: kudora123
+
+dn: uid=h.aminiyan,ou=people,dc=kudora,dc=local
+objectClass: inetOrgPerson
+objectClass: organizationalPerson
+objectClass: person
+objectClass: top
+uid: h.aminiyan
+cn: Hamed Aminiyan
+sn: Aminiyan
+givenName: Hamed
+displayName: Hamed Aminiyan
+mail: h.aminiyan@tejaratshayan.com
+title: Driver
+departmentNumber: Logistics
+manager: uid=b.taghipour,ou=people,dc=kudora,dc=local
+preferredLanguage: fa
+userPassword: kudora123
+
+dn: uid=h.ayazmehr,ou=people,dc=kudora,dc=local
+objectClass: inetOrgPerson
+objectClass: organizationalPerson
+objectClass: person
+objectClass: top
+uid: h.ayazmehr
+cn: Hasan Ayaz Mehr
+sn: Ayaz Mehr
+givenName: Hasan
+displayName: Hasan Ayaz Mehr
+mail: h.ayazMehr@tejaratshayan.com
+title: Operations & Support Expert
+departmentNumber: Business & Support
+ou: Bussiness & Support
+manager: uid=mr.abedi,ou=people,dc=kudora,dc=local
+preferredLanguage: fa
+userPassword: kudora123
+
+dn: uid=h.eskandari,ou=people,dc=kudora,dc=local
+objectClass: inetOrgPerson
+objectClass: organizationalPerson
+objectClass: person
+objectClass: top
+uid: h.eskandari
+cn: Hesam Eskandari
+sn: Eskandari
+givenName: Hesam
+displayName: Hesam Eskandari
+mail: h.eskandari@tejaratshayan.com
+title: Product Manager
+departmentNumber: Product
+manager: uid=mr.kazemi,ou=people,dc=kudora,dc=local
+preferredLanguage: fa
+userPassword: kudora123
+
+dn: uid=h.kashani,ou=people,dc=kudora,dc=local
+objectClass: inetOrgPerson
+objectClass: organizationalPerson
+objectClass: person
+objectClass: top
+uid: h.kashani
+cn: Hossein Baghban Kashani
+sn: Baghban Kashani
+givenName: Hossein
+displayName: Hossein Baghban Kashani
+mail: h.kashani@tejaratshayan.com
+title: QA Tester
+departmentNumber: Development
+manager: uid=m.nejati,ou=people,dc=kudora,dc=local
+preferredLanguage: fa
+userPassword: kudora123
+
+dn: uid=h.laeli,ou=people,dc=kudora,dc=local
+objectClass: inetOrgPerson
+objectClass: organizationalPerson
+objectClass: person
+objectClass: top
+uid: h.laeli
+cn: Hossein Laeli
+sn: Laeli
+givenName: Hossein
+displayName: Hossein Laeli
+mail: H.Laeli@tejaratshayan.com
+preferredLanguage: fa
+userPassword: kudora123
+
+dn: uid=h.mohammadi,ou=people,dc=kudora,dc=local
+objectClass: inetOrgPerson
+objectClass: organizationalPerson
+objectClass: person
+objectClass: top
+uid: h.mohammadi
+cn: Hossein Mohammadi
+sn: Mohammadi
+givenName: Hossein
+displayName: Hossein Mohammadi
+mail: h.mohammadi@tejaratshayan.com
+title: Backend Developer
+departmentNumber: Development
+manager: uid=m.nejati,ou=people,dc=kudora,dc=local
+preferredLanguage: fa
+userPassword: kudora123
+
+dn: uid=k.amirmaleki,ou=people,dc=kudora,dc=local
+objectClass: inetOrgPerson
+objectClass: organizationalPerson
+objectClass: person
+objectClass: top
+uid: k.amirmaleki
+cn: Kourosh Amir Maleki
+sn: Amir Maleki
+givenName: Kourosh
+displayName: Kourosh Amir Maleki
+mail: k.amirmaleki@tejaratshayan.com
+title: Scrum Master
+departmentNumber: Project Management
+manager: uid=mr.kazemi,ou=people,dc=kudora,dc=local
+preferredLanguage: fa
+userPassword: kudora123
+
+dn: uid=k.mollagholam,ou=people,dc=kudora,dc=local
+objectClass: inetOrgPerson
+objectClass: organizationalPerson
+objectClass: person
+objectClass: top
+uid: k.mollagholam
+cn: Kiarash Molla Gholam
+sn: Molla Gholam
+givenName: Kiarash
+displayName: Kiarash Molla Gholam
+mail: k.mollagholam@tejaratshayan.com
+title: Backend Developer
+departmentNumber: Development
+manager: uid=m.nejati,ou=people,dc=kudora,dc=local
+preferredLanguage: fa
+userPassword: kudora123
+
+dn: uid=l.safari,ou=people,dc=kudora,dc=local
+objectClass: inetOrgPerson
+objectClass: organizationalPerson
+objectClass: person
+objectClass: top
+uid: l.safari
+cn: Leila Safari
+sn: Safari
+givenName: Leila
+displayName: Leila Safari
+mail: l.safari@tejaratshayan.com
+title: Financial Expert
+departmentNumber: Finance
+ou: Financial
+manager: uid=m.moghadam,ou=people,dc=kudora,dc=local
+preferredLanguage: fa
+userPassword: kudora123
+
+dn: uid=m.amirabadi,ou=people,dc=kudora,dc=local
+objectClass: inetOrgPerson
+objectClass: organizationalPerson
+objectClass: person
+objectClass: top
+uid: m.amirabadi
+cn: Mehdi AmirAbadi
+sn: AmirAbadi
+givenName: Mehdi
+displayName: Mehdi AmirAbadi
+mail: m.amirabadi@tejaratshayan.com
+title: Operations & Support Expert
+departmentNumber: Business & Support
+ou: Bussiness & Support
+manager: uid=mr.abedi,ou=people,dc=kudora,dc=local
+preferredLanguage: fa
+userPassword: kudora123
+
+dn: uid=m.ekhtiyar,ou=people,dc=kudora,dc=local
+objectClass: inetOrgPerson
+objectClass: organizationalPerson
+objectClass: person
+objectClass: top
+uid: m.ekhtiyar
+cn: Mohammad Ehsan Ekhtiyar
+sn: Ekhtiyar
+givenName: Mohammad Ehsan
+displayName: Mohammad Ehsan Ekhtiyar
+mail: m.ekhtiyar@tejaratshayan.com
+title: front EndDeveloper
+departmentNumber: Development
+manager: uid=m.nejati,ou=people,dc=kudora,dc=local
+preferredLanguage: fa
+userPassword: kudora123
+
+dn: uid=m.farid,ou=people,dc=kudora,dc=local
+objectClass: inetOrgPerson
+objectClass: organizationalPerson
+objectClass: person
+objectClass: top
+uid: m.farid
+cn: Morteza Farid
+sn: Farid
+givenName: Morteza
+displayName: Morteza Farid
+mail: M.Farid@tejaratshayan.com
+preferredLanguage: fa
+userPassword: kudora123
+
+dn: uid=m.fathi,ou=people,dc=kudora,dc=local
+objectClass: inetOrgPerson
+objectClass: organizationalPerson
+objectClass: person
+objectClass: top
+uid: m.fathi
+cn: Mitra Fathi
+sn: Fathi
+givenName: Mitra
+displayName: Mitra Fathi
+mail: m.fathi@tejaratshayan.com
+title: Operations & Support Expert
+departmentNumber: Business & Support
+manager: uid=mr.abedi,ou=people,dc=kudora,dc=local
+preferredLanguage: fa
+userPassword: kudora123
+
+dn: uid=m.ghalevand,ou=people,dc=kudora,dc=local
+objectClass: inetOrgPerson
+objectClass: organizationalPerson
+objectClass: person
+objectClass: top
+uid: m.ghalevand
+cn: Manouchehr Ghaleh Vand
+sn: Ghaleh Vand
+givenName: Manouchehr
+displayName: Manouchehr Ghaleh Vand
+mail: m.ghalevand@tejaratshayan.com
+title: Backend Developer
+departmentNumber: Development
+manager: uid=m.nejati,ou=people,dc=kudora,dc=local
+preferredLanguage: fa
+userPassword: kudora123
+
+dn: uid=m.iranshahi,ou=people,dc=kudora,dc=local
+objectClass: inetOrgPerson
+objectClass: organizationalPerson
+objectClass: person
+objectClass: top
+uid: m.iranshahi
+cn: Mahsa Iranshahi
+sn: Iranshahi
+givenName: Mahsa
+displayName: Mahsa Iranshahi
+mail: M.Iranshahi@tejaratshayan.com
+title: Operations & Support Expert
+departmentNumber: Business & Support
+manager: uid=mr.abedi,ou=people,dc=kudora,dc=local
+preferredLanguage: fa
+userPassword: kudora123
+
+dn: uid=m.kaboosi,ou=people,dc=kudora,dc=local
+objectClass: inetOrgPerson
+objectClass: organizationalPerson
+objectClass: person
+objectClass: top
+uid: m.kaboosi
+cn: Mohammad Ali Kaboosi
+sn: Kaboosi
+givenName: MohammadAli
+displayName: MohammadAli Kaboosi
+mail: m.kaboosi@tejaratshayan.com
+title: Backend Developer
+departmentNumber: Development
+manager: uid=m.nejati,ou=people,dc=kudora,dc=local
+preferredLanguage: fa
+userPassword: kudora123
+
+dn: uid=m.mirzaei,ou=people,dc=kudora,dc=local
+objectClass: inetOrgPerson
+objectClass: organizationalPerson
+objectClass: person
+objectClass: top
+uid: m.mirzaei
+cn: Mohammad Mirzaei
+sn: Mirzaei
+givenName: Mohammad
+displayName: Mohammad Mirzaei
+mail: m.mirzaei@tejaratshayan.com
+title: Backend Developer
+departmentNumber: Development
+manager: uid=m.nejati,ou=people,dc=kudora,dc=local
+preferredLanguage: fa
+userPassword: kudora123
+
+dn: uid=m.moghadam,ou=people,dc=kudora,dc=local
+objectClass: inetOrgPerson
+objectClass: organizationalPerson
+objectClass: person
+objectClass: top
+uid: m.moghadam
+cn: Mojtaba Moghadam Novin
+sn: Moghadam Novin
+givenName: Mojtaba
+displayName: Mojtaba Moghadam Novin
+mail: m.moghadam@tejaratshayan.com
+title: Finance & Accounting Management
+departmentNumber: Finance
+ou: Financial
+manager: uid=mr.kazemi,ou=people,dc=kudora,dc=local
+preferredLanguage: fa
+userPassword: kudora123
+
+dn: uid=m.mohammadi,ou=people,dc=kudora,dc=local
+objectClass: inetOrgPerson
+objectClass: organizationalPerson
+objectClass: person
+objectClass: top
+uid: m.mohammadi
+cn: Mostafa Mohammadi
+sn: Mohammadi
+givenName: Mostafa
+displayName: Mostafa Mohammadi
+mail: m.mohammadi@tejaratshayan.com
+title: Head of CEO's Office
+departmentNumber: Office
+manager: uid=mr.kazemi,ou=people,dc=kudora,dc=local
+preferredLanguage: fa
+userPassword: kudora123
+
+dn: uid=m.nejati,ou=people,dc=kudora,dc=local
+objectClass: inetOrgPerson
+objectClass: organizationalPerson
+objectClass: person
+objectClass: top
+uid: m.nejati
+cn: Mehdi Nejati
+sn: Nejati
+givenName: Mehdi
+displayName: Mehdi Nejati
+mail: m.nejati@tejaratshayan.com
+title: CTO
+departmentNumber: Development
+manager: uid=mr.kazemi,ou=people,dc=kudora,dc=local
+preferredLanguage: fa
+userPassword: kudora123
+
+dn: uid=m.nikoukam,ou=people,dc=kudora,dc=local
+objectClass: inetOrgPerson
+objectClass: organizationalPerson
+objectClass: person
+objectClass: top
+uid: m.nikoukam
+cn: Masoud Nikoukam
+sn: Nikoukam
+givenName: Masoud
+displayName: Masoud Nikoukam
+mail: m.nikoukam@tejaratshayan.com
+title: Network & Infrastructure Management
+departmentNumber: Infrastructure & DevOps
+manager: uid=mr.kazemi,ou=people,dc=kudora,dc=local
+preferredLanguage: fa
+userPassword: kudora123
+
+dn: uid=m.rahimi,ou=people,dc=kudora,dc=local
+objectClass: inetOrgPerson
+objectClass: organizationalPerson
+objectClass: person
+objectClass: top
+uid: m.rahimi
+cn: Mahdi Rahimi
+sn: Rahimi
+givenName: Mahdi
+displayName: Mahdi Rahimi
+mail: m.rahimi@tejaratshayan.com
+title: Physical Security
+departmentNumber: Logistics
+manager: uid=b.taghipour,ou=people,dc=kudora,dc=local
+preferredLanguage: fa
+userPassword: kudora123
+
+dn: uid=m.soleimani,ou=people,dc=kudora,dc=local
+objectClass: inetOrgPerson
+objectClass: organizationalPerson
+objectClass: person
+objectClass: top
+uid: m.soleimani
+cn: Mehrdokht Soleimani
+sn: Soleimani
+givenName: Mehrdokht
+displayName: Mehrdokht Soleimani
+mail: M.Soleimani@tejaratshayan.com
+preferredLanguage: fa
+userPassword: kudora123
+
+dn: uid=mh.sadegh,ou=people,dc=kudora,dc=local
+objectClass: inetOrgPerson
+objectClass: organizationalPerson
+objectClass: person
+objectClass: top
+uid: mh.sadegh
+cn: MohammadHossein Sadegh
+sn: Sadegh
+givenName: MohammadHossein
+displayName: MohammadHossein Sadegh
+mail: Mh.Sadegh@tejaratshayan.com
+title: Backend Developer
+departmentNumber: Development
+manager: uid=m.nejati,ou=people,dc=kudora,dc=local
+preferredLanguage: fa
+userPassword: kudora123
+
+dn: uid=mm.aliannezhad,ou=people,dc=kudora,dc=local
+objectClass: inetOrgPerson
+objectClass: organizationalPerson
+objectClass: person
+objectClass: top
+uid: mm.aliannezhad
+cn: Mohammad Mahdi Alian Nezhad
+sn: Alian Nezhad
+givenName: Mohammad Mahdi
+displayName: Mohammad Mahdi Alian Nezhad
+mail: mm.aliannezhad@tejaratshayan.com
+title: Operations & Support Expert
+departmentNumber: Business & Support
+manager: uid=mr.abedi,ou=people,dc=kudora,dc=local
+preferredLanguage: fa
+userPassword: kudora123
+
+dn: uid=mm.ghanbari,ou=people,dc=kudora,dc=local
+objectClass: inetOrgPerson
+objectClass: organizationalPerson
+objectClass: person
+objectClass: top
+uid: mm.ghanbari
+cn: Mohammad Mahdi GHanbari
+sn: GHanbari
+givenName: Mohammad Mahdi
+displayName: Mohammad Mahdi GHanbari
+mail: MM.Ghanbari@tejaratshayan.com
+preferredLanguage: fa
+userPassword: kudora123
+
+dn: uid=mm.kazemi,ou=people,dc=kudora,dc=local
+objectClass: inetOrgPerson
+objectClass: organizationalPerson
+objectClass: person
+objectClass: top
+uid: mm.kazemi
+cn: Mohammad Mehdi Kazemi
+sn: Kazemi
+givenName: Mohammad Mehdi
+displayName: Mohammad Mehdi Kazemi
+mail: mm.kazemi@tejaratshayan.com
+title: UI/UX Desinger
+departmentNumber: Product
+preferredLanguage: fa
+userPassword: kudora123
+
+dn: uid=mr.abedi,ou=people,dc=kudora,dc=local
+objectClass: inetOrgPerson
+objectClass: organizationalPerson
+objectClass: person
+objectClass: top
+uid: mr.abedi
+cn: Mohammad Reza Abedi
+sn: Abedi
+givenName: Mohammad Reza
+displayName: Mohammad Reza Abedi
+mail: mr.abedi@tejaratshayan.com
+title: Operations & Support Management
+departmentNumber: Business & Support
+manager: uid=mr.kazemi,ou=people,dc=kudora,dc=local
+preferredLanguage: fa
+userPassword: kudora123
+
+dn: uid=mr.karami,ou=people,dc=kudora,dc=local
+objectClass: inetOrgPerson
+objectClass: organizationalPerson
+objectClass: person
+objectClass: top
+uid: mr.karami
+cn: Mohammadreza Karami
+sn: Karami
+givenName: Mohammadreza
+displayName: Mohammadreza Karami
+mail: mr.karami@tejaratshayan.com
+title: QA Tester
+departmentNumber: Development
+manager: uid=m.nejati,ou=people,dc=kudora,dc=local
+preferredLanguage: fa
+userPassword: kudora123
+
+dn: uid=mr.kazemi,ou=people,dc=kudora,dc=local
+objectClass: inetOrgPerson
+objectClass: organizationalPerson
+objectClass: person
+objectClass: top
+uid: mr.kazemi
+cn: Mohammad Rasoul Kazemi
+sn: Kazemi
+givenName: Mohammad Rasoul
+displayName: Mohammad Rasoul Kazemi
+mail: mr.kazemi@tejaratshayan.com
+title: CEO
+departmentNumber: Management
+preferredLanguage: fa
+userPassword: kudora123
+
+dn: uid=mr.panahi,ou=people,dc=kudora,dc=local
+objectClass: inetOrgPerson
+objectClass: organizationalPerson
+objectClass: person
+objectClass: top
+uid: mr.panahi
+cn: Mohammadreza Panahi
+sn: Panahi
+givenName: Mohammadreza
+displayName: Mohammadreza Panahi
+mail: MR.Panahi@tejaratshayan.com
+title: QA Tester
+departmentNumber: Development
+manager: uid=m.nejati,ou=people,dc=kudora,dc=local
+preferredLanguage: fa
+userPassword: kudora123
+
+dn: uid=n.daneshvar,ou=people,dc=kudora,dc=local
+objectClass: inetOrgPerson
+objectClass: organizationalPerson
+objectClass: person
+objectClass: top
+uid: n.daneshvar
+cn: Naghmeh Daneshvar
+sn: Daneshvar
+givenName: Naghmeh
+displayName: Naghmeh Daneshvar
+mail: n.daneshvar@tejaratshayan.com
+title: Operations & Support Expert
+departmentNumber: Business & Support
+manager: uid=mr.abedi,ou=people,dc=kudora,dc=local
+preferredLanguage: fa
+userPassword: kudora123
+
+dn: uid=n.goudarzi,ou=people,dc=kudora,dc=local
+objectClass: inetOrgPerson
+objectClass: organizationalPerson
+objectClass: person
+objectClass: top
+uid: n.goudarzi
+cn: Negar Goudarzi
+sn: Goudarzi Mehr
+givenName: Negar
+displayName: Negar Goudarzi Mehr
+mail: n.goudarzi@tejaratshayan.com
+title: Operations & Support Expert
+departmentNumber: Business & Support
+manager: uid=mr.abedi,ou=people,dc=kudora,dc=local
+preferredLanguage: fa
+userPassword: kudora123
+
+dn: uid=n.javanmardi,ou=people,dc=kudora,dc=local
+objectClass: inetOrgPerson
+objectClass: organizationalPerson
+objectClass: person
+objectClass: top
+uid: n.javanmardi
+cn: Nima Javan Mardi
+sn: Javan Mardi
+givenName: Nima
+displayName: Nima Javan Mardi
+mail: n.javanmardi@tejaratshayan.com
+title: Backend Developer
+departmentNumber: Development
+manager: uid=m.nejati,ou=people,dc=kudora,dc=local
+preferredLanguage: fa
+userPassword: kudora123
+
+dn: uid=o.ghorbani,ou=people,dc=kudora,dc=local
+objectClass: inetOrgPerson
+objectClass: organizationalPerson
+objectClass: person
+objectClass: top
+uid: o.ghorbani
+cn: Omid Ghorbani
+sn: Ghorbani
+givenName: Omid
+displayName: Omid Ghorbani
+mail: O.Ghorbani@tejaratshayan.com
+title: DevOps & Infrastructure Expert
+departmentNumber: Infrastructure & DevOps
+manager: uid=m.nikoukam,ou=people,dc=kudora,dc=local
+preferredLanguage: fa
+userPassword: kudora123
+
+dn: uid=p.arfania,ou=people,dc=kudora,dc=local
+objectClass: inetOrgPerson
+objectClass: organizationalPerson
+objectClass: person
+objectClass: top
+uid: p.arfania
+cn: Payam Arfania
+sn: Arfania
+givenName: Payam
+displayName: Payam Arfania
+mail: P.Arfania@tejaratshayan.com
+title: Human Resources Management
+departmentNumber: Human Resources
+ou: Human Resource
+manager: uid=mr.kazemi,ou=people,dc=kudora,dc=local
+preferredLanguage: fa
+userPassword: kudora123
+
+dn: uid=p.hejazi,ou=people,dc=kudora,dc=local
+objectClass: inetOrgPerson
+objectClass: organizationalPerson
+objectClass: person
+objectClass: top
+uid: p.hejazi
+cn: Pouya Hejazi
+sn: Hejazi
+givenName: Pouya
+displayName: Pouya Hejazi
+mail: p.hejazi@tejaratshayan.com
+title: Security & AI Manager
+departmentNumber: Security & AI
+manager: uid=mr.kazemi,ou=people,dc=kudora,dc=local
+preferredLanguage: fa
+userPassword: kudora123
+
+dn: uid=p.rezaei,ou=people,dc=kudora,dc=local
+objectClass: inetOrgPerson
+objectClass: organizationalPerson
+objectClass: person
+objectClass: top
+uid: p.rezaei
+cn: Peyman Rezaei
+sn: Rezaei
+givenName: Peyman
+displayName: Peyman Rezaei
+mail: P.Rezaei@tejaratshayan.com
+title: Security Engineer
+departmentNumber: Security & AI
+manager: uid=p.hejazi,ou=people,dc=kudora,dc=local
+preferredLanguage: fa
+userPassword: kudora123
+
+dn: uid=p.samadnejad,ou=people,dc=kudora,dc=local
+objectClass: inetOrgPerson
+objectClass: organizationalPerson
+objectClass: person
+objectClass: top
+uid: p.samadnejad
+cn: Parsa Samad Nejad
+sn: Samad Nejad
+givenName: Parsa
+displayName: Parsa Samad Nejad
+mail: p.samadnejad@tejaratshayan.com
+title: Data & AI Expert
+departmentNumber: Security & AI
+ou: AI
+manager: uid=p.hejazi,ou=people,dc=kudora,dc=local
+preferredLanguage: fa
+userPassword: kudora123
+
+dn: uid=r.ebrahimi,ou=people,dc=kudora,dc=local
+objectClass: inetOrgPerson
+objectClass: organizationalPerson
+objectClass: person
+objectClass: top
+uid: r.ebrahimi
+cn: Ramin Ebrahimi
+sn: Ebrahimi
+givenName: Ramin
+displayName: Ramin Ebrahimi
+title: Logistics Manager
+departmentNumber: Logistics
+manager: uid=mr.kazemi,ou=people,dc=kudora,dc=local
+preferredLanguage: fa
+userPassword: kudora123
+
+dn: uid=s.farhadi,ou=people,dc=kudora,dc=local
+objectClass: inetOrgPerson
+objectClass: organizationalPerson
+objectClass: person
+objectClass: top
+uid: s.farhadi
+cn: Sahar Farhadi
+sn: Farhadi
+givenName: Sahar
+displayName: Sahar Farhadi
+mail: s.farhadi@tejaratshayan.com
+title: Human Resource Expert
+departmentNumber: Human Resources
+ou: Human Resource
+manager: uid=p.arfania,ou=people,dc=kudora,dc=local
+preferredLanguage: fa
+userPassword: kudora123
+
+dn: uid=s.farokhi,ou=people,dc=kudora,dc=local
+objectClass: inetOrgPerson
+objectClass: organizationalPerson
+objectClass: person
+objectClass: top
+uid: s.farokhi
+cn: Sina Farokhi
+sn: Farokhi
+givenName: Sina
+displayName: Sina Farokhi
+mail: s.farokhi@tejaratshayan.com
+title: Product Owner
+departmentNumber: Product
+preferredLanguage: fa
+userPassword: kudora123
+
+dn: uid=s.felegari,ou=people,dc=kudora,dc=local
+objectClass: inetOrgPerson
+objectClass: organizationalPerson
+objectClass: person
+objectClass: top
+uid: s.felegari
+cn: Saeed Felegari
+sn: Felegari
+givenName: Saeed
+displayName: Saeed Felegari
+mail: S.Felegari@tejaratshayan.com
+title: Product Owner
+departmentNumber: Product
+preferredLanguage: fa
+userPassword: kudora123
+
+dn: uid=s.noori,ou=people,dc=kudora,dc=local
+objectClass: inetOrgPerson
+objectClass: organizationalPerson
+objectClass: person
+objectClass: top
+uid: s.noori
+cn: Sadegh Noori
+sn: Noori
+givenName: Sadegh
+displayName: Sadegh Noori
+mail: S.Noori@tejaratshayan.com
+title: UI/UX Desinger
+departmentNumber: Product
+preferredLanguage: fa
+userPassword: kudora123
+
+dn: uid=s.rafiei,ou=people,dc=kudora,dc=local
+objectClass: inetOrgPerson
+objectClass: organizationalPerson
+objectClass: person
+objectClass: top
+uid: s.rafiei
+cn: Sasan Rafiei
+sn: Rafiei
+givenName: Sasan
+displayName: Sasan Rafiei
+mail: s.rafiei@tejaratshayan.com
+title: DevOps & Infrastructure Expert
+departmentNumber: Infrastructure & DevOps
+manager: uid=m.nikoukam,ou=people,dc=kudora,dc=local
+preferredLanguage: fa
+userPassword: kudora123
+
+dn: uid=s.servatjoo,ou=people,dc=kudora,dc=local
+objectClass: inetOrgPerson
+objectClass: organizationalPerson
+objectClass: person
+objectClass: top
+uid: s.servatjoo
+cn: Sajjad Servatjoo
+sn: Servatjoo
+givenName: Sajjad
+displayName: Sajjad Servatjoo
+mail: s.servatjoo@tejaratshayan.com
+title: Backend Developer
+departmentNumber: Development
+manager: uid=m.nejati,ou=people,dc=kudora,dc=local
+preferredLanguage: fa
+userPassword: kudora123
+
+dn: uid=s.taghizadeh,ou=people,dc=kudora,dc=local
+objectClass: inetOrgPerson
+objectClass: organizationalPerson
+objectClass: person
+objectClass: top
+uid: s.taghizadeh
+cn: Saeed Taghizadeh
+sn: Taghizadeh
+givenName: Saeed
+displayName: Saeed Taghizadeh
+mail: s.taghizadeh@tejaratshayan.com
+title: Business Line Development Management
+departmentNumber: Business & Support
+manager: uid=mr.kazemi,ou=people,dc=kudora,dc=local
+preferredLanguage: fa
+userPassword: kudora123
+
+dn: uid=t.allami,ou=people,dc=kudora,dc=local
+objectClass: inetOrgPerson
+objectClass: organizationalPerson
+objectClass: person
+objectClass: top
+uid: t.allami
+cn: Tina Allami
+sn: Allami
+givenName: Tina
+displayName: Tina Allami
+mail: t.allami@tejaratshayan.com
+title: Operations & Support Expert
+departmentNumber: Business & Support
+manager: uid=mr.abedi,ou=people,dc=kudora,dc=local
+preferredLanguage: fa
+userPassword: kudora123
+
+dn: uid=y.fasihi,ou=people,dc=kudora,dc=local
+objectClass: inetOrgPerson
+objectClass: organizationalPerson
+objectClass: person
+objectClass: top
+uid: y.fasihi
+cn: Yeganeh Fasihi
+sn: Fasihi
+givenName: Yeganeh
+displayName: Yeganeh Fasihi
+mail: y.fasihi@tejaratshayan.com
+title: Operations & Support Expert
+departmentNumber: Business & Support
+ou: Business
+manager: uid=mr.abedi,ou=people,dc=kudora,dc=local
+preferredLanguage: fa
+userPassword: kudora123
+
+dn: uid=z.nejati,ou=people,dc=kudora,dc=local
+objectClass: inetOrgPerson
+objectClass: organizationalPerson
+objectClass: person
+objectClass: top
+uid: z.nejati
+cn: Zahra Nejati
+sn: Nejati
+givenName: Zahra
+displayName: Zahra Nejati
+mail: z.nejati@tejaratshayan.com
+title: Product Management Manager
+departmentNumber: Product
+manager: uid=mr.kazemi,ou=people,dc=kudora,dc=local
+preferredLanguage: fa
+userPassword: kudora123
+
+dn: uid=z.shafiei,ou=people,dc=kudora,dc=local
+objectClass: inetOrgPerson
+objectClass: organizationalPerson
+objectClass: person
+objectClass: top
+uid: z.shafiei
+cn: Zahra Shafiei
+sn: Shafiei
+givenName: Zahra
+displayName: Zahra Shafiei
+mail: Z.Shafiei@tejaratshayan.com
+title: Data & AI Expert
+departmentNumber: Security & AI
+ou: AI
+manager: uid=p.hejazi,ou=people,dc=kudora,dc=local
+preferredLanguage: fa
+userPassword: kudora123

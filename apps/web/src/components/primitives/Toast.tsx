@@ -1,0 +1,126 @@
+import { useEffect } from 'react';
+import { createPortal } from 'react-dom';
+import { AnimatePresence, motion } from 'motion/react';
+import { create } from 'zustand';
+
+import { cn } from '@/lib/cn';
+import { usePrefersReducedMotion } from '@/lib/hooks';
+
+export type ToastTone = 'neutral' | 'earned' | 'giving' | 'people';
+
+export interface Toast {
+  id: string;
+  message: string;
+  tone: ToastTone;
+  /** Optional undo/see-it affordance. Kept to one action by design. */
+  action?: { label: string; onPress: () => void };
+  durationMs: number;
+}
+
+interface ToastState {
+  toasts: Toast[];
+  push: (toast: Omit<Toast, 'id' | 'durationMs' | 'tone'> & Partial<Toast>) => string;
+  dismiss: (id: string) => void;
+}
+
+export const useToastStore = create<ToastState>((set) => ({
+  toasts: [],
+  push: (input) => {
+    const id = crypto.randomUUID();
+    const toast: Toast = {
+      id,
+      message: input.message,
+      tone: input.tone ?? 'neutral',
+      durationMs: input.durationMs ?? 4200,
+      ...(input.action ? { action: input.action } : {}),
+    };
+    set((s) => ({ toasts: [...s.toasts, toast] }));
+    return id;
+  },
+  dismiss: (id) => set((s) => ({ toasts: s.toasts.filter((t) => t.id !== id) })),
+}));
+
+/** Imperative helper, so non-React code (the data layer) can raise one too. */
+export const toast = (
+  message: string,
+  options?: Partial<Pick<Toast, 'tone' | 'durationMs' | 'action'>>,
+): string => useToastStore.getState().push({ message, ...options });
+
+const TONE_BAR: Record<ToastTone, string> = {
+  neutral: 'bg-plum-2',
+  earned: 'bg-jade',
+  giving: 'bg-marigold',
+  people: 'bg-blush',
+};
+
+function ToastRow({ item }: { item: Toast }) {
+  const dismiss = useToastStore((s) => s.dismiss);
+  const reduced = usePrefersReducedMotion();
+
+  useEffect(() => {
+    const timer = setTimeout(() => dismiss(item.id), item.durationMs);
+    return () => clearTimeout(timer);
+  }, [item.id, item.durationMs, dismiss]);
+
+  return (
+    <motion.div
+      layout
+      // Enters from the bottom in both directions — a toast is not
+      // direction-aware; it is not part of the reading flow.
+      initial={reduced ? { opacity: 0 } : { opacity: 0, y: 12, scale: 0.98 }}
+      animate={{ opacity: 1, y: 0, scale: 1 }}
+      exit={reduced ? { opacity: 0 } : { opacity: 0, y: 8, scale: 0.98 }}
+      transition={{ duration: reduced ? 0 : 0.24, ease: [0.16, 1, 0.3, 1] }}
+      className="bg-surface border-border elevated-sheet pointer-events-auto flex w-[min(92vw,26rem)] items-center gap-3 overflow-hidden rounded-card border ps-0 pe-3 py-3"
+    >
+      <span className={cn('h-8 w-1 shrink-0 rounded-e-chip', TONE_BAR[item.tone])} aria-hidden="true" />
+      <p className="min-w-0 flex-1 text-sm text-text">{item.message}</p>
+      {item.action && (
+        <button
+          type="button"
+          onClick={() => {
+            item.action?.onPress();
+            dismiss(item.id);
+          }}
+          className="shrink-0 rounded-chip px-2 py-1 text-sm font-medium text-giving hover:bg-sunken"
+        >
+          {item.action.label}
+        </button>
+      )}
+    </motion.div>
+  );
+}
+
+/**
+ * Toast viewport.
+ *
+ * `aria-live="polite"` on a container that always exists, rather than one that
+ * appears with the first toast — a live region inserted at the same moment as
+ * its content is not announced by most screen readers.
+ *
+ * This is also the reduced-motion FALLBACK CHANNEL for the coin flight: when
+ * motion is reduced the coins do not fly, the balance updates instantly and a
+ * toast says where they went (DESIGN.md §5). So the toast is load-bearing, not
+ * garnish.
+ */
+export function ToastViewport() {
+  const toasts = useToastStore((s) => s.toasts);
+
+  if (typeof document === 'undefined') return null;
+
+  return createPortal(
+    <div
+      role="status"
+      aria-live="polite"
+      aria-atomic="false"
+      className="pointer-events-none fixed inset-x-0 bottom-0 z-60 flex flex-col items-center gap-2 p-4"
+    >
+      <AnimatePresence initial={false}>
+        {toasts.map((item) => (
+          <ToastRow key={item.id} item={item} />
+        ))}
+      </AnimatePresence>
+    </div>,
+    document.body,
+  );
+}

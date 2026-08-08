@@ -1,0 +1,42 @@
+<!doctype html>
+<!--
+  lang/dir are seeded to the deployment's primary locale (Persian) and then kept
+  in sync with the locale store on <html>. They are NOT hardcoded anywhere else:
+  every layout rule in the app uses logical properties, so flipping `dir` is the
+  whole of RTL support.
+-->
+<html lang="fa" dir="rtl">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>کودورا</title>
+    <meta name="description" content="قدردانی همکاران از یکدیگر" />
+
+    <!--
+      Applied before first paint so the app never flashes the wrong scheme or the
+      wrong reading direction. Deliberately dependency-free and tiny; the same
+      keys are owned by src/stores/ui.ts afterwards.
+    -->
+    <script>
+      (function () {
+        try {
+          var root = document.documentElement;
+          var theme = localStorage.getItem('kudora.theme');
+          if (theme === 'light' || theme === 'dark') root.setAttribute('data-theme', theme);
+
+          var locale = localStorage.getItem('kudora.locale');
+          if (locale === 'en' || locale === 'fa') {
+            root.setAttribute('lang', locale);
+            root.setAttribute('dir', locale === 'fa' ? 'rtl' : 'ltr');
+          }
+        } catch (_) {
+          /* private mode: fall through to the markup defaults */
+        }
+      })();
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

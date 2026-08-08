@@ -1,0 +1,19 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "jsx": "react-jsx",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "noEmit": true,
+    "types": ["vite/client"],
+    "paths": {
+      "@/*": ["./src/*"]
+    }
+  },
+  // `scripts/` and `vite.config.ts` are deliberately outside the programme:
+  // both are build-time Node code run through tsx/vite, and pulling them in
+  // would make the app's typecheck depend on @types/node for no benefit to the
+  // app itself.
+  "include": ["src/**/*"]
+}

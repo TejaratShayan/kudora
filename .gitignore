@@ -1,0 +1,45 @@
+# ── Secrets ──────────────────────────────────────────────────────────────────
+# .env holds real directory credentials. Only .env.example is ever committed.
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+# NOTE: infra/ldap/ca/*.crt is deliberately NOT ignored. CA certificates are public
+# by design and every deployment needs the bundle to verify ldaps://. Nothing
+# secret lives there — the bind password is in .env.
+
+# ── Dependencies / build ─────────────────────────────────────────────────────
+node_modules/
+dist/
+build/
+.turbo/
+.vite/
+coverage/
+*.tsbuildinfo
+
+# Prisma 7 generates the client into the source tree; it is a build artifact.
+apps/api/src/generated/
+
+# ── Test / tooling output ────────────────────────────────────────────────────
+playwright-report/
+test-results/
+.nyc_output/
+*.log
+npm-debug.log*
+pnpm-debug.log*
+
+# ── Local agent tooling ──────────────────────────────────────────────────────
+# 146 files of general-purpose design skills, not project code. Delete this line
+# if the team wants them shared.
+.claude/
+
+# ── Editor / OS ──────────────────────────────────────────────────────────────
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json

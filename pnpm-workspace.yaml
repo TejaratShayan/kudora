@@ -1,0 +1,47 @@
+packages:
+  - apps/*
+  - packages/*
+
+# pnpm 11 requires each package with an install script to be explicitly allowed.
+# All three are required, not optional conveniences:
+#   prisma / @prisma/engines — postinstall downloads the query & schema engines;
+#                              without it every CLI and client call fails
+#   esbuild                  — postinstall installs the platform binary used by
+#                              tsx (seed script) and vite
+#   @swc/core        — NestJS's fast compiler/test transformer; needs its native binary
+#   msgpackr-extract — optional native accelerator for msgpackr (BullMQ job payloads);
+#                      harmless, falls back to pure JS if unavailable
+#   @scarf/scarf     — DENIED. Pure install-time analytics that phones home on every
+#                      install. No functional purpose; nothing depends on its output.
+allowBuilds:
+  '@prisma/engines': true
+  '@scarf/scarf': false
+  '@swc/core': true
+  esbuild: true
+  msgpackr-extract: true
+  prisma: true
+
+# Single source of truth for versions shared across workspaces, so the API and the
+# web app can never drift apart on a shared runtime dependency.
+#
+# All versions below were checked against the registry, not guessed.
+catalog:
+  # TypeScript is deliberately held at the 5.x line. TS 7.0.2 (the native compiler
+  # rewrite) is available, but NestJS 11 targets TS 5 and the entire backend depends
+  # on emitDecoratorMetadata + reflect-metadata for DI, guards and DTO validation.
+  # Revisit once Nest ships explicit TS 7 support.
+  typescript: 5.9.3
+
+  zod: ^4.4.3
+  prisma: 7.9.1
+  '@prisma/client': 7.9.1
+  '@prisma/adapter-pg': 7.9.1
+  tsx: ^4.23.7
+  vitest: ^4.1.10
+
+minimumReleaseAgeExclude:
+  - framer-motion@13.0.0
+  - motion-dom@13.0.0
+  - motion-utils@13.0.0
+  - motion@13.0.0
+  - tsx@4.23.7

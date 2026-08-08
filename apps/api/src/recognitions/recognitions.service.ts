@@ -1,0 +1,473 @@
+import { Injectable, Logger } from '@nestjs/common';
+
+import {
+  applyMultiplier,
+  applyPairCap,
+  makeSendRecognitionSchema,
+  totalCostOf,
+  type RecognitionLimits,
+  type SendRecognitionInput,
+} from '@kudora/shared';
+
+import { AppException } from '../common/errors.js';
+import { PrismaService } from '../prisma/prisma.service.js';
+import { SettingsService } from '../settings/settings.service.js';
+import { Prisma } from '../generated/prisma/client.js';
+import type { TransactionClient } from '../prisma/prisma.service.js';
+
+export interface SendResult {
+  batchId: string | null;
+  recognitionIds: string[];
+  totalCharged: number;
+  totalCredited: number;
+  totalForfeited: number;
+  remainingAllowance: number;
+}
+
+/**
+ * Sending recognition — the core loop (§5, feature 4).
+ *
+ * Everything here runs inside ONE transaction holding row locks on every wallet
+ * involved, because a send touches at least two balances and the anti-trading cap
+ * reads-then-writes `PairCredit`. Holding the sender's wallet lock is what serialises
+ * concurrent sends from the same person, which is what makes the cap's
+ * read-modify-write safe without a second lock: two sends from different people
+ * touch different `PairCredit` rows (the key is receiver+sender), and two sends from
+ * the SAME person queue on that person's wallet row.
+ *
+ * Rules are read from `Setting`, never from the shared constants. The constants only
+ * bootstrap the table; reading them here would make the admin panel silently
+ * ineffective.
+ */
+@Injectable()
+export class RecognitionsService {
+  private readonly logger = new Logger(RecognitionsService.name);
+
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly settings: SettingsService,
+  ) {}
+
+  async limits(): Promise<RecognitionLimits> {
+    return {
+      minAmount: await this.settings.getInt('recognition.minAmount', 5),
+      maxAmount: await this.settings.getInt('recognition.maxAmount', 100),
+      messageMinLength: await this.settings.getInt('recognition.messageMinLength', 10),
+      messageMaxLength: await this.settings.getInt('recognition.messageMaxLength', 500),
+      maxTags: await this.settings.getInt('recognition.maxTags', 3),
+    };
+  }
+
+  /**
+   * Validates against the CURRENT admin-configured limits.
+   *
+   * The controller's pipe already parsed the body with the default schema; this
+   * re-parse is what makes a runtime settings change take effect immediately rather
+   * than at the next deploy.
+   */
+  async parse(raw: unknown): Promise<SendRecognitionInput> {
+    const schema = makeSendRecognitionSchema(await this.limits());
+    const result = schema.safeParse(raw);
+    if (!result.success) {
+      throw new AppException('VALIDATION_FAILED', 'This recognition is not valid', {
+        issues: result.error.issues.map((i) => ({ path: i.path.join('.'), message: i.message })),
+      });
+    }
+    return result.data;
+  }
+
+  async send(senderId: string, raw: unknown, idempotencyKey?: string): Promise<SendResult> {
+    const input = await this.parse(raw);
+
+    if (input.receiverIds.includes(senderId)) {
+      // Also enforced by a CHECK constraint, but a clear message beats a 500.
+      throw new AppException('VALIDATION_FAILED', 'You cannot send Kudos to yourself');
+    }
+
+    // Replay of a completed request returns the original result rather than sending
+    // again. The ledger's unique index is the backstop if this is ever bypassed.
+    if (idempotencyKey !== undefined) {
+      const replay = await this.replayOf(senderId, idempotencyKey);
+      if (replay !== null) return replay;
+    }
+
+    await this.assertProfanityFree(input.message);
+
+    const period = await this.prisma.db.allowancePeriod.findFirst({
+      where: { status: 'OPEN' },
+      select: { id: true },
+    });
+    if (period === null) {
+      throw new AppException('FEATURE_DISABLED', 'No allowance period is currently open');
+    }
+
+    const season = await this.prisma.db.season.findFirst({
+      where: { isActive: true },
+      select: { id: true },
+    });
+
+    const totalCost = totalCostOf(input);
+    const maxPerDay = await this.settings.getInt('recognition.maxPerDay', 15);
+    const maxPerRecipient = await this.settings.getInt(
+      'recognition.maxPerRecipientPerMonth',
+      5,
+    );
+    /**
+     * The per-pair cap, or 0 when an admin has switched enforcement off.
+     *
+     * `applyPairCap` treats a cap of 0 as unlimited, so the toggle collapses into the
+     * same code path rather than branching around the cap entirely — which is what
+     * keeps "disabled" from also skipping the PairCredit bookkeeping that a later
+     * re-enable depends on.
+     */
+    const antiTradingEnabled = await this.settings.getBoolean('antiTrading.enabled', true);
+    const pairCap = antiTradingEnabled
+      ? await this.settings.getInt('antiTrading.pairSpendableCapPerSeason', 150)
+      : 0;
+
+    const result = await this.prisma.db.$transaction(async (tx) => {
+      // Lock every wallet this send touches, in a deterministic order, before reading
+      // any balance. Sorting prevents two concurrent sends deadlocking by grabbing
+      // the same two rows in opposite orders.
+      const userIds = [senderId, ...input.receiverIds].sort();
+      await tx.$queryRaw(Prisma.sql`
+        SELECT "id" FROM "Wallet"
+        WHERE "periodId" = ${period.id}::uuid
+          AND "userId" IN (${Prisma.join(userIds.map((id) => Prisma.sql`${id}::uuid`))})
+        ORDER BY "userId"
+        FOR UPDATE
+      `);
+
+      const receivers = await tx.user.findMany({
+        where: { id: { in: input.receiverIds } },
+        select: { id: true, isActive: true },
+      });
+      if (receivers.length !== input.receiverIds.length) {
+        throw new AppException('NOT_FOUND', 'One of those people no longer exists');
+      }
+      if (receivers.some((r) => !r.isActive)) {
+        throw new AppException('VALIDATION_FAILED', 'You cannot send Kudos to a deactivated account');
+      }
+
+      await this.assertWithinRateLimits(tx, senderId, input, maxPerDay, maxPerRecipient);
+
+      const senderWallet = await tx.wallet.upsert({
+        where: { userId_periodId: { userId: senderId, periodId: period.id } },
+        update: {},
+        create: { userId: senderId, periodId: period.id },
+        select: { givingBalance: true },
+      });
+
+      if (senderWallet.givingBalance < totalCost) {
+        throw new AppException(
+          'VALIDATION_FAILED',
+          `That costs ${totalCost}ᵏ but you have ${senderWallet.givingBalance}ᵏ left this month`,
+          { required: totalCost, available: senderWallet.givingBalance },
+        );
+      }
+
+      const tags = await tx.tag.findMany({
+        where: { id: { in: input.tagIds }, isActive: true },
+        select: { id: true, multiplierBps: true },
+      });
+      if (tags.length !== input.tagIds.length) {
+        throw new AppException('VALIDATION_FAILED', 'One of those labels is unavailable');
+      }
+      // The label scales the amount; the sender always chose the amount themselves.
+      const bestBps = Math.max(...tags.map((t) => t.multiplierBps));
+
+      const batch =
+        input.receiverIds.length > 1
+          ? await tx.recognitionBatch.create({
+              data: {
+                senderId,
+                totalCost,
+                recipients: input.receiverIds.length,
+              },
+              select: { id: true },
+            })
+          : null;
+
+      const recognitionIds: string[] = [];
+      let givingBalance = senderWallet.givingBalance;
+      let totalCredited = 0;
+      let totalForfeited = 0;
+
+      for (const receiverId of input.receiverIds) {
+        const credited = applyMultiplier(input.amount, bestBps);
+        const bonus = credited - input.amount;
+
+        // ── the anti-trading cap ──────────────────────────────────────────────
+        const pair =
+          season === null
+            ? null
+            : await tx.pairCredit.findUnique({
+                where: {
+                  receiverId_senderId_seasonId: {
+                    receiverId,
+                    senderId,
+                    seasonId: season.id,
+                  },
+                },
+                select: { spendableTotal: true },
+              });
+
+        const { spendable, forfeited } = applyPairCap({
+          faceValue: credited,
+          alreadySpendable: pair?.spendableTotal ?? 0,
+          cap: pairCap,
+        });
+
+        const recognition = await tx.recognition.create({
+          data: {
+            senderId,
+            receiverId,
+            batchId: batch?.id ?? null,
+            amount: input.amount,
+            bonusAmount: bonus,
+            multiplierBps: bestBps,
+            spendableAmount: spendable,
+            forfeitedAmount: forfeited,
+            message: input.message,
+            visibility: input.visibility,
+            tags: {
+              create: tags.map((t) => ({ tagId: t.id, multiplierBps: t.multiplierBps })),
+            },
+          },
+          select: { id: true },
+        });
+        recognitionIds.push(recognition.id);
+
+        const receiverWallet = await tx.wallet.upsert({
+          where: { userId_periodId: { userId: receiverId, periodId: period.id } },
+          update: {},
+          create: { userId: receiverId, periodId: period.id },
+          select: { earnedBalance: true },
+        });
+
+        givingBalance -= input.amount;
+        await tx.ledgerEntry.create({
+          data: {
+            userId: senderId,
+            wallet: 'GIVING',
+            type: 'SEND',
+            delta: -input.amount,
+            balanceAfter: givingBalance,
+            refType: 'Recognition',
+            refId: recognition.id,
+            periodId: period.id,
+          },
+        });
+
+        // RECEIVE always posts at face value; the cap claws back separately, so
+        // SEND and RECEIVE totals still reconcile exactly and the forfeit is
+        // auditable rather than a silent non-credit.
+        let earned = receiverWallet.earnedBalance + input.amount;
+        await tx.ledgerEntry.create({
+          data: {
+            userId: receiverId,
+            wallet: 'EARNED',
+            type: 'RECEIVE',
+            delta: input.amount,
+            balanceAfter: earned,
+            refType: 'Recognition',
+            refId: recognition.id,
+            periodId: period.id,
+          },
+        });
+
+        if (bonus > 0) {
+          earned += bonus;
+          await tx.ledgerEntry.create({
+            data: {
+              userId: receiverId,
+              wallet: 'EARNED',
+              type: 'BONUS',
+              delta: bonus,
+              balanceAfter: earned,
+              refType: 'Recognition',
+              refId: recognition.id,
+              periodId: period.id,
+              reason: 'Label multiplier, funded by the company pool',
+            },
+          });
+        }
+
+        if (forfeited > 0) {
+          earned -= forfeited;
+          await tx.ledgerEntry.create({
+            data: {
+              userId: receiverId,
+              wallet: 'EARNED',
+              type: 'PAIR_CAP_FORFEIT',
+              delta: -forfeited,
+              balanceAfter: earned,
+              refType: 'Recognition',
+              refId: recognition.id,
+              periodId: period.id,
+              reason: 'Beyond the per-colleague cap for this season',
+            },
+          });
+        }
+
+        await tx.wallet.update({
+          where: { userId_periodId: { userId: receiverId, periodId: period.id } },
+          data: {
+            earnedBalance: { increment: spendable },
+            lifetimeEarned: { increment: spendable },
+            version: { increment: 1 },
+          },
+        });
+
+        if (season !== null) {
+          await tx.pairCredit.upsert({
+            where: {
+              receiverId_senderId_seasonId: { receiverId, senderId, seasonId: season.id },
+            },
+            create: {
+              receiverId,
+              senderId,
+              seasonId: season.id,
+              receivedTotal: credited,
+              spendableTotal: spendable,
+              forfeitedTotal: forfeited,
+              recognitionCount: 1,
+            },
+            update: {
+              receivedTotal: { increment: credited },
+              spendableTotal: { increment: spendable },
+              forfeitedTotal: { increment: forfeited },
+              recognitionCount: { increment: 1 },
+              lastAt: new Date(),
+            },
+          });
+        }
+
+        await tx.notification.create({
+          data: {
+            userId: receiverId,
+            type: 'RECOGNITION_RECEIVED',
+            payload: {
+              recognitionId: recognition.id,
+              senderId,
+              amount: input.amount,
+              spendable,
+              forfeited,
+            },
+          },
+        });
+
+        totalCredited += spendable;
+        totalForfeited += forfeited;
+      }
+
+      await tx.wallet.update({
+        where: { userId_periodId: { userId: senderId, periodId: period.id } },
+        data: {
+          givingBalance: { decrement: totalCost },
+          lifetimeGiven: { increment: totalCost },
+          version: { increment: 1 },
+        },
+      });
+
+      return {
+        batchId: batch?.id ?? null,
+        recognitionIds,
+        totalCharged: totalCost,
+        totalCredited,
+        totalForfeited,
+        remainingAllowance: givingBalance,
+      } satisfies SendResult;
+    });
+
+    if (idempotencyKey !== undefined) {
+      await this.recordIdempotency(senderId, idempotencyKey, result);
+    }
+
+    this.logger.log(
+      { senderId, recipients: input.receiverIds.length, totalCost: result.totalCharged },
+      'Recognition sent',
+    );
+    return result;
+  }
+
+  /**
+   * Anti-collusion limits (§5). Both are per-sender counts, so they are safe to read
+   * inside the transaction that already holds the sender's wallet lock.
+   */
+  private async assertWithinRateLimits(
+    tx: TransactionClient,
+    senderId: string,
+    input: SendRecognitionInput,
+    maxPerDay: number,
+    maxPerRecipient: number,
+  ): Promise<void> {
+    const dayAgo = new Date(Date.now() - 24 * 3600_000);
+    const today = await tx.recognition.count({
+      where: { senderId, createdAt: { gte: dayAgo }, deletedAt: null },
+    });
+    if (today + input.receiverIds.length > maxPerDay) {
+      throw new AppException(
+        'RATE_LIMITED',
+        `You can send at most ${maxPerDay} recognitions a day`,
+        { sentToday: today, limit: maxPerDay },
+      );
+    }
+
+    const monthAgo = new Date(Date.now() - 30 * 24 * 3600_000);
+    for (const receiverId of input.receiverIds) {
+      const toThisPerson = await tx.recognition.count({
+        where: { senderId, receiverId, createdAt: { gte: monthAgo }, deletedAt: null },
+      });
+      if (toThisPerson >= maxPerRecipient) {
+        throw new AppException(
+          'RATE_LIMITED',
+          `You have already thanked that person ${maxPerRecipient} times this month`,
+          { receiverId, limit: maxPerRecipient },
+        );
+      }
+    }
+  }
+
+  /** Admin-managed word list (§5). Severity 2 blocks; severity 1 is flagged later. */
+  private async assertProfanityFree(message: string): Promise<void> {
+    const words = await this.prisma.db.blockedWord.findMany({
+      where: { isActive: true, severity: { gte: 2 } },
+      select: { word: true },
+    });
+    const haystack = message.toLowerCase();
+    const hit = words.find((w) => haystack.includes(w.word.toLowerCase()));
+    if (hit !== undefined) {
+      throw new AppException('VALIDATION_FAILED', 'That message contains blocked language');
+    }
+  }
+
+  private async replayOf(userId: string, key: string): Promise<SendResult | null> {
+    const existing = await this.prisma.db.idempotencyKey.findUnique({
+      where: { userId_key: { userId, key } },
+      select: { responseBody: true, completedAt: true },
+    });
+    if (existing?.completedAt == null || existing.responseBody == null) return null;
+    return existing.responseBody as unknown as SendResult;
+  }
+
+  private async recordIdempotency(userId: string, key: string, result: SendResult): Promise<void> {
+    await this.prisma.db.idempotencyKey.upsert({
+      where: { userId_key: { userId, key } },
+      create: {
+        userId,
+        key,
+        endpoint: 'POST /recognitions',
+        requestHash: '',
+        statusCode: 201,
+        responseBody: result as unknown as Prisma.InputJsonValue,
+        completedAt: new Date(),
+      },
+      update: {
+        statusCode: 201,
+        responseBody: result as unknown as Prisma.InputJsonValue,
+        completedAt: new Date(),
+      },
+    });
+  }
+}

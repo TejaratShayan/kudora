@@ -1,0 +1,102 @@
+import { create } from 'zustand';
+import { isRtl, SUPPORTED_LOCALES, type Locale } from '@kudora/shared';
+
+export type ThemeChoice = 'light' | 'dark' | 'system';
+
+/**
+ * Storage keys are duplicated in index.html's pre-paint script on purpose: that
+ * script must run before any JS module loads, so it cannot import them. They are
+ * asserted equal by a unit test rather than left to memory.
+ */
+export const STORAGE_KEYS = {
+  theme: 'kudora.theme',
+  locale: 'kudora.locale',
+} as const;
+
+/**
+ * Persian is the primary display locale for this deployment (DESIGN.md §6), so
+ * it is the default rather than a fallback — an employee should never see the
+ * app in English before their preference loads.
+ */
+export const DEFAULT_LOCALE: Locale = 'fa';
+
+function read<T extends string>(key: string, allowed: readonly T[], fallback: T): T {
+  try {
+    const value = localStorage.getItem(key);
+    return allowed.includes(value as T) ? (value as T) : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+function write(key: string, value: string): void {
+  try {
+    localStorage.setItem(key, value);
+  } catch {
+    /* private mode — the choice simply does not survive the session */
+  }
+}
+
+/**
+ * The whole of RTL support at the app level: set `dir` on <html>. Everything
+ * below it uses logical properties, so there is no mirror stylesheet to keep in
+ * sync (DESIGN.md §6).
+ */
+export function applyDocumentChrome(theme: ThemeChoice, locale: Locale): void {
+  const root = document.documentElement;
+
+  if (theme === 'system') root.removeAttribute('data-theme');
+  else root.setAttribute('data-theme', theme);
+
+  root.setAttribute('lang', locale);
+  root.setAttribute('dir', isRtl(locale) ? 'rtl' : 'ltr');
+}
+
+interface UiState {
+  theme: ThemeChoice;
+  locale: Locale;
+  /** The composer is a route-less modal reachable from anywhere (`G` / ⌘K). */
+  composerOpen: boolean;
+  commandOpen: boolean;
+  setTheme: (theme: ThemeChoice) => void;
+  setLocale: (locale: Locale) => void;
+  openComposer: () => void;
+  closeComposer: () => void;
+  setCommandOpen: (open: boolean) => void;
+}
+
+export const useUiStore = create<UiState>((set) => ({
+  theme: read<ThemeChoice>(STORAGE_KEYS.theme, ['light', 'dark', 'system'], 'system'),
+  locale: read<Locale>(STORAGE_KEYS.locale, SUPPORTED_LOCALES, DEFAULT_LOCALE),
+  composerOpen: false,
+  commandOpen: false,
+
+  setTheme: (theme) =>
+    set((s) => {
+      write(STORAGE_KEYS.theme, theme);
+      applyDocumentChrome(theme, s.locale);
+      return { theme };
+    }),
+
+  setLocale: (locale) =>
+    set((s) => {
+      write(STORAGE_KEYS.locale, locale);
+      applyDocumentChrome(s.theme, locale);
+      return { locale };
+    }),
+
+  openComposer: () => set({ composerOpen: true }),
+  closeComposer: () => set({ composerOpen: false }),
+  setCommandOpen: (commandOpen) => set({ commandOpen }),
+}));
+
+/** Convenience selector — used in dozens of components for formatting. */
+export const useLocale = (): Locale => useUiStore((s) => s.locale);
+export const useDirection = (): 'rtl' | 'ltr' => (isRtl(useLocale()) ? 'rtl' : 'ltr');
+
+/**
+ * +1 in the reading direction, -1 against it. Coin flight, movement arrows,
+ * progress fills and the sender->receiver connector all multiply by this, which
+ * is what makes them direction-aware instead of mirrored.
+ */
+export const useReadingSign = (): 1 | -1 => (useDirection() === 'rtl' ? -1 : 1);

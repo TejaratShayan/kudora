@@ -1,0 +1,241 @@
+dn: cn=kudora-employees,ou=groups,dc=kudora,dc=local
+objectClass: groupOfNames
+objectClass: top
+cn: kudora-employees
+description: Kudora role: EMPLOYEE
+member: uid=a.alizadeh,ou=people,dc=kudora,dc=local
+member: uid=a.barzi,ou=people,dc=kudora,dc=local
+member: uid=a.bivar,ou=people,dc=kudora,dc=local
+member: uid=a.fadaeizadeh,ou=people,dc=kudora,dc=local
+member: uid=a.ghafari,ou=people,dc=kudora,dc=local
+member: uid=a.gheyasi,ou=people,dc=kudora,dc=local
+member: uid=a.haddadi,ou=people,dc=kudora,dc=local
+member: uid=a.mohammadiha,ou=people,dc=kudora,dc=local
+member: uid=a.pakroo,ou=people,dc=kudora,dc=local
+member: uid=a.shamsinezhad,ou=people,dc=kudora,dc=local
+member: uid=a.taji,ou=people,dc=kudora,dc=local
+member: uid=a.talebi,ou=people,dc=kudora,dc=local
+member: uid=aa.najafi,ou=people,dc=kudora,dc=local
+member: uid=am.kangarloo,ou=people,dc=kudora,dc=local
+member: uid=b.shafiei,ou=people,dc=kudora,dc=local
+member: uid=b.taghipour,ou=people,dc=kudora,dc=local
+member: uid=f.kolivand,ou=people,dc=kudora,dc=local
+member: uid=f.rajabloo,ou=people,dc=kudora,dc=local
+member: uid=f.safaeipour,ou=people,dc=kudora,dc=local
+member: uid=f.samadi,ou=people,dc=kudora,dc=local
+member: uid=f.yousefi,ou=people,dc=kudora,dc=local
+member: uid=h.aminiyan,ou=people,dc=kudora,dc=local
+member: uid=h.ayazmehr,ou=people,dc=kudora,dc=local
+member: uid=h.eskandari,ou=people,dc=kudora,dc=local
+member: uid=h.kashani,ou=people,dc=kudora,dc=local
+member: uid=h.laeli,ou=people,dc=kudora,dc=local
+member: uid=h.mohammadi,ou=people,dc=kudora,dc=local
+member: uid=k.amirmaleki,ou=people,dc=kudora,dc=local
+member: uid=k.mollagholam,ou=people,dc=kudora,dc=local
+member: uid=l.safari,ou=people,dc=kudora,dc=local
+member: uid=m.amirabadi,ou=people,dc=kudora,dc=local
+member: uid=m.ekhtiyar,ou=people,dc=kudora,dc=local
+member: uid=m.farid,ou=people,dc=kudora,dc=local
+member: uid=m.fathi,ou=people,dc=kudora,dc=local
+member: uid=m.ghalevand,ou=people,dc=kudora,dc=local
+member: uid=m.iranshahi,ou=people,dc=kudora,dc=local
+member: uid=m.kaboosi,ou=people,dc=kudora,dc=local
+member: uid=m.mirzaei,ou=people,dc=kudora,dc=local
+member: uid=m.moghadam,ou=people,dc=kudora,dc=local
+member: uid=m.mohammadi,ou=people,dc=kudora,dc=local
+member: uid=m.nejati,ou=people,dc=kudora,dc=local
+member: uid=m.nikoukam,ou=people,dc=kudora,dc=local
+member: uid=m.rahimi,ou=people,dc=kudora,dc=local
+member: uid=m.soleimani,ou=people,dc=kudora,dc=local
+member: uid=mh.sadegh,ou=people,dc=kudora,dc=local
+member: uid=mm.aliannezhad,ou=people,dc=kudora,dc=local
+member: uid=mm.ghanbari,ou=people,dc=kudora,dc=local
+member: uid=mm.kazemi,ou=people,dc=kudora,dc=local
+member: uid=mr.abedi,ou=people,dc=kudora,dc=local
+member: uid=mr.karami,ou=people,dc=kudora,dc=local
+member: uid=mr.kazemi,ou=people,dc=kudora,dc=local
+member: uid=mr.panahi,ou=people,dc=kudora,dc=local
+member: uid=n.daneshvar,ou=people,dc=kudora,dc=local
+member: uid=n.goudarzi,ou=people,dc=kudora,dc=local
+member: uid=n.javanmardi,ou=people,dc=kudora,dc=local
+member: uid=o.ghorbani,ou=people,dc=kudora,dc=local
+member: uid=p.arfania,ou=people,dc=kudora,dc=local
+member: uid=p.hejazi,ou=people,dc=kudora,dc=local
+member: uid=p.rezaei,ou=people,dc=kudora,dc=local
+member: uid=p.samadnejad,ou=people,dc=kudora,dc=local
+member: uid=r.ebrahimi,ou=people,dc=kudora,dc=local
+member: uid=s.farhadi,ou=people,dc=kudora,dc=local
+member: uid=s.farokhi,ou=people,dc=kudora,dc=local
+member: uid=s.felegari,ou=people,dc=kudora,dc=local
+member: uid=s.noori,ou=people,dc=kudora,dc=local
+member: uid=s.rafiei,ou=people,dc=kudora,dc=local
+member: uid=s.servatjoo,ou=people,dc=kudora,dc=local
+member: uid=s.taghizadeh,ou=people,dc=kudora,dc=local
+member: uid=t.allami,ou=people,dc=kudora,dc=local
+member: uid=y.fasihi,ou=people,dc=kudora,dc=local
+member: uid=z.nejati,ou=people,dc=kudora,dc=local
+member: uid=z.shafiei,ou=people,dc=kudora,dc=local
+
+dn: cn=kudora-team-leads,ou=groups,dc=kudora,dc=local
+objectClass: groupOfNames
+objectClass: top
+cn: kudora-team-leads
+description: Kudora role: TEAM_LEAD
+member: uid=a.gheyasi,ou=people,dc=kudora,dc=local
+member: uid=b.taghipour,ou=people,dc=kudora,dc=local
+member: uid=m.moghadam,ou=people,dc=kudora,dc=local
+member: uid=m.nejati,ou=people,dc=kudora,dc=local
+member: uid=m.nikoukam,ou=people,dc=kudora,dc=local
+member: uid=mr.abedi,ou=people,dc=kudora,dc=local
+member: uid=mr.kazemi,ou=people,dc=kudora,dc=local
+member: uid=p.arfania,ou=people,dc=kudora,dc=local
+member: uid=p.hejazi,ou=people,dc=kudora,dc=local
+
+dn: cn=kudora-hr-admins,ou=groups,dc=kudora,dc=local
+objectClass: groupOfNames
+objectClass: top
+cn: kudora-hr-admins
+description: Kudora role: HR_ADMIN
+member: uid=f.yousefi,ou=people,dc=kudora,dc=local
+member: uid=p.arfania,ou=people,dc=kudora,dc=local
+member: uid=s.farhadi,ou=people,dc=kudora,dc=local
+
+dn: cn=kudora-super-admins,ou=groups,dc=kudora,dc=local
+objectClass: groupOfNames
+objectClass: top
+cn: kudora-super-admins
+description: Kudora role: SUPER_ADMIN
+member: uid=a.alizadeh,ou=people,dc=kudora,dc=local
+
+dn: cn=dept-business-support,ou=groups,dc=kudora,dc=local
+objectClass: groupOfNames
+objectClass: top
+cn: dept-business-support
+description: Department: Business & Support
+member: uid=a.bivar,ou=people,dc=kudora,dc=local
+member: uid=a.pakroo,ou=people,dc=kudora,dc=local
+member: uid=f.rajabloo,ou=people,dc=kudora,dc=local
+member: uid=h.ayazmehr,ou=people,dc=kudora,dc=local
+member: uid=m.amirabadi,ou=people,dc=kudora,dc=local
+member: uid=m.fathi,ou=people,dc=kudora,dc=local
+member: uid=m.iranshahi,ou=people,dc=kudora,dc=local
+member: uid=mm.aliannezhad,ou=people,dc=kudora,dc=local
+member: uid=mr.abedi,ou=people,dc=kudora,dc=local
+member: uid=n.daneshvar,ou=people,dc=kudora,dc=local
+member: uid=n.goudarzi,ou=people,dc=kudora,dc=local
+member: uid=s.taghizadeh,ou=people,dc=kudora,dc=local
+member: uid=t.allami,ou=people,dc=kudora,dc=local
+member: uid=y.fasihi,ou=people,dc=kudora,dc=local
+
+dn: cn=dept-development,ou=groups,dc=kudora,dc=local
+objectClass: groupOfNames
+objectClass: top
+cn: dept-development
+description: Department: Development
+member: uid=a.alizadeh,ou=people,dc=kudora,dc=local
+member: uid=a.barzi,ou=people,dc=kudora,dc=local
+member: uid=a.shamsinezhad,ou=people,dc=kudora,dc=local
+member: uid=a.taji,ou=people,dc=kudora,dc=local
+member: uid=am.kangarloo,ou=people,dc=kudora,dc=local
+member: uid=b.shafiei,ou=people,dc=kudora,dc=local
+member: uid=h.kashani,ou=people,dc=kudora,dc=local
+member: uid=h.mohammadi,ou=people,dc=kudora,dc=local
+member: uid=k.mollagholam,ou=people,dc=kudora,dc=local
+member: uid=m.ekhtiyar,ou=people,dc=kudora,dc=local
+member: uid=m.ghalevand,ou=people,dc=kudora,dc=local
+member: uid=m.kaboosi,ou=people,dc=kudora,dc=local
+member: uid=m.mirzaei,ou=people,dc=kudora,dc=local
+member: uid=m.nejati,ou=people,dc=kudora,dc=local
+member: uid=mh.sadegh,ou=people,dc=kudora,dc=local
+member: uid=mr.karami,ou=people,dc=kudora,dc=local
+member: uid=mr.panahi,ou=people,dc=kudora,dc=local
+member: uid=n.javanmardi,ou=people,dc=kudora,dc=local
+member: uid=s.servatjoo,ou=people,dc=kudora,dc=local
+
+dn: cn=dept-finance,ou=groups,dc=kudora,dc=local
+objectClass: groupOfNames
+objectClass: top
+cn: dept-finance
+description: Department: Finance
+member: uid=f.safaeipour,ou=people,dc=kudora,dc=local
+member: uid=l.safari,ou=people,dc=kudora,dc=local
+member: uid=m.moghadam,ou=people,dc=kudora,dc=local
+
+dn: cn=dept-human-resources,ou=groups,dc=kudora,dc=local
+objectClass: groupOfNames
+objectClass: top
+cn: dept-human-resources
+description: Department: Human Resources
+member: uid=f.yousefi,ou=people,dc=kudora,dc=local
+member: uid=p.arfania,ou=people,dc=kudora,dc=local
+member: uid=s.farhadi,ou=people,dc=kudora,dc=local
+
+dn: cn=dept-infrastructure-devops,ou=groups,dc=kudora,dc=local
+objectClass: groupOfNames
+objectClass: top
+cn: dept-infrastructure-devops
+description: Department: Infrastructure & DevOps
+member: uid=f.samadi,ou=people,dc=kudora,dc=local
+member: uid=m.nikoukam,ou=people,dc=kudora,dc=local
+member: uid=o.ghorbani,ou=people,dc=kudora,dc=local
+member: uid=s.rafiei,ou=people,dc=kudora,dc=local
+
+dn: cn=dept-logistics,ou=groups,dc=kudora,dc=local
+objectClass: groupOfNames
+objectClass: top
+cn: dept-logistics
+description: Department: Logistics
+member: uid=aa.najafi,ou=people,dc=kudora,dc=local
+member: uid=b.taghipour,ou=people,dc=kudora,dc=local
+member: uid=h.aminiyan,ou=people,dc=kudora,dc=local
+member: uid=m.rahimi,ou=people,dc=kudora,dc=local
+member: uid=r.ebrahimi,ou=people,dc=kudora,dc=local
+
+dn: cn=dept-management,ou=groups,dc=kudora,dc=local
+objectClass: groupOfNames
+objectClass: top
+cn: dept-management
+description: Department: Management
+member: uid=mr.kazemi,ou=people,dc=kudora,dc=local
+
+dn: cn=dept-office,ou=groups,dc=kudora,dc=local
+objectClass: groupOfNames
+objectClass: top
+cn: dept-office
+description: Department: Office
+member: uid=a.fadaeizadeh,ou=people,dc=kudora,dc=local
+member: uid=m.mohammadi,ou=people,dc=kudora,dc=local
+
+dn: cn=dept-product,ou=groups,dc=kudora,dc=local
+objectClass: groupOfNames
+objectClass: top
+cn: dept-product
+description: Department: Product
+member: uid=a.gheyasi,ou=people,dc=kudora,dc=local
+member: uid=a.mohammadiha,ou=people,dc=kudora,dc=local
+member: uid=f.kolivand,ou=people,dc=kudora,dc=local
+member: uid=h.eskandari,ou=people,dc=kudora,dc=local
+member: uid=mm.kazemi,ou=people,dc=kudora,dc=local
+member: uid=s.farokhi,ou=people,dc=kudora,dc=local
+member: uid=s.felegari,ou=people,dc=kudora,dc=local
+member: uid=s.noori,ou=people,dc=kudora,dc=local
+member: uid=z.nejati,ou=people,dc=kudora,dc=local
+
+dn: cn=dept-project-management,ou=groups,dc=kudora,dc=local
+objectClass: groupOfNames
+objectClass: top
+cn: dept-project-management
+description: Department: Project Management
+member: uid=k.amirmaleki,ou=people,dc=kudora,dc=local
+
+dn: cn=dept-security-ai,ou=groups,dc=kudora,dc=local
+objectClass: groupOfNames
+objectClass: top
+cn: dept-security-ai
+description: Department: Security & AI
+member: uid=a.ghafari,ou=people,dc=kudora,dc=local
+member: uid=a.talebi,ou=people,dc=kudora,dc=local
+member: uid=p.hejazi,ou=people,dc=kudora,dc=local
+member: uid=p.rezaei,ou=people,dc=kudora,dc=local
+member: uid=p.samadnejad,ou=people,dc=kudora,dc=local
+member: uid=z.shafiei,ou=people,dc=kudora,dc=local

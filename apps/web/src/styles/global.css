@@ -1,0 +1,320 @@
+@import 'tailwindcss';
+@import './theme.generated.css';
+@import './fonts.css';
+
+/*
+ * Tailwind 4 scans from the CSS file's directory upward. Be explicit so route
+ * chunks and the shared package are both covered.
+ */
+@source '../';
+
+/* ─────────────────────────────────────────────────────────────────────────────
+ * Base
+ * ──────────────────────────────────────────────────────────────────────────── */
+
+@layer base {
+  html {
+    /* Persian is the primary display locale; `dir` is set on <html> at runtime. */
+    font-family: var(--font-body);
+    background-color: var(--color-canvas);
+    color: var(--color-text);
+    -webkit-text-size-adjust: 100%;
+    text-rendering: optimizeLegibility;
+  }
+
+  body {
+    margin: 0;
+    min-height: 100dvh;
+    background-color: var(--color-canvas);
+    color: var(--color-text);
+    font-size: var(--text-base);
+    line-height: var(--text-base--line-height);
+  }
+
+  /*
+   * Visible keyboard focus on everything. The 2px offset exposes the canvas
+   * behind the ring, so the ring only has to clear 3:1 against the canvas —
+   * which is why --k-focus is plum-2 in light and marigold in dark rather than
+   * one colour that fails on one of them.
+   */
+  :where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 2px;
+    border-radius: inherit;
+  }
+
+  /* Never remove the ring; only replace it. */
+  :where(a, button, input, select, textarea, summary, [tabindex]):focus:not(:focus-visible) {
+    outline: none;
+  }
+
+  ::selection {
+    background-color: var(--color-marigold);
+    /* HARD RULE: ink on marigold, never white. */
+    color: var(--color-on-marigold);
+  }
+
+  [hidden] {
+    display: none !important;
+  }
+}
+
+/* ─────────────────────────────────────────────────────────────────────────────
+ * Utilities. All logical properties — there is no [dir=rtl] override sheet in
+ * this app, by design (DESIGN.md §6).
+ * ──────────────────────────────────────────────────────────────────────────── */
+
+/**
+ * The message is the product. 68ch measure, 16/26, and a reserved minimum of
+ * four lines so a one-line thank-you and a four-line one sit on the same
+ * baseline grid in the feed.
+ */
+@utility message-body {
+  font-size: var(--text-base);
+  line-height: var(--text-base--line-height);
+  max-inline-size: var(--message-max-width);
+  min-block-size: calc(var(--text-base--line-height) * var(--message-min-lines));
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+/** Ledger / balances / ranks. Latin uses Plex Mono; fa uses Vazirmatn tnum. */
+@utility tabular {
+  font-variant-numeric: tabular-nums lining-nums;
+  font-feature-settings: 'tnum' 1, 'lnum' 1;
+}
+
+/** Display face. Only permitted at >= 28px (--text-2xl) — DESIGN.md §2. */
+@utility display-face {
+  font-family: var(--font-display);
+  font-variation-settings:
+    'opsz' 40,
+    'SOFT' 60,
+    'WONK' 0;
+  letter-spacing: -0.01em;
+}
+
+@utility display-wonk {
+  font-variation-settings:
+    'opsz' 60,
+    'SOFT' 100,
+    'WONK' 1;
+}
+
+/**
+ * Dark-mode elevation. Light mode gets a warm plum shadow; dark mode gets no
+ * shadow at all and a 1px rgba(255,255,255,.06) inner top border instead.
+ * Both are emitted here so a component never has to branch on the scheme.
+ */
+@utility elevated {
+  box-shadow:
+    inset 0 1px 0 0 var(--color-elevation-border),
+    var(--shadow-card);
+}
+
+@utility elevated-sheet {
+  box-shadow:
+    inset 0 1px 0 0 var(--color-elevation-border),
+    var(--shadow-sheet);
+}
+
+/** Screen-reader-only, focusable variant included (skip link). */
+@utility sr-only-focusable {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+
+  &:focus-visible {
+    position: fixed;
+    inset-block-start: calc(var(--spacing) * 3);
+    inset-inline-start: calc(var(--spacing) * 3);
+    inline-size: auto;
+    block-size: auto;
+    clip-path: none;
+    margin: 0;
+    padding: calc(var(--spacing) * 2) calc(var(--spacing) * 4);
+    background: var(--color-marigold);
+    color: var(--color-on-marigold);
+    border-radius: var(--radius-chip);
+    z-index: 100;
+  }
+}
+
+/* ─────────────────────────────────────────────────────────────────────────────
+ * Keyframes. Every one of them has a documented static fallback under
+ * prefers-reduced-motion — see the components that use them.
+ * ──────────────────────────────────────────────────────────────────────────── */
+
+@keyframes k-skeleton {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+
+/** Slow specular sweep across a minted coin edge. 8s, idle only. */
+@keyframes k-specular {
+  0%,
+  62% {
+    transform: translateX(-140%);
+  }
+  78%,
+  100% {
+    transform: translateX(140%);
+  }
+}
+
+/** Overdraft: coins snap back. Short, damped, no colour change to red. */
+@keyframes k-overdraft {
+  0% {
+    transform: translateX(0);
+  }
+  22% {
+    transform: translateX(-30%);
+  }
+  48% {
+    transform: translateX(18%);
+  }
+  72% {
+    transform: translateX(-8%);
+  }
+  100% {
+    transform: translateX(0);
+  }
+}
+
+/** Newly inserted feed card, reduced-motion branch: a 1s marigold edge marker. */
+@keyframes k-insert-marker {
+  0%,
+  70% {
+    border-inline-start-color: var(--color-marigold);
+  }
+  100% {
+    border-inline-start-color: transparent;
+  }
+}
+
+/* ── The Coin Column's material ──────────────────────────────────────────────
+ * A stacked coin is seen EDGE-ON (a minted bar); a coin you have picked up is
+ * seen FACE-ON (a disc). That is the whole visual grammar of the signature
+ * element and it is what makes "held" readable without colour: the two states
+ * differ in SHAPE, exactly like marigold-coins vs jade-bar differ in shape.
+ * ────────────────────────────────────────────────────────────────────────── */
+
+@utility coin-edge {
+  border-radius: var(--radius-coin);
+  background: linear-gradient(
+    180deg,
+    color-mix(in oklab, var(--color-coin-face) 82%, var(--color-paper)) 0%,
+    var(--color-coin-face) 46%,
+    var(--color-coin-face-low) 100%
+  );
+  box-shadow:
+    inset 0 1px 0 0 color-mix(in oklab, var(--color-coin-face) 60%, var(--color-paper)),
+    inset 0 -1px 0 0 var(--color-coin-rim);
+}
+
+@utility coin-disc {
+  border-radius: var(--radius-coin);
+  background:
+    radial-gradient(
+      circle at 32% 28%,
+      color-mix(in oklab, var(--color-coin-face) 70%, var(--color-paper)) 0%,
+      var(--color-coin-face) 52%,
+      var(--color-coin-face-low) 100%
+    );
+  box-shadow: inset 0 0 0 1px var(--color-coin-rim);
+}
+
+/** A coin that has already left you. Present, countable, and empty. */
+@utility coin-slot {
+  border-radius: var(--radius-coin);
+  background: var(--color-coin-empty);
+  opacity: 0.55;
+}
+
+/**
+ * The slow specular sweep across the minted edges (§3.1, 8s loop). One element
+ * for the whole stack rather than one per coin — twenty animated layers in a
+ * sidebar is a real cost on a page people leave open all day.
+ */
+@utility coin-specular {
+  pointer-events: none;
+  position: absolute;
+  inset-block: 0;
+  inline-size: 45%;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    color-mix(in oklab, var(--color-paper) 55%, transparent) 50%,
+    transparent 100%
+  );
+  mix-blend-mode: soft-light;
+  animation: k-specular var(--duration-specular) linear infinite;
+}
+
+@utility overdraft-shake {
+  animation: k-overdraft var(--duration-overdraft) var(--ease-kudora) 1;
+}
+
+@utility insert-marker {
+  border-inline-start-width: 2px;
+  animation: k-insert-marker var(--duration-insert-marker) linear 1 forwards;
+}
+
+@utility skeleton {
+  background-color: var(--color-skeleton);
+  background-image: linear-gradient(
+    90deg,
+    transparent 0%,
+    var(--color-skeleton-sheen) 50%,
+    transparent 100%
+  );
+  background-size: 200% 100%;
+  animation: k-skeleton 1.6s linear infinite;
+  border-radius: var(--radius-card);
+}
+
+/* ─────────────────────────────────────────────────────────────────────────────
+ * Reduced motion.
+ *
+ * This block only removes DECORATIVE loops (skeleton sheen, specular sweep).
+ * Every animation that carried information — coin lift, coin flight, count-up,
+ * podium rise, feed insert, confetti — has a real static fallback implemented in
+ * its component, because "no animation" is not a fallback: losing the
+ * information the motion carried is a regression (DESIGN.md §5).
+ * ──────────────────────────────────────────────────────────────────────────── */
+
+@media (prefers-reduced-motion: reduce) {
+  .skeleton {
+    animation: none;
+    background-image: none;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+
+  /*
+   * EXEMPTION, and the reason this blanket rule is dangerous if applied without
+   * thought: `.insert-marker` IS the reduced-motion fallback. It replaces a
+   * sliding feed insert with a marigold edge that says "this one is new" for a
+   * second. Zeroing it would delete the information the slide was carrying,
+   * which is precisely the regression DESIGN.md §5 forbids.
+   */
+  .insert-marker {
+    animation-duration: var(--duration-insert-marker) !important;
+  }
+}

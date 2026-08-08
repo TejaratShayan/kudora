@@ -1,0 +1,43 @@
+{
+  "name": "@kudora/web",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc -b && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run --passWithNoTests",
+    "theme:gen": "tsx scripts/generate-theme.ts",
+    "theme:check": "tsx scripts/generate-theme.ts --check"
+  },
+  "dependencies": {
+    "@kudora/shared": "workspace:*",
+    "react": "^19.2.8",
+    "react-dom": "^19.2.8",
+    "react-router": "^8.3.0",
+    "@tanstack/react-query": "^5.101.4",
+    "zustand": "^5.0.14",
+    "react-hook-form": "^7.84.0",
+    "@hookform/resolvers": "^5.7.1",
+    "zod": "catalog:",
+    "motion": "^13.0.0",
+    "i18next": "^26.3.6",
+    "react-i18next": "^17.0.11",
+    "recharts": "^3.10.1",
+    "canvas-confetti": "^1.9.4"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "^6.0.5",
+    "@types/react": "^19.2.18",
+    "@types/react-dom": "^19.2.4",
+    "@types/canvas-confetti": "^1.9.0",
+    "tailwindcss": "^4.3.3",
+    "@tailwindcss/vite": "^4.3.3",
+    "vite": "^8.2.0",
+    "tsx": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}

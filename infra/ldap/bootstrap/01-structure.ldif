@@ -1,0 +1,7 @@
+dn: ou=people,dc=kudora,dc=local
+objectClass: organizationalUnit
+ou: people
+
+dn: ou=groups,dc=kudora,dc=local
+objectClass: organizationalUnit
+ou: groups

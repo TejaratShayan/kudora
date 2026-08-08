@@ -1,0 +1,170 @@
+# Kudora — local development stack.
+#
+#   docker compose up -d                   postgres + redis + mailpit
+#   docker compose --profile ldap up -d     ...plus seeded OpenLDAP + phpLDAPadmin
+#
+# Auth runs against the real Active Directory by default (see .env); the ldap
+# profile exists only for working offline.
+#
+# Every service is health-gated, so `docker compose up -d --wait` returns only once
+# the stack is genuinely ready to accept the API.
+name: kudora
+
+services:
+  postgres:
+    image: postgres:18.4-alpine
+    container_name: kudora-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-kudora}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-kudora}
+      POSTGRES_DB: ${POSTGRES_DB:-kudora}
+      # Deterministic collation — ORDER BY on displayName must not depend on the
+      # host's locale, or leaderboard ordering differs between dev and CI.
+      POSTGRES_INITDB_ARGS: '--locale-provider=icu --icu-locale=en-US --encoding=UTF8'
+      # The DATABASE runs in UTC. Deliberately NOT ${COMPANY_TIMEZONE}.
+      #
+      # An earlier version set this to Asia/Tehran, which made the session time zone
+      # local. The driver sends timestamps without an offset, so Postgres read them as
+      # Tehran local instead of UTC and every stored instant shifted by +03:30 —
+      # café vouchers appeared expired 3.5 hours before they were issued.
+      #
+      # COMPANY_TIMEZONE is a PRESENTATION and business-rule concern (period
+      # boundaries, "today" for daily limits) and is applied in application code,
+      # never by putting the database in local time.
+      TZ: UTC
+      PGTZ: UTC
+    # timezone is a GUC baked into postgresql.conf at initdb time, so the TZ env var
+    # alone does not change it on an existing volume. Setting it explicitly here makes
+    # UTC authoritative regardless of when the volume was created.
+    command: ['postgres', '-c', 'timezone=UTC', '-c', 'log_timezone=UTC']
+    ports:
+      - '${POSTGRES_PORT:-5432}:5432'
+    volumes:
+      # Postgres 18+ images store data in a major-version subdirectory and expect
+      # the mount at /var/lib/postgresql — NOT /var/lib/postgresql/data, which is
+      # the pre-18 convention and makes the container refuse to start.
+      # See docker-library/postgres#1259.
+      - pgdata:/var/lib/postgresql
+      - ./infra/postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      # -d guards against the false "ready" that pg_isready reports during the
+      # init-script phase, when the server is briefly up on a temporary socket.
+      test: ['CMD-SHELL', 'pg_isready -U ${POSTGRES_USER:-kudora} -d ${POSTGRES_DB:-kudora}']
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 15s
+
+  redis:
+    image: redis:8.10-alpine
+    container_name: kudora-redis
+    restart: unless-stopped
+    # BullMQ requires eviction to be disabled: an evicted job key is a silently
+    # lost allowance grant or digest email. noeviction makes overload loud.
+    command: >
+      redis-server
+      --appendonly yes
+      --maxmemory 512mb
+      --maxmemory-policy noeviction
+    ports:
+      - '${REDIS_PORT:-6379}:6379'
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 5s
+
+  # Offline stand-in for the corporate directory.
+  #
+  # NOT started by default: this project authenticates against the real Active
+  # Directory at tejaratshayan.com (see .env), and running both invites the bug
+  # where a dev tests against seed data that AD does not actually contain.
+  # Start it only to work without VPN:  docker compose --profile ldap up -d
+  #
+  # Note it is OpenLDAP, so it does NOT reproduce AD's quirks — no sAMAccountName,
+  # no userAccountControl bit flags, no 1000-row paging limit, no referrals.
+  # Sync and auth changes must be verified against real AD before merge.
+  openldap:
+    image: osixia/openldap:1.5.0
+    container_name: kudora-openldap
+    restart: unless-stopped
+    profiles: ['ldap']
+    # --copy-service is required for the bootstrap LDIFs below to be applied.
+    command: ['--copy-service']
+    environment:
+      LDAP_ORGANISATION: Kudora
+      # Deliberately NOT ${LDAP_DOMAIN}: that variable configures the APP, which
+      # points at the real AD domain (tejaratshayan.com). Reusing it here made slapd
+      # build its tree as dc=tejaratshayan,dc=com while the bootstrap LDIF targets
+      # dc=kudora,dc=local — every bind then failed with err=49. The offline
+      # directory owns its own variables, prefixed OFFLINE_.
+      LDAP_DOMAIN: ${OFFLINE_LDAP_DOMAIN:-kudora.local}
+      LDAP_ADMIN_PASSWORD: ${OFFLINE_LDAP_ADMIN_PASSWORD:-adminpassword}
+      LDAP_CONFIG_PASSWORD: ${OFFLINE_LDAP_CONFIG_PASSWORD:-configpassword}
+      LDAP_RFC2307BIS_SCHEMA: 'false'
+      LDAP_REMOVE_CONFIG_AFTER_SETUP: 'true'
+      # TLS off locally only. Production binds over ldaps:// (§3.1); the API refuses
+      # to start with LDAP_URL=ldap:// unless NODE_ENV=development.
+      LDAP_TLS: 'false'
+    ports:
+      - '${LDAP_PORT:-389}:389'
+      - '${LDAPS_PORT:-636}:636'
+    volumes:
+      - ldapdata:/var/lib/ldap
+      - ldapconfig:/etc/ldap/slapd.d
+      - ./infra/ldap/bootstrap:/container/service/slapd/assets/config/bootstrap/ldif/custom:ro
+    healthcheck:
+      # Proves the directory answers AND that the seed actually loaded — a bare
+      # port check passes even when the bootstrap LDIF silently failed.
+      test:
+        - CMD-SHELL
+        - >-
+          ldapsearch -x -H ldap://localhost -b ou=people,dc=kudora,dc=local
+          -D "cn=admin,dc=kudora,dc=local" -w ${OFFLINE_LDAP_ADMIN_PASSWORD:-adminpassword}
+          "(uid=a.alizadeh)" uid | grep -q "^uid: a.alizadeh"
+      interval: 10s
+      timeout: 10s
+      retries: 15
+      start_period: 30s
+
+  mailpit:
+    image: axllent/mailpit:v1.30.6
+    container_name: kudora-mailpit
+    restart: unless-stopped
+    environment:
+      MP_MAX_MESSAGES: 5000
+      MP_SMTP_AUTH_ACCEPT_ANY: 1
+      MP_SMTP_AUTH_ALLOW_INSECURE: 1
+    ports:
+      - '${SMTP_PORT:-1025}:1025' # SMTP sink for digests and notifications
+      - '${MAILPIT_UI_PORT:-8025}:8025' # web UI
+    healthcheck:
+      test: ['CMD', 'sh', '-c', 'nc -z localhost 1025 || exit 1']
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 5s
+
+  phpldapadmin:
+    image: osixia/phpldapadmin:0.9.0
+    container_name: kudora-phpldapadmin
+    restart: unless-stopped
+    profiles: ['ldap', 'tools']
+    environment:
+      PHPLDAPADMIN_LDAP_HOSTS: openldap
+      PHPLDAPADMIN_HTTPS: 'false'
+    ports:
+      - '${PHPLDAPADMIN_PORT:-8081}:80'
+    depends_on:
+      openldap:
+        condition: service_healthy
+
+volumes:
+  pgdata:
+  redisdata:
+  ldapdata:
+  ldapconfig:

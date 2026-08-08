@@ -1,0 +1,242 @@
+/*
+ * GENERATED FILE — do not edit.
+ *
+ * Source:  packages/shared/src/design-tokens.ts  (+ src/theme/local-tokens.ts)
+ * Command: pnpm --filter @kudora/web theme:gen
+ *
+ * Every colour, radius, duration and font size in the app resolves to a token
+ * below. If a value is not here, it is not allowed in a component.
+ */
+
+/*
+ * Dark mode is an explicit attribute on <html>, not a media query alone, because
+ * DESIGN.md §1 makes dark mode a designed scheme the user can choose (and TV mode
+ * defaults to). The media query is the fallback when no choice has been made.
+ */
+@custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
+
+@theme {
+  /* Palette — hue lives in @kudora/shared, nowhere else */
+  --color-ink: #160F1E;
+  --color-plum: #2A1B3D;
+  --color-plum-2: #3D2A55;
+  --color-marigold: #F2A93B;
+  --color-jade: #3FBF9F;
+  --color-blush: #F2789F;
+  --color-paper: #FBF7F4;
+  --color-paper-2: #F1E9E4;
+
+  /* Text-safe accent variants. On light surfaces, accents as TEXT use these. */
+  --color-marigold-ink: #8F5510;
+  --color-jade-ink: #136A56;
+  --color-blush-ink: #AD2A5E;
+
+  /* HARD RULE: white on marigold is 3.77 and fails AA. ink on marigold is 9.38. */
+  /* `text-on-marigold` is the ONLY permitted text colour on a marigold fill. */
+  --color-on-marigold: var(--color-ink);
+
+  /* Typography. One body family for both scripts — see DESIGN.md §2. */
+  --font-display: 'Fraunces Variable', 'Morabba', Georgia, serif;
+  --font-body: 'Vazirmatn Variable', system-ui, -apple-system, sans-serif;
+  --font-numeric: 'IBM Plex Mono', ui-monospace, monospace;
+  --default-font-family: var(--font-body);
+
+  /* Type scale, base 16, ratio ~1.2. Display face starts at 2xl. */
+  --text-xs: 12px;
+  --text-xs--line-height: 16px;
+  --text-sm: 14px;
+  --text-sm--line-height: 20px;
+  --text-base: 16px;
+  --text-base--line-height: 26px;
+  --text-lg: 18px;
+  --text-lg--line-height: 28px;
+  --text-xl: 22px;
+  --text-xl--line-height: 30px;
+  --text-2xl: 28px;
+  --text-2xl--line-height: 34px;
+  --text-3xl: 36px;
+  --text-3xl--line-height: 40px;
+  --text-4xl: 48px;
+  --text-4xl--line-height: 50px;
+  --text-5xl: 64px;
+  --text-5xl--line-height: 62px;
+
+  /* The message is the product: base/26, max 68ch, never below 4 lines. */
+  --message-max-width: 68ch;
+  --message-min-lines: 4;
+
+  /* Radii */
+  --radius-chip: 9999px;
+  --radius-card: 14px;
+  --radius-sheet: 20px;
+  --radius-coin: 9999px;
+
+  /* Spacing rhythm — Tailwind's spacing multiplier. */
+  --spacing: 4px;
+
+  /* Motion. Springs are consumed from TS by `motion`; these are the CSS half. */
+  --ease-kudora: cubic-bezier(.16,1,.3,1);
+  --duration-kudora: 240ms;
+  --duration-count-up: 600ms;
+  --duration-coin-flight: 900ms;
+  --duration-specular: 8000ms;
+  --duration-overdraft: 320ms;
+  --duration-insert-marker: 1000ms;
+  --duration-dissolve: 1400ms;
+  --stagger-list: 40ms;
+
+  /* The signature element. */
+  --coin-denomination: 25;
+  --coin-count-default: 20;
+}
+
+/*
+ * Two designed schemes, not one inverted. Light: paper canvas, white cards, warm
+ * plum-tinted shadows, accents at *-ink strength for text. Dark: ink canvas, plum
+ * cards, NO shadows at all — elevation is a 1px rgba(255,255,255,.06) inner top
+ * border — and accents at full chroma.
+ */
+:root {
+  color-scheme: light;
+  --k-canvas: var(--color-paper);
+  --k-surface: #FFFFFF;
+  --k-sunken: var(--color-paper-2);
+  --k-border: color-mix(in oklab, var(--color-paper-2) 62%, var(--color-plum-2));
+  --k-border-strong: color-mix(in oklab, var(--color-paper-2) 30%, var(--color-plum-2));
+  --k-text: var(--color-ink);
+  --k-text-muted: var(--color-plum-2);
+  --k-text-faint: color-mix(in oklab, var(--color-plum-2) 72%, var(--color-paper));
+  --k-giving: var(--color-marigold-ink);
+  --k-earned: var(--color-jade-ink);
+  --k-people: var(--color-blush-ink);
+  --k-giving-fill: var(--color-marigold);
+  --k-earned-fill: var(--color-jade);
+  --k-people-fill: var(--color-blush);
+  --k-focus: var(--color-plum-2);
+  --k-scrim: rgba(22, 15, 30, 0.44);
+  --k-skeleton: var(--color-paper-2);
+  --k-skeleton-sheen: color-mix(in oklab, var(--color-paper-2) 55%, white);
+  --k-coin-rim: color-mix(in oklab, var(--color-marigold) 72%, var(--color-marigold-ink));
+  --k-coin-face: var(--color-marigold);
+  --k-coin-face-low: color-mix(in oklab, var(--color-marigold) 84%, var(--color-marigold-ink));
+  --k-coin-empty: color-mix(in oklab, var(--color-paper-2) 74%, var(--color-plum-2));
+  --k-elevation-border: transparent;
+  --k-shadow-card: 0 1px 2px rgba(22, 15, 30, 0.05), 0 6px 20px -6px rgba(42, 27, 61, 0.14);
+  --k-shadow-lift: 0 2px 4px rgba(22, 15, 30, 0.06), 0 16px 32px -12px rgba(42, 27, 61, 0.22);
+  --k-shadow-sheet: 0 8px 16px rgba(22, 15, 30, 0.08), 0 40px 80px -24px rgba(42, 27, 61, 0.34);
+
+  /* Initials avatars are the normal case (only 11% of the directory has a photo). */
+  --k-avatar-hue-0: var(--color-plum-2);
+  --k-avatar-hue-1: var(--color-blush-ink);
+  --k-avatar-hue-2: color-mix(in oklab, var(--color-blush-ink) 60%, var(--color-plum-2));
+  --k-avatar-hue-3: var(--color-jade-ink);
+  --k-avatar-hue-4: color-mix(in oklab, var(--color-jade-ink) 58%, var(--color-plum-2));
+  --k-avatar-hue-5: color-mix(in oklab, var(--color-plum) 70%, var(--color-blush-ink));
+  --k-avatar-hue-6: color-mix(in oklab, var(--color-plum-2) 62%, var(--color-ink));
+  --k-avatar-hue-7: color-mix(in oklab, var(--color-jade-ink) 55%, var(--color-blush-ink));
+  --k-avatar-hue-count: 8;
+}
+
+/* Explicit user choice wins over the OS. */
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --k-canvas: var(--color-ink);
+  --k-surface: var(--color-plum);
+  --k-sunken: color-mix(in oklab, var(--color-ink) 70%, var(--color-plum));
+  --k-border: color-mix(in oklab, var(--color-plum-2) 76%, var(--color-ink));
+  --k-border-strong: var(--color-plum-2);
+  --k-text: var(--color-paper);
+  --k-text-muted: color-mix(in oklab, var(--color-paper) 68%, var(--color-plum-2));
+  --k-text-faint: color-mix(in oklab, var(--color-paper) 46%, var(--color-plum-2));
+  --k-giving: var(--color-marigold);
+  --k-earned: var(--color-jade);
+  --k-people: var(--color-blush);
+  --k-giving-fill: var(--color-marigold);
+  --k-earned-fill: var(--color-jade);
+  --k-people-fill: var(--color-blush);
+  --k-focus: var(--color-marigold);
+  --k-scrim: rgba(11, 7, 15, 0.68);
+  --k-skeleton: color-mix(in oklab, var(--color-plum) 82%, var(--color-paper));
+  --k-skeleton-sheen: color-mix(in oklab, var(--color-plum) 68%, var(--color-paper));
+  --k-coin-rim: color-mix(in oklab, var(--color-marigold) 62%, var(--color-paper));
+  --k-coin-face: var(--color-marigold);
+  --k-coin-face-low: color-mix(in oklab, var(--color-marigold) 78%, var(--color-ink));
+  --k-coin-empty: color-mix(in oklab, var(--color-plum) 64%, var(--color-plum-2));
+  --k-elevation-border: rgba(255, 255, 255, 0.06);
+  --k-shadow-card: none;
+  --k-shadow-lift: none;
+  --k-shadow-sheet: none;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']):not([data-theme='dark']) {
+    color-scheme: dark;
+    --k-canvas: var(--color-ink);
+    --k-surface: var(--color-plum);
+    --k-sunken: color-mix(in oklab, var(--color-ink) 70%, var(--color-plum));
+    --k-border: color-mix(in oklab, var(--color-plum-2) 76%, var(--color-ink));
+    --k-border-strong: var(--color-plum-2);
+    --k-text: var(--color-paper);
+    --k-text-muted: color-mix(in oklab, var(--color-paper) 68%, var(--color-plum-2));
+    --k-text-faint: color-mix(in oklab, var(--color-paper) 46%, var(--color-plum-2));
+    --k-giving: var(--color-marigold);
+    --k-earned: var(--color-jade);
+    --k-people: var(--color-blush);
+    --k-giving-fill: var(--color-marigold);
+    --k-earned-fill: var(--color-jade);
+    --k-people-fill: var(--color-blush);
+    --k-focus: var(--color-marigold);
+    --k-scrim: rgba(11, 7, 15, 0.68);
+    --k-skeleton: color-mix(in oklab, var(--color-plum) 82%, var(--color-paper));
+    --k-skeleton-sheen: color-mix(in oklab, var(--color-plum) 68%, var(--color-paper));
+    --k-coin-rim: color-mix(in oklab, var(--color-marigold) 62%, var(--color-paper));
+    --k-coin-face: var(--color-marigold);
+    --k-coin-face-low: color-mix(in oklab, var(--color-marigold) 78%, var(--color-ink));
+    --k-coin-empty: color-mix(in oklab, var(--color-plum) 64%, var(--color-plum-2));
+    --k-elevation-border: rgba(255, 255, 255, 0.06);
+    --k-shadow-card: none;
+    --k-shadow-lift: none;
+    --k-shadow-sheet: none;
+  }
+}
+
+/*
+ * `inline` so utilities emit `var(--k-*)` rather than the resolved value —
+ * that is what lets one attribute flip on <html> restyle the whole app.
+ */
+@theme inline {
+  --color-canvas: var(--k-canvas);
+  --color-surface: var(--k-surface);
+  --color-sunken: var(--k-sunken);
+  --color-border: var(--k-border);
+  --color-border-strong: var(--k-border-strong);
+  --color-text: var(--k-text);
+  --color-text-muted: var(--k-text-muted);
+  --color-text-faint: var(--k-text-faint);
+  --color-giving: var(--k-giving);
+  --color-earned: var(--k-earned);
+  --color-people: var(--k-people);
+  --color-giving-fill: var(--k-giving-fill);
+  --color-earned-fill: var(--k-earned-fill);
+  --color-people-fill: var(--k-people-fill);
+  --color-focus: var(--k-focus);
+  --color-scrim: var(--k-scrim);
+  --color-skeleton: var(--k-skeleton);
+  --color-skeleton-sheen: var(--k-skeleton-sheen);
+  --color-coin-rim: var(--k-coin-rim);
+  --color-coin-face: var(--k-coin-face);
+  --color-coin-face-low: var(--k-coin-face-low);
+  --color-coin-empty: var(--k-coin-empty);
+  --color-elevation-border: var(--k-elevation-border);
+  --shadow-card: var(--k-shadow-card);
+  --shadow-lift: var(--k-shadow-lift);
+  --shadow-sheet: var(--k-shadow-sheet);
+  --color-avatar-0: var(--k-avatar-hue-0);
+  --color-avatar-1: var(--k-avatar-hue-1);
+  --color-avatar-2: var(--k-avatar-hue-2);
+  --color-avatar-3: var(--k-avatar-hue-3);
+  --color-avatar-4: var(--k-avatar-hue-4);
+  --color-avatar-5: var(--k-avatar-hue-5);
+  --color-avatar-6: var(--k-avatar-hue-6);
+  --color-avatar-7: var(--k-avatar-hue-7);
+}

@@ -1,0 +1,17 @@
+{
+  // The API's own tsconfig.json includes only src, prisma and prisma.config.ts, so
+  // nothing typechecks this directory. This project does.
+  //
+  // Run it with:  pnpm --filter @kudora/api exec tsc -p test --noEmit
+  //
+  // TODO (owner of apps/api/package.json): chain this onto the `typecheck` script,
+  // e.g. "typecheck": "tsc --noEmit && tsc -p test --noEmit". Left out here because
+  // apps/api/package.json belongs to another agent.
+  "extends": "../../../tsconfig.base.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "types": ["node"],
+    "allowImportingTsExtensions": true
+  },
+  "include": ["./**/*.ts"]
+}

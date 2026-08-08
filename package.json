@@ -1,0 +1,39 @@
+{
+  "name": "kudora",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Kudora \u2014 peer recognition platform. Employees thank each other with Kudos; Kudos become real rewards.",
+  "engines": {
+    "node": ">=24.0.0",
+    "pnpm": ">=11.0.0"
+  },
+  "packageManager": "pnpm@11.20.0",
+  "scripts": {
+    "dev": "pnpm --parallel --filter \"./apps/*\" dev",
+    "build": "pnpm --recursive build",
+    "typecheck": "pnpm --recursive typecheck",
+    "test": "pnpm --recursive test",
+    "lint": "eslint . --max-warnings 0",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "infra:up": "docker compose up -d --wait",
+    "infra:down": "docker compose down",
+    "infra:ldap": "docker compose --profile ldap up -d --wait",
+    "infra:logs": "docker compose logs -f",
+    "db:migrate": "pnpm --filter @kudora/api db:migrate",
+    "db:deploy": "pnpm --filter @kudora/api db:deploy",
+    "db:seed": "pnpm --filter @kudora/api db:seed",
+    "db:studio": "pnpm --filter @kudora/api db:studio",
+    "db:generate": "pnpm --filter @kudora/api db:generate",
+    "ldap:export": "node infra/ldap/export-from-ad.mjs",
+    "ldap:export:dry": "node infra/ldap/export-from-ad.mjs --dry-run",
+    "setup": "pnpm install && pnpm infra:up && pnpm db:deploy && pnpm db:seed",
+    "check:migrations": "node scripts/check-migrations.mjs",
+    "verify": "pnpm check:migrations && pnpm check:secrets && pnpm typecheck && pnpm test",
+    "check:secrets": "node scripts/check-secrets.mjs"
+  },
+  "devDependencies": {
+    "prettier": "^3.6.2",
+    "typescript": "catalog:"
+  }
+}

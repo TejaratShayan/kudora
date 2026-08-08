@@ -1,0 +1,324 @@
+import {
+  useInfiniteQuery,
+  useMutation,
+  useQuery,
+  useQueryClient,
+  type InfiniteData,
+} from '@tanstack/react-query';
+
+import { api } from './client';
+import type {
+  CreateRecognitionInput,
+  FeedQuery,
+  MeBundle,
+  Page,
+  RecognitionDto,
+  UpdateTagInput,
+} from './types';
+
+/**
+ * Query keys in one place, as a tree.
+ *
+ * Every invalidation in the app names a node of this tree, so "what does
+ * sending a recognition refresh?" has a single readable answer instead of being
+ * spread across a dozen string literals.
+ */
+export const qk = {
+  me: ['me'] as const,
+  feed: (query: FeedQuery) =>
+    ['feed', query.scope, [...(query.tagSlugs ?? [])].sort().join(',')] as const,
+  feedAll: ['feed'] as const,
+  tags: ['tags'] as const,
+  userSearch: (q: string) => ['users', 'search', q] as const,
+  recentRecipients: ['users', 'recent'] as const,
+  notifications: ['notifications'] as const,
+  leaderboard: ['leaderboard'] as const,
+  rewards: ['rewards'] as const,
+  profile: (userId: string) => ['profile', userId] as const,
+  adminSettings: ['admin', 'settings'] as const,
+  adminAllowance: ['admin', 'allowance'] as const,
+  adminAllowancePreview: (userId: string) => ['admin', 'allowance', 'preview', userId] as const,
+  adminTags: ['admin', 'tags'] as const,
+};
+
+export function useMe() {
+  return useQuery({
+    queryKey: qk.me,
+    queryFn: () => api.getMe(),
+    staleTime: 30_000,
+  });
+}
+
+export function useTags() {
+  return useQuery({
+    queryKey: qk.tags,
+    queryFn: () => api.getTags(),
+    // The tag catalogue is admin-edited a few times a year.
+    staleTime: 10 * 60_000,
+  });
+}
+
+export function useFeed(query: FeedQuery) {
+  return useInfiniteQuery({
+    queryKey: qk.feed(query),
+    queryFn: ({ pageParam }) => api.getFeed({ ...query, cursor: pageParam }),
+    initialPageParam: null as string | null,
+    getNextPageParam: (last: Page<RecognitionDto>) => last.nextCursor,
+    staleTime: 15_000,
+  });
+}
+
+export function useUserSearch(q: string, enabled = true) {
+  return useQuery({
+    queryKey: qk.userSearch(q),
+    queryFn: () => api.searchUsers(q),
+    enabled,
+    staleTime: 60_000,
+  });
+}
+
+export function useRecentRecipients() {
+  return useQuery({
+    queryKey: qk.recentRecipients,
+    queryFn: () => api.getRecentRecipients(),
+    staleTime: 5 * 60_000,
+  });
+}
+
+export function useNotifications() {
+  return useQuery({
+    queryKey: qk.notifications,
+    queryFn: () => api.getNotifications(),
+    staleTime: 20_000,
+  });
+}
+
+export function useLeaderboard() {
+  return useQuery({ queryKey: qk.leaderboard, queryFn: () => api.getLeaderboard() });
+}
+
+export function useRewards() {
+  return useQuery({ queryKey: qk.rewards, queryFn: () => api.getRewards() });
+}
+
+export function useProfile(userId: string) {
+  return useQuery({ queryKey: qk.profile(userId), queryFn: () => api.getProfile(userId) });
+}
+
+type FeedPages = InfiniteData<Page<RecognitionDto>, string | null>;
+
+/**
+ * Optimistic reactions (DESIGN.md §5: "optimistic reactions/comments/sends").
+ * A reaction that waits 300ms for a server round-trip feels broken; a reaction
+ * that rolls back on failure feels honest.
+ */
+export function useToggleReaction() {
+  const qc = useQueryClient();
+
+  return useMutation({
+    mutationFn: ({ recognitionId, emoji }: { recognitionId: string; emoji: string }) =>
+      api.toggleReaction(recognitionId, emoji),
+
+    onMutate: async ({ recognitionId, emoji }) => {
+      await qc.cancelQueries({ queryKey: qk.feedAll });
+      const snapshot = qc.getQueriesData<FeedPages>({ queryKey: qk.feedAll });
+
+      qc.setQueriesData<FeedPages>({ queryKey: qk.feedAll }, (data) => {
+        if (!data) return data;
+        return {
+          ...data,
+          pages: data.pages.map((page) => ({
+            ...page,
+            items: page.items.map((item) =>
+              item.id === recognitionId ? applyReactionLocally(item, emoji) : item,
+            ),
+          })),
+        };
+      });
+
+      return { snapshot };
+    },
+
+    onError: (_err, _vars, context) => {
+      for (const [key, data] of context?.snapshot ?? []) qc.setQueryData(key, data);
+    },
+
+    onSettled: () => {
+      void qc.invalidateQueries({ queryKey: qk.feedAll });
+    },
+  });
+}
+
+/** Pure, and shared with the mock client's server-side equivalent by shape. */
+export function applyReactionLocally(item: RecognitionDto, emoji: string): RecognitionDto {
+  const existing = item.reactions.find((r) => r.emoji === emoji);
+  const reactions = existing
+    ? item.reactions
+        .map((r) => (r.emoji === emoji ? { ...r, mine: !r.mine, count: r.count + (r.mine ? -1 : 1) } : r))
+        .filter((r) => r.count > 0)
+    : [...item.reactions, { emoji, count: 1, mine: true }];
+
+  return { ...item, reactions, reactionCount: reactions.reduce((s, r) => s + r.count, 0) };
+}
+
+/**
+ * Sending is NOT optimistic in the feed, deliberately: the coin flight and the
+ * confetti are the acknowledgement, and a card that appears and then vanishes
+ * on a failed send would undo a moment the whole design is built around. The
+ * *wallet* is updated optimistically, because the coin column must start
+ * draining the instant you press send.
+ */
+export function useCreateRecognition() {
+  const qc = useQueryClient();
+
+  return useMutation({
+    mutationFn: (input: CreateRecognitionInput) => api.createRecognition(input),
+
+    onMutate: async (input) => {
+      await qc.cancelQueries({ queryKey: qk.me });
+      const previous = qc.getQueryData<MeBundle>(qk.me);
+      const cost = input.amount * input.receiverIds.length;
+
+      if (previous) {
+        qc.setQueryData<MeBundle>(qk.me, {
+          ...previous,
+          wallet: {
+            ...previous.wallet,
+            givingBalance: Math.max(0, previous.wallet.givingBalance - cost),
+          },
+        });
+      }
+      return { previous };
+    },
+
+    onError: (_err, _input, context) => {
+      if (context?.previous) qc.setQueryData(qk.me, context.previous);
+    },
+
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: qk.feedAll });
+      void qc.invalidateQueries({ queryKey: qk.recentRecipients });
+    },
+
+    onSettled: () => {
+      void qc.invalidateQueries({ queryKey: qk.me });
+    },
+  });
+}
+
+/* ── admin (feature 3) ────────────────────────────────────────────────────── */
+
+/**
+ * The admin queries do NOT retry and do NOT go stale on a timer.
+ *
+ * Both defaults are wrong here for the same reason: this screen is a form over
+ * shared state. A background refetch mid-edit would swap the values under the
+ * admin's cursor, and retrying a 403 just means waiting longer to be told no.
+ */
+const ADMIN_QUERY_OPTIONS = { retry: false, staleTime: Infinity, refetchOnWindowFocus: false };
+
+export function useAdminSettings() {
+  return useQuery({
+    queryKey: qk.adminSettings,
+    queryFn: () => api.getAdminSettings(),
+    ...ADMIN_QUERY_OPTIONS,
+  });
+}
+
+/**
+ * Saves a patch and replaces the cache with the SERVER's answer.
+ *
+ * No optimistic update, on purpose. The server validates across keys — a minimum
+ * that cannot exceed a maximum — so an optimistic write would show a state the
+ * server may be about to reject, on the one screen where being wrong about what
+ * was saved is most expensive.
+ */
+export function useUpdateAdminSettings() {
+  const qc = useQueryClient();
+
+  return useMutation({
+    mutationFn: (updates: Record<string, unknown>) => api.updateAdminSettings(updates),
+    onSuccess: (bundle) => {
+      qc.setQueryData(qk.adminSettings, bundle);
+      // Limits live in the /me bundle too; the composer reads them from there.
+      void qc.invalidateQueries({ queryKey: qk.me });
+    },
+  });
+}
+
+export function useAdminAllowance() {
+  return useQuery({
+    queryKey: qk.adminAllowance,
+    queryFn: () => api.getAllowanceAdmin(),
+    ...ADMIN_QUERY_OPTIONS,
+  });
+}
+
+/** "Why does this person get 700?" — answered by the server, never re-derived here. */
+export function useAllowancePreview(userId: string | null) {
+  return useQuery({
+    queryKey: qk.adminAllowancePreview(userId ?? ''),
+    queryFn: () => api.previewAllowance(userId as string),
+    enabled: userId !== null,
+    ...ADMIN_QUERY_OPTIONS,
+  });
+}
+
+export function useSetAllowanceOverride() {
+  const qc = useQueryClient();
+
+  return useMutation({
+    mutationFn: (input: { userId: string; amount: number; reason: string }) =>
+      api.setAllowanceOverride(input),
+    onSuccess: (_row, input) => {
+      void qc.invalidateQueries({ queryKey: qk.adminAllowance });
+      void qc.invalidateQueries({ queryKey: qk.adminAllowancePreview(input.userId) });
+    },
+  });
+}
+
+export function useClearAllowanceOverride() {
+  const qc = useQueryClient();
+
+  return useMutation({
+    mutationFn: (userId: string) => api.clearAllowanceOverride(userId),
+    onSuccess: (_void, userId) => {
+      void qc.invalidateQueries({ queryKey: qk.adminAllowance });
+      void qc.invalidateQueries({ queryKey: qk.adminAllowancePreview(userId) });
+    },
+  });
+}
+
+export function useAdminTags() {
+  return useQuery({
+    queryKey: qk.adminTags,
+    queryFn: () => api.getAdminTags(),
+    ...ADMIN_QUERY_OPTIONS,
+  });
+}
+
+export function useUpdateAdminTag() {
+  const qc = useQueryClient();
+
+  return useMutation({
+    mutationFn: ({ id, input }: { id: string; input: UpdateTagInput }) =>
+      api.updateAdminTag(id, input),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: qk.adminTags });
+      // The composer's label list is a different query with different filtering.
+      void qc.invalidateQueries({ queryKey: qk.tags });
+    },
+  });
+}
+
+export function useRetireAdminTag() {
+  const qc = useQueryClient();
+
+  return useMutation({
+    mutationFn: (id: string) => api.retireAdminTag(id),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: qk.adminTags });
+      void qc.invalidateQueries({ queryKey: qk.tags });
+    },
+  });
+}
