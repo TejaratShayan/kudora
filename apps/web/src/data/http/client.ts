@@ -3,6 +3,7 @@ import type {
   AdjustStockInput,
   AdminRewardDto,
   AdminTagDto,
+  AvatarUploadResult,
   BulkDecisionResult,
   AdminVendorDto,
   AllowanceBundle,
@@ -16,6 +17,7 @@ import type {
   MyRedemptionDto,
   NotificationDto,
   Page,
+  ProfileBundle,
   QueuedRedemptionDto,
   RecognitionDto,
   RedemptionStatus,
@@ -178,15 +180,23 @@ export const httpClient: KudoraApi = {
       body: JSON.stringify({ ids, decision, decisionNote: note }),
     }),
 
-  getProfile: (userId: string) =>
-    request<{
-      user: UserSummary;
-      earned: number;
-      given: number;
-      badges: UserBadgeDto[];
-      recognitions: RecognitionDto[];
-      tagMix: Record<string, number>;
-    }>(`/users/${userId}/profile`),
+  getProfile: (userId: string) => request<ProfileBundle>(`/users/${userId}/profile`),
+
+  /**
+   * PUT with the raw bytes and the file's own type. NOT multipart: there is exactly
+   * one file, its name is not something we would trust, and multipart parsing is an
+   * attack surface that buys nothing here.
+   */
+  uploadAvatar: (file: Blob) =>
+    request<AvatarUploadResult>('/me/avatar', {
+      method: 'PUT',
+      // The server decides the real format from the magic bytes; this header only
+      // selects the raw body parser.
+      headers: { 'Content-Type': file.type },
+      body: file,
+    }),
+
+  removeAvatar: () => request<void>('/me/avatar', { method: 'DELETE' }),
 
   /* ── admin (feature 3) ─────────────────────────────────────────────────── */
 

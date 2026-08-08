@@ -177,6 +177,18 @@ enum NotificationType {
   DIGEST
 }
 
+/// Where a user's avatar comes from, and therefore who is allowed to change it.
+///
+/// `hasDirectoryPhoto` stays as the AD-side FACT ("thumbnailPhoto exists"); this is
+/// the RESOLUTION RULE. Sync may only write an avatar when this is not UPLOAD.
+enum AvatarSource {
+  /// Generated initials. The normal case: only ~8% of the directory has a photo.
+  NONE
+  DIRECTORY
+  /// The person uploaded one. Sync must never overwrite this.
+  UPLOAD
+}
+
 /// Where a date on User came from. An admin correction must survive every
 /// subsequent directory sync, so the source is recorded rather than inferred.
 enum DateSource {
@@ -228,6 +240,10 @@ model User {
   /// Only ~8% of the directory has thumbnailPhoto, so generated initials avatars
   /// are the norm, not the fallback. See DESIGN.md §1.
   hasDirectoryPhoto Boolean @default(false)
+  /// Which of the two the app should render, and who may write `avatarUrl`.
+  /// The nightly sync is forbidden from touching an UPLOAD.
+  avatarSource   AvatarSource @default(NONE)
+  avatarUpdatedAt DateTime?   @db.Timestamptz(3)
   title       String?
   /// Verbatim AD `department` string, kept for audit and for re-running mapping.
   departmentRaw String?
@@ -303,6 +319,7 @@ model User {
   systemGrants      SystemGrant[]
   pairCreditsIn     PairCredit[]        @relation("PairReceiver")
   pairCreditsOut    PairCredit[]        @relation("PairSender")
+  avatar            UserAvatar?
   allowanceOverride UserAllowanceOverride? @relation("OverrideSubject")
   allowanceOverridesSet UserAllowanceOverride[] @relation("OverrideAuthor")
 
@@ -310,6 +327,35 @@ model User {
   @@index([managerId])
   @@index([isActive, displayName])
   @@index([distinguishedName])
+}
+
+/// An uploaded avatar, stored as bytes.
+///
+/// IN THE DATABASE RATHER THAN ON DISK, deliberately. At 72 employees and a 2MB cap
+/// this is at most ~140MB, and in practice a fraction of that — while a filesystem
+/// path would need a shared volume between replicas, its own backup story, and its
+/// own answer to "what happens when the disk and the database disagree about who has
+/// a picture". None of that is worth solving for a directory this size.
+///
+/// The point where this stops being right is obvious and measurable: if the company
+/// grows past a few thousand people, or avatars start being full-size photos rather
+/// than 400px crops, move the bytes to object storage and keep this row as the
+/// pointer. The serving endpoint is the only thing that would change.
+///
+/// Bytes are stored ALREADY STRIPPED of metadata (see profiles/image.ts). Nothing
+/// downstream re-checks, so the write path is the only place that has to be right.
+model UserAvatar {
+  userId      String   @id @db.Uuid
+  /// image/png or image/jpeg, decided from the magic bytes, never from the client.
+  contentType String
+  bytes       Bytes
+  width       Int
+  height      Int
+  /// Of the STRIPPED bytes — what is actually served.
+  byteSize    Int
+  updatedAt   DateTime @updatedAt @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
 
 /// Canonical department.

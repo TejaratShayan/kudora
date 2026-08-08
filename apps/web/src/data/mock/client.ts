@@ -24,13 +24,13 @@ import type {
   MyRedemptionDto,
   NotificationDto,
   Page,
+  ProfileBundle,
   QueuedRedemptionDto,
   RecognitionDto,
   RedemptionStatus,
   RequestRedemptionResult,
   RewardDto,
   TagDto,
-  UserBadgeDto,
   UserSummary,
   VendorDto,
 } from '../types';
@@ -65,6 +65,8 @@ function delay<T>(value: T, ms = LATENCY_MS): Promise<T> {
 }
 
 /* Mutable session state — reset on reload, which is the right lifetime. */
+/** An object URL for an avatar uploaded this session, so the change is visible. */
+let uploadedAvatarUrl: string | null = null;
 let feed: RecognitionDto[] = [...fx.recognitions];
 let wallet = { ...fx.wallet };
 let notifications: NotificationDto[] = [...fx.notifications];
@@ -434,32 +436,86 @@ export const mockClient: KudoraApi = {
     return delay(fx.rewards);
   },
 
-  getProfile(userId: string): Promise<{
-    user: UserSummary;
-    earned: number;
-    given: number;
-    badges: UserBadgeDto[];
-    recognitions: RecognitionDto[];
-    tagMix: Record<string, number>;
-  }> {
+  getProfile(userId: string): Promise<ProfileBundle> {
     const user = fx.usersById.get(userId);
     if (!user) return Promise.reject(new Error(`mock: no user ${userId}`));
 
+    // Mirrors the server's deliberate asymmetry: the TIMELINE is filtered by
+    // visibility, the TOTALS are not. Getting this wrong in the mock would hide the
+    // one behaviour the profile screen most needs to render correctly.
     const received = feed.filter((r) => r.receiver.id === userId);
     const sent = feed.filter((r) => r.sender.id === userId);
+    const timeline = received.filter(
+      (r) =>
+        r.visibility === 'PUBLIC' ||
+        r.sender.id === fx.CURRENT_USER_ID ||
+        r.receiver.id === fx.CURRENT_USER_ID,
+    );
 
     const counts = new Map<string, number>();
     for (const r of received) for (const t of r.tags) counts.set(t.slug, (counts.get(t.slug) ?? 0) + 1);
-    const total = [...counts.values()].reduce((a, b) => a + b, 0) || 1;
 
-    return delay({
-      user,
+    const joinedAt = fx.currentUser.joinedAt;
+
+    return delay<ProfileBundle>({
+      user: {
+        id: user.id,
+        samAccountName: user.samAccountName,
+        displayName: user.displayName,
+        title: user.title,
+        avatarUrl: uploadedAvatarUrl ?? user.avatarUrl,
+        hasDirectoryPhoto: user.hasDirectoryPhoto,
+        department: user.department,
+        manager: null,
+        isActive: true,
+        joinedAt,
+        birthday: userId === fx.CURRENT_USER_ID ? '1992-05-12' : null,
+      },
+      milestones: {
+        yearsOfService: Math.max(
+          0,
+          new Date().getUTCFullYear() - new Date(joinedAt).getUTCFullYear(),
+        ),
+        recognitionsReceived: received.length,
+        recognitionsGiven: sent.length,
+        distinctColleagues: new Set(received.map((r) => r.sender.id)).size,
+      },
       earned: received.reduce((sum, r) => sum + r.amount + r.bonusAmount, 0),
       given: sent.reduce((sum, r) => sum + r.amount, 0),
+      streak: userId === fx.CURRENT_USER_ID ? { current: 4, longest: 7 } : null,
       badges: userId === fx.CURRENT_USER_ID ? fx.badges : [],
-      recognitions: received,
-      tagMix: Object.fromEntries([...counts].map(([slug, n]) => [slug, n / total])),
+      recognitions: timeline,
+      tagMix: Object.fromEntries([...counts].sort((a, b) => b[1] - a[1])),
     });
+  },
+
+  /**
+   * Accepts anything the browser calls an image.
+   *
+   * The mock deliberately does NOT reimplement magic-byte detection or EXIF
+   * stripping — those are server properties with their own tests, and a second
+   * implementation here would drift and give false confidence. What it does model is
+   * the size limit, because that is the error a developer will actually hit.
+   */
+  uploadAvatar: (file: Blob) => {
+    if (file.size > 2 * 1024 * 1024) {
+      return Promise.reject(
+        new Error(`That image is ${Math.round(file.size / 1024)}KB. The limit is 2048KB.`),
+      );
+    }
+    uploadedAvatarUrl = URL.createObjectURL(file);
+    return delay({
+      avatarUrl: uploadedAvatarUrl,
+      width: 512,
+      height: 512,
+      byteSize: file.size,
+      strippedBytes: 0,
+    });
+  },
+
+  removeAvatar: () => {
+    uploadedAvatarUrl = null;
+    return delay(undefined);
   },
 
   /**

@@ -111,6 +111,16 @@ async function bootstrap(): Promise<void> {
   // spend memory on a request that was never going to be valid.
   app.useBodyParser('json', { limit: '256kb' });
 
+  /**
+   * Raw bytes for avatar uploads, and ONLY for image content types.
+   *
+   * Scoped by `type` rather than by path so no other route can ever be handed an
+   * unparsed Buffer where it expects a validated object. The limit is slightly above
+   * AVATAR_LIMITS.maxBytes so an oversized upload is refused by the validator — with
+   * a message naming the actual size — rather than by the parser with a bare 413.
+   */
+  app.useBodyParser('raw', { type: ['image/png', 'image/jpeg'], limit: '3mb' });
+
   // Nest's own shutdown hooks drive PrismaService/RedisService `onModuleDestroy`,
   // so SIGTERM drains the database pool instead of severing it.
   app.enableShutdownHooks();

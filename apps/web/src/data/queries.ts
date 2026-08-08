@@ -540,3 +540,36 @@ export function useBulkDecideRedemptions() {
     },
   });
 }
+
+/* ── avatars (feature 2) ──────────────────────────────────────────────────── */
+
+/**
+ * Invalidates broadly on purpose.
+ *
+ * An avatar appears on the feed, the leaderboard, the header and the profile — every
+ * one of those caches an embedded `UserSummary`. Refetching them is cheap and rare
+ * (people change their picture roughly never), while a stale one is the kind of bug
+ * somebody reports as "it didn't save".
+ */
+function invalidateEverythingShowingAnAvatar(qc: ReturnType<typeof useQueryClient>): void {
+  void qc.invalidateQueries({ queryKey: qk.me });
+  void qc.invalidateQueries({ queryKey: qk.feedAll });
+  void qc.invalidateQueries({ queryKey: qk.leaderboard });
+  void qc.invalidateQueries({ queryKey: ['profile'] });
+}
+
+export function useUploadAvatar() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (file: Blob) => api.uploadAvatar(file),
+    onSuccess: () => invalidateEverythingShowingAnAvatar(qc),
+  });
+}
+
+export function useRemoveAvatar() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () => api.removeAvatar(),
+    onSuccess: () => invalidateEverythingShowingAnAvatar(qc),
+  });
+}

@@ -78,6 +78,18 @@ export class UserProvisioningService {
       departmentId: department.departmentId,
       managerDn: directoryUser.managerDn,
       lastSyncedAt: new Date(),
+      /**
+       * `avatarUrl` and `avatarSource` are ABSENT ON PURPOSE, and this comment is
+       * the guard.
+       *
+       * Sync must never overwrite a picture somebody chose. That held before feature
+       * 2 only because this object happened not to mention avatars — accidental
+       * correctness, which regresses the first time anyone adds AD photo sync and
+       * reasonably assumes the directory is authoritative. `avatarSource = UPLOAD`
+       * is the flag that says otherwise, and
+       * `test/profiles/avatar-sync.test.ts` fails if this object ever grows an
+       * avatar field. Add one only behind an `avatarSource !== 'UPLOAD'` check.
+       */
       ...(options.roles === undefined ? {} : { roles: [...options.roles] }),
     };
 

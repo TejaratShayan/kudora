@@ -242,6 +242,55 @@ export interface RewardDto {
   vendorId: string | null;
 }
 
+/* ── Profiles (features 2 and 10) ────────────────────────────────────────── */
+
+/**
+ * A profile, as the viewer is allowed to see it.
+ *
+ * Note the deliberate asymmetry, which the UI must not "fix": `recognitions` is
+ * FILTERED by visibility, while `earned`, `given`, `milestones` and `tagMix` are NOT.
+ * A private thank-you is real money — excluding it from a total would make this page
+ * disagree with the wallet it describes.
+ */
+export interface ProfileBundle {
+  user: {
+    id: string;
+    samAccountName: string;
+    displayName: string;
+    title: string | null;
+    avatarUrl: string | null;
+    hasDirectoryPhoto: boolean;
+    department: { id: string; slug: string; name: I18nText } | null;
+    manager: { id: string; displayName: string } | null;
+    isActive: boolean;
+    joinedAt: string;
+    /** Null when they opted out and you are not them. */
+    birthday: string | null;
+  };
+  milestones: {
+    yearsOfService: number;
+    recognitionsReceived: number;
+    recognitionsGiven: number;
+    /** How many DIFFERENT colleagues have thanked them. */
+    distinctColleagues: number;
+  };
+  earned: number;
+  given: number;
+  streak: { current: number; longest: number } | null;
+  badges: UserBadgeDto[];
+  recognitions: RecognitionDto[];
+  tagMix: Record<string, number>;
+}
+
+export interface AvatarUploadResult {
+  avatarUrl: string;
+  width: number;
+  height: number;
+  byteSize: number;
+  /** Metadata discarded — usually where the GPS coordinates were. */
+  strippedBytes: number;
+}
+
 /* ── Redemptions (feature 6) ─────────────────────────────────────────────── */
 
 export type RedemptionStatus = 'REQUESTED' | 'APPROVED' | 'FULFILLED' | 'REJECTED' | 'CANCELLED';

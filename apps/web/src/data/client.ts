@@ -2,6 +2,7 @@ import type {
   AdjustStockInput,
   AdminRewardDto,
   AdminTagDto,
+  AvatarUploadResult,
   BulkDecisionResult,
   AdminVendorDto,
   AllowanceBundle,
@@ -15,6 +16,7 @@ import type {
   MyRedemptionDto,
   NotificationDto,
   Page,
+  ProfileBundle,
   QueuedRedemptionDto,
   RecognitionDto,
   RedemptionStatus,
@@ -112,14 +114,11 @@ export interface KudoraApi {
   getAdminTags(): Promise<AdminTagDto[]>;
   updateAdminTag(id: string, input: UpdateTagInput): Promise<AdminTagDto>;
   retireAdminTag(id: string): Promise<AdminTagDto>;
-  getProfile(userId: string): Promise<{
-    user: UserSummary;
-    earned: number;
-    given: number;
-    badges: UserBadgeDto[];
-    recognitions: RecognitionDto[];
-    tagMix: Record<string, number>;
-  }>;
+  getProfile(userId: string): Promise<ProfileBundle>;
+
+  /** Raw image bytes. The server decides the format from the magic bytes. */
+  uploadAvatar(file: Blob): Promise<AvatarUploadResult>;
+  removeAvatar(): Promise<void>;
 }
 
 /**

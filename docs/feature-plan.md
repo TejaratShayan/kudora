@@ -220,7 +220,8 @@ product it claims to be.
 | 7 — M2 + vendors | **done** | supplier CRUD, storefront filter, slug regression guard |
 | 9 — rewards admin | **done** | storefront read, catalogue CRUD, stock by delta |
 | 10 — redemption queue | **done** | full lifecycle through the ledger, counter, CSV |
-| 8, 11 | not started | profiles, surveys |
+| 8 — M6 + profiles | **done** | public profile, timeline, avatar upload with EXIF stripping |
+| 11 | not started | surveys |
 
 Step 9 also closed three pieces of carried-over debt: `spendable` was being computed
 as `earnedBalance - heldBalance` in three places, which double-charged an open

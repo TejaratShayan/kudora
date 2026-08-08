@@ -11,7 +11,9 @@ import { CoinColumn } from '@/components/coin-column/CoinColumn';
 import { LoadFailed } from '@/app/ErrorBoundary';
 import { useMe, useProfile, useTags } from '@/data/queries';
 import { useLocale } from '@/stores/ui';
-import { formatDate } from '@/lib/format';
+import { formatDate, formatNumber } from '@/lib/format';
+
+import { AvatarUpload } from './AvatarUpload';
 
 /**
  * Profile.
@@ -57,13 +59,13 @@ export default function ProfilePage() {
     );
   }
 
-  const { user, earned, given, badges, recognitions, tagMix } = profile.data;
+  const { user, earned, given, badges, recognitions, tagMix, milestones, streak } = profile.data;
 
   return (
     <div className="mx-auto max-w-3xl px-4 py-8">
       <Card className="p-6">
         <div className="flex flex-wrap items-start gap-6">
-          <Avatar user={user} size={80} />
+          {isSelf ? <AvatarUpload user={user} /> : <Avatar user={user} size={80} />}
 
           <div className="min-w-0 flex-1">
             <h1 className="text-2xl font-semibold text-text">{user.displayName}</h1>
@@ -73,9 +75,25 @@ export default function ProfilePage() {
                 {user.department.name[locale] || user.department.name.en}
               </p>
             )}
-            {isSelf && me && (
-              <p className="mt-1 text-xs text-text-faint">
-                {t('profile.joined', { date: formatDate(me.user.joinedAt, locale) })}
+            <p className="mt-1 text-xs text-text-faint">
+              {t('profile.joined', { date: formatDate(user.joinedAt, locale) })}
+              {milestones.yearsOfService > 0 &&
+                ` · ${t('profile.yearsOfService', { count: milestones.yearsOfService })}`}
+            </p>
+
+            {/* Distinct colleagues, not just a total. One enthusiastic friend does
+                not make somebody well-regarded — which is the same reason the
+                per-pair cap exists. */}
+            <p className="mt-2 text-sm text-text-muted">
+              {t('profile.recognisedBy', {
+                count: milestones.distinctColleagues,
+                total: formatNumber(milestones.recognitionsReceived, locale),
+              })}
+            </p>
+
+            {streak !== null && streak.current > 0 && (
+              <p className="mt-1 text-sm text-blush-ink">
+                {t('profile.streak', { count: streak.current })}
               </p>
             )}
           </div>
