@@ -220,6 +220,7 @@ product it claims to be.
 | 7 — M2 + vendors | **done** | supplier CRUD, storefront filter, slug regression guard |
 | 9 — rewards admin | **done** | storefront read, catalogue CRUD, stock by delta |
 | 10 — redemption queue | **done** | full lifecycle through the ledger, counter, CSV |
+| 11 — M4 + surveys | **done** | see ADR-0005; k-anonymity, achievements, scoring job |
 | 8 — M6 + profiles | **done** | public profile, timeline, avatar upload with EXIF stripping |
 | 11 | not started | surveys |
 
@@ -228,6 +229,18 @@ as `earnedBalance - heldBalance` in three places, which double-charged an open
 voucher; the boot log printed the configured URL rather than the port it had actually
 bound; and `Reward` had carried no CHECK constraints since init, which stopped being
 survivable the moment an API could write it.
+
+Step 11 found a real double-award bug, live rather than in a test: scoring a survey
+twice awarded 24 badges and then 24 more. `@@unique([userId, badgeId, seasonId])` does
+not constrain anything when `seasonId` is NULL — the SAME NULLs-are-distinct trap
+already closed once on `AllowanceRule`, missed a second time. Closed with a partial
+unique index and pinned by a re-score test. No Kudos were minted only because no
+seeded badge carries `rewardKudos`.
+
+**Still outstanding: `pnpm lint` does not exist.** ESLint cannot be installed from
+this environment — the npm registry is unreachable (`curl` to it times out). Everything
+else in the brief's quality gate holds: `pnpm typecheck` is strict with no `any`, and
+`pnpm verify` runs the migration guard, the secret scan, typecheck and 680 tests.
 
 Step 7 confirmed the gap analysis was right that the café is not special-cased — the
 guard it ships (`test/rewards/no-slug-behaviour.test.ts`) was written to fail first,

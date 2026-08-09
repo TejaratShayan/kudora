@@ -28,6 +28,7 @@ import {
   ANTI_TRADING_DEFAULTS,
   CAFE_DEFAULTS,
   CELEBRATION_DEFAULTS,
+  SURVEY_DEFAULTS,
   DEPARTMENTS,
   RECOGNITION_RULES,
   applyMultiplier,
@@ -317,6 +318,11 @@ const VENDORS = [
 ] as const;
 
 const BADGES = [
+  // Feature 9 (M5): survey-derived criteria EXTEND Badge.criteria rather than forming
+  // a parallel system, so awarding runs through the SystemGrant path already proven
+  // not to double-pay by the celebration tests.
+  { slug: 'voice-heard', en: 'Voice Heard', tier: 'BRONZE', icon: 'megaphone', criteria: { kind: 'SURVEY_PARTICIPATION', threshold: 1 } },
+  { slug: 'most-helpful', en: 'Most Helpful', tier: 'GOLD', icon: 'hand-heart', criteria: { kind: 'SURVEY_TOP_RATED', topN: 3 } },
   { slug: 'first-thanks', en: 'First Thanks', tier: 'BRONZE', icon: 'sparkle', criteria: { kind: 'GIVEN_COUNT', threshold: 1 } },
   { slug: 'mentor', en: 'Mentor', tier: 'SILVER', icon: 'sprout', criteria: { kind: 'TAG_COUNT', tag: 'mentoring', threshold: 10 } },
   { slug: 'cross-team-bridge', en: 'Cross-Team Bridge', tier: 'GOLD', icon: 'bridge', criteria: { kind: 'DISTINCT_DEPARTMENTS', threshold: 5 } },
@@ -663,6 +669,9 @@ async function main() {
     // Milestone overrides beat the base+perYear formula, e.g. { "5": 1000 }.
     'celebration.anniversaryYearTable': { '5': 1000, '10': 2500 },
     'cafe.voucherCodeLength': CAFE_DEFAULTS.voucherCodeLength,
+    // Feature 9. The company-wide k-anonymity floor; a survey may be stricter than
+    // this but never looser, and its own floor is snapshotted at creation.
+    'survey.minResponsesToReveal': SURVEY_DEFAULTS.minResponsesToReveal,
   };
   for (const [key, value] of Object.entries(settings)) {
     await prisma.setting.upsert({
@@ -827,6 +836,10 @@ async function main() {
   //    screen and "my redemptions" both have something to render.
   await seedCafe(users);
 
+  // 6a. A closed survey with real responses so the results screen has something to
+  //     render, and an open one so the response form does.
+  await seedSurveys(users);
+
   // 6b. Somebody who can actually open the admin panel.
   await seedLocalAdmin();
 
@@ -916,6 +929,109 @@ async function seedLocalAdmin() {
   }
 
   console.log('  local admin: kudora.admin — SUPER_ADMIN, HR_ADMIN (dev-login only)');
+}
+
+/**
+ * Two surveys: one open for answering, one closed and awaiting scoring.
+ *
+ * The closed one has 12 responses against a floor of 5, deliberately — a fixture
+ * that sits below the floor would only ever exercise the withheld state, which is
+ * the one view needing the least design attention.
+ */
+async function seedSurveys(users: string[]) {
+  if ((await prisma.survey.count()) > 0) return;
+
+  const admin = users[0];
+  if (admin === undefined) return;
+
+  const realNow = new Date();
+
+  await prisma.survey.create({
+    data: {
+      slug: 'pulse-august',
+      title: { en: 'August pulse', fa: 'نبض مرداد' },
+      description: {
+        en: 'Four questions, two minutes. Your answers are pseudonymous: we store who responded so nobody votes twice and so you can change your mind, but no one is ever shown who said what — administrators see totals only, and only above five responses.',
+        fa: 'چهار پرسش، دو دقیقه. پاسخ‌ها با نام مستعار ثبت می‌شوند: می‌دانیم چه کسی پاسخ داده تا کسی دوبار رأی ندهد و بتوانید نظرتان را تغییر دهید، اما هرگز به کسی نشان داده نمی‌شود چه کسی چه گفته است — مدیران فقط جمع‌بندی را می‌بینند، آن هم تنها بالای پنج پاسخ.',
+      },
+      cadence: 'MONTHLY',
+      status: 'OPEN',
+      opensAt: new Date(realNow.getTime() - 2 * 864e5),
+      closesAt: new Date(realNow.getTime() + 12 * 864e5),
+      minResponsesToReveal: SURVEY_DEFAULTS.minResponsesToReveal,
+      createdBy: admin,
+      questions: {
+        create: [
+          { kind: 'SCALE', prompt: { en: 'How supported did you feel this month?', fa: 'این ماه چقدر احساس پشتیبانی کردید؟' }, options: { min: 1, max: 5 }, sortOrder: 0 },
+          { kind: 'SCALE', prompt: { en: 'How clear were your priorities?', fa: 'اولویت‌هایتان چقدر روشن بود؟' }, options: { min: 1, max: 5 }, sortOrder: 1 },
+          { kind: 'PEER_NOMINATION', prompt: { en: 'Who helped you most?', fa: 'چه کسی بیشترین کمک را کرد؟' }, required: false, sortOrder: 2 },
+          { kind: 'TEXT', prompt: { en: 'Anything else?', fa: 'چیز دیگری هست؟' }, required: false, sortOrder: 3 },
+        ],
+      },
+    },
+  });
+
+  const scored = await prisma.survey.create({
+    data: {
+      slug: 'pulse-july',
+      title: { en: 'July pulse', fa: 'نبض تیر' },
+      description: { en: 'Last month\u2019s pulse.', fa: 'نبض ماه گذشته.' },
+      cadence: 'MONTHLY',
+      status: 'CLOSED',
+      opensAt: new Date(realNow.getTime() - 40 * 864e5),
+      closesAt: new Date(realNow.getTime() - 10 * 864e5),
+      minResponsesToReveal: SURVEY_DEFAULTS.minResponsesToReveal,
+      createdBy: admin,
+      questions: {
+        create: [
+          { kind: 'SCALE', prompt: { en: 'How supported did you feel?', fa: 'چقدر احساس پشتیبانی کردید؟' }, options: { min: 1, max: 5 }, sortOrder: 0 },
+          { kind: 'PEER_NOMINATION', prompt: { en: 'Who helped you most?', fa: 'چه کسی بیشترین کمک را کرد؟' }, required: false, sortOrder: 1 },
+        ],
+      },
+    },
+    include: { questions: true },
+  });
+
+  const scale = scored.questions.find((q) => q.kind === 'SCALE');
+  const nomination = scored.questions.find((q) => q.kind === 'PEER_NOMINATION');
+  const responders = users.slice(0, 12);
+
+  for (const [i, userId] of responders.entries()) {
+    // Truncated to the hour, exactly as the service does — a precise timestamp
+    // plus a small team is a re-identification vector (ADR-0005).
+    const submittedAt = new Date(realNow.getTime() - (12 - i) * 864e5);
+    submittedAt.setUTCMinutes(0, 0, 0);
+
+    const response = await prisma.surveyResponse.create({
+      data: { surveyId: scored.id, responderId: userId, submittedAt },
+    });
+
+    if (scale) {
+      await prisma.surveyAnswer.create({
+        data: { responseId: response.id, questionId: scale.id, valueInt: randInt(3, 5) },
+      });
+    }
+    if (nomination) {
+      /**
+       * Nominations CONCENTRATE on a few people, as real ones do.
+       *
+       * The first version of this fixture nominated `(i + 3) % 12`, which gave all
+       * twelve people exactly one nomination — so everyone tied and the
+       * tie-inclusion rule correctly awarded "Most Helpful" to the entire company.
+       * The rule was right and the fixture was nonsense, which is a good way to
+       * ship a screen nobody notices is wrong.
+       */
+      const favourites = responders.slice(0, 3);
+      const subject = favourites[i % favourites.length]!;
+      if (subject !== userId) {
+        await prisma.surveyAnswer.create({
+          data: { responseId: response.id, questionId: nomination.id, subjectUserId: subject },
+        });
+      }
+    }
+  }
+
+  console.log(`  surveys: 2 (1 open, 1 closed with ${responders.length} responses awaiting scoring)`);
 }
 
 async function seedCafe(users: string[]) {

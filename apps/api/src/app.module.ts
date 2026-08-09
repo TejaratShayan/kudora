@@ -35,6 +35,7 @@ import { LdapSyncModule } from './sync/ldap-sync.module.js';
 import { ProfilesModule } from './profiles/profiles.module.js';
 import { RedemptionsModule } from './redemptions/redemptions.module.js';
 import { RewardsModule } from './rewards/rewards.module.js';
+import { SurveysModule } from './surveys/surveys.module.js';
 import { VendorsModule } from './vendors/vendors.module.js';
 
 @Module({
@@ -104,6 +105,7 @@ import { VendorsModule } from './vendors/vendors.module.js';
     ProfilesModule,
     RedemptionsModule,
     RewardsModule,
+    SurveysModule,
     VendorsModule,
     RedisModule,
     SettingsModule,

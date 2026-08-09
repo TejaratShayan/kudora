@@ -62,6 +62,10 @@ export const AUDIT_ACTIONS = {
   redemptionCancelled: 'redemption.cancelled_by_user',
   redemptionExported: 'admin.redemption.exported',
   voucherBurned: 'cafe.voucher.burned',
+  /** Feature 9 — surveys. Scoring is the event that awards badges and can pay Kudos. */
+  surveyCreated: 'admin.survey.created',
+  surveyStatusChanged: 'admin.survey.status_changed',
+  surveyScored: 'admin.survey.scored',
   tagCreated: 'admin.tag.created',
   tagChanged: 'admin.tag.changed',
   tagDeactivated: 'admin.tag.deactivated',

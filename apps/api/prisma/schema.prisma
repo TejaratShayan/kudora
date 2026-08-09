@@ -196,6 +196,33 @@ enum DateSource {
   ADMIN
 }
 
+enum SurveyCadence {
+  ONE_OFF
+  MONTHLY
+  QUARTERLY
+  ANNUAL
+}
+
+enum SurveyStatus {
+  DRAFT
+  OPEN
+  CLOSED
+  /// Aggregates computed and achievements awarded. Terminal.
+  SCORED
+}
+
+enum SurveyQuestionType {
+  /// 1-5 or 1-10, configured per question. The only kind that feeds scoring.
+  SCALE
+  SINGLE_CHOICE
+  MULTI_CHOICE
+  /// Free text. NEVER aggregated and never shown to an admin verbatim — see ADR-0005.
+  TEXT
+  /// "Name a colleague who..." — the answer is a userId, and it is what
+  /// SURVEY_TOP_RATED reads.
+  PEER_NOMINATION
+}
+
 enum SystemGrantKind {
   BIRTHDAY
   ANNIVERSARY
@@ -320,6 +347,8 @@ model User {
   pairCreditsIn     PairCredit[]        @relation("PairReceiver")
   pairCreditsOut    PairCredit[]        @relation("PairSender")
   avatar            UserAvatar?
+  surveyResponses   SurveyResponse[]
+  surveyNominations SurveyAnswer[]      @relation("NominatedInSurvey")
   allowanceOverride UserAllowanceOverride? @relation("OverrideSubject")
   allowanceOverridesSet UserAllowanceOverride[] @relation("OverrideAuthor")
 
@@ -975,6 +1004,133 @@ model WishlistItem {
 // ─────────────────────────────────────────────────────────────────────────────
 // Recognition programmes: seasons, badges, nominations, pools
 // ─────────────────────────────────────────────────────────────────────────────
+
+/// A survey (feature 9).
+///
+/// ── THE PRIVACY MODEL, WHICH IS THE WHOLE DESIGN ─────────────────────────────
+///
+/// Responses are PSEUDONYMOUS, not anonymous, and the difference is deliberate and
+/// disclosed. `SurveyResponse.responderId` exists because without it we cannot stop
+/// one person voting fifty times, cannot award a participation achievement, and
+/// cannot let somebody change their mind. Claiming "anonymous" while storing that
+/// column would be a lie told to 72 colleagues about something they care about.
+///
+/// What protects them instead:
+///   1. NO ENDPOINT EVER JOINS SurveyResponse TO User. Enforced by a test that reads
+///      the source, not by convention (test/surveys/pseudonymity.test.ts).
+///   2. Admins read `SurveyAggregate` ONLY. There is no per-response API surface.
+///   3. k-ANONYMITY: an aggregate below `minResponsesToReveal` returns nothing at
+///      all — not a rounded number, not "fewer than 5", because in a department of
+///      six that still identifies people.
+///   4. The response form says all of this in plain language before you answer.
+///
+/// Written up as ADR-0005.
+model Survey {
+  id          String        @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  slug        String        @unique
+  title       Json
+  description Json
+  cadence     SurveyCadence @default(ONE_OFF)
+  status      SurveyStatus  @default(DRAFT)
+  opensAt     DateTime      @db.Timestamptz(3)
+  closesAt    DateTime      @db.Timestamptz(3)
+  /// Who may answer: { "departmentIds": [...], "roles": [...] }. Empty = everyone.
+  audience    Json          @default("{}")
+  /// Below this many responses, an aggregate is withheld entirely. Snapshotted from
+  /// the setting when the survey is created, so tightening the company default later
+  /// cannot retroactively reveal a survey that was promised a higher floor.
+  minResponsesToReveal Int  @default(5)
+  seasonId    String?       @db.Uuid
+  createdBy   String        @db.Uuid
+  scoredAt    DateTime?     @db.Timestamptz(3)
+  createdAt   DateTime      @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime      @updatedAt @db.Timestamptz(3)
+
+  questions  SurveyQuestion[]
+  responses  SurveyResponse[]
+  aggregates SurveyAggregate[]
+
+  @@index([status, opensAt])
+}
+
+model SurveyQuestion {
+  id        String             @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  surveyId  String             @db.Uuid
+  kind      SurveyQuestionType
+  prompt    Json
+  /// For choice questions: [{ "value": "yes", "label": { "en": ..., "fa": ... } }].
+  /// For SCALE: { "min": 1, "max": 5, "minLabel": {...}, "maxLabel": {...} }.
+  options   Json?
+  required  Boolean            @default(true)
+  sortOrder Int                @default(0)
+
+  survey  Survey          @relation(fields: [surveyId], references: [id], onDelete: Cascade)
+  answers SurveyAnswer[]
+  aggregates SurveyAggregate[]
+
+  @@index([surveyId, sortOrder])
+}
+
+/// One person's participation. The ONLY row linking a human to a survey.
+///
+/// `submittedAt` is deliberately coarse — see ADR-0005. A precise timestamp plus a
+/// small team is a re-identification vector: "the response that arrived at 14:03:22"
+/// is one person if you know who was in a meeting.
+model SurveyResponse {
+  id          String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  surveyId    String   @db.Uuid
+  responderId String   @db.Uuid
+  /// Truncated to the hour before storage.
+  submittedAt DateTime @db.Timestamptz(3)
+
+  survey    Survey         @relation(fields: [surveyId], references: [id], onDelete: Cascade)
+  responder User           @relation(fields: [responderId], references: [id], onDelete: Cascade)
+  answers   SurveyAnswer[]
+
+  /// One vote per person. The entire reason `responderId` is stored.
+  @@unique([surveyId, responderId])
+}
+
+model SurveyAnswer {
+  id         String  @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  responseId String  @db.Uuid
+  questionId String  @db.Uuid
+  valueInt   Int?
+  valueText  String?
+  /// PEER_NOMINATION only: who was named.
+  subjectUserId String? @db.Uuid
+
+  response SurveyResponse @relation(fields: [responseId], references: [id], onDelete: Cascade)
+  question SurveyQuestion @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  subject  User?          @relation("NominatedInSurvey", fields: [subjectUserId], references: [id], onDelete: SetNull)
+
+  @@index([questionId])
+  @@index([subjectUserId])
+}
+
+/// What an admin actually reads. Computed by the scoring job; never derived on the fly.
+///
+/// Materialising it is a privacy control, not a performance one: an aggregate the
+/// admin API can compute on demand is an aggregate they can compute with a filter
+/// narrow enough to identify one person. These rows are produced once, with the
+/// k-anonymity floor already applied, and are the only thing the admin surface reads.
+model SurveyAggregate {
+  id         String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  surveyId   String   @db.Uuid
+  questionId String   @db.Uuid
+  /// "all", a choice value, or a userId for PEER_NOMINATION tallies.
+  bucket     String
+  count      Int
+  /// Mean for SCALE questions, in basis points so it stays an Int (420 = 4.20).
+  score      Int?
+  computedAt DateTime @default(now()) @db.Timestamptz(3)
+
+  survey   Survey         @relation(fields: [surveyId], references: [id], onDelete: Cascade)
+  question SurveyQuestion @relation(fields: [questionId], references: [id], onDelete: Cascade)
+
+  @@unique([questionId, bucket])
+  @@index([surveyId])
+}
 
 model Season {
   id        String   @id @default(dbgenerated("uuidv7()")) @db.Uuid

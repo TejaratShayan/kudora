@@ -34,6 +34,9 @@ const PROTECTED = [
   // Partial index behind every storefront read. Same reason as above: Prisma cannot
   // express `WHERE "isActive"` and would replace it with a full index.
   'Reward_storefront_idx',
+  // Closes the NULL-seasonId double-award hole in UserBadge. Prisma cannot express
+  // a partial index, so a diff would drop it and let a re-run award twice again.
+  'UserBadge_no_season_once',
 ];
 
 /** Statements that are always wrong in this codebase. */
