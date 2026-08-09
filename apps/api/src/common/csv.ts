@@ -32,7 +32,21 @@ const FORMULA_LEAD = /^[=+\-@\t\r]/;
 export function csvCell(value: unknown): string {
   if (value === null || value === undefined) return '';
 
-  let text = value instanceof Date ? value.toISOString() : String(value);
+  /**
+   * An object reaching here would become "[object Object]" — a cell that looks like
+   * data and carries none, in a file somebody will reconcile against. JSON is not a
+   * great CSV cell either, but it is recoverable and it is obviously wrong at a
+   * glance, which "[object Object]" is not.
+   */
+  let text: string;
+  if (value instanceof Date) {
+    text = value.toISOString();
+  } else if (typeof value === 'object') {
+    text = JSON.stringify(value);
+  } else {
+    // eslint-disable-next-line @typescript-eslint/no-base-to-string -- primitives only by now
+    text = String(value);
+  }
 
   // A negative number is a legitimate value, not a formula. Excluding it here keeps
   // the ledger's own deltas readable rather than turning -25 into '-25.

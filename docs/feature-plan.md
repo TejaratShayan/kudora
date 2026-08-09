@@ -237,10 +237,30 @@ already closed once on `AllowanceRule`, missed a second time. Closed with a part
 unique index and pinned by a re-score test. No Kudos were minted only because no
 seeded badge carries `rewardKudos`.
 
-**Still outstanding: `pnpm lint` does not exist.** ESLint cannot be installed from
-this environment — the npm registry is unreachable (`curl` to it times out). Everything
-else in the brief's quality gate holds: `pnpm typecheck` is strict with no `any`, and
-`pnpm verify` runs the migration guard, the secret scan, typecheck and 680 tests.
+**The quality gate is now complete.** `pnpm verify` runs the migration guard, the
+secret scan, **`pnpm lint` (ESLint 10, type-aware, zero warnings)**, `pnpm typecheck`
+and 680 tests. The lint config is deliberately narrow: it exists to catch what `tsc`
+cannot — unawaited promises on ledger writes, `any` arriving from `JSON.parse` or a
+Prisma `Json` column, and dependency arrays that lie.
+
+Setting it up found four real defects, all invisible to the type checker:
+
+- `csvCell` turned an object into the string `"[object Object]"` in the redemption
+  export — a cell that looks like data and carries none.
+- `generateVoucherCode` could append the literal `"undefined"` to a café code: under
+  `noUncheckedIndexedAccess` the fallback `VOUCHER_ALPHABET[0]` is itself
+  `string | undefined`.
+- The web HTTP client built headers by spreading `init?.headers`. `HeadersInit` may
+  be a `Headers` instance, whose entries live behind an internal slot — so every
+  header a caller passed would have vanished silently.
+- `useHotkey` wrote a ref during render, which StrictMode's discarded first render
+  can clobber.
+
+And it was **wrong four times**, which is worth recording: `prefer-nullish-coalescing`
+wanted `disabled || busy`, `actionLabel || secondaryLabel` and `displayName || fallback`
+changed to `??`, each of which depends on the empty string or `false` falling through.
+Obeying it would have introduced bugs, so the rule is narrowed to objects and numbers
+rather than switched off.
 
 Step 7 confirmed the gap analysis was right that the café is not special-cased — the
 guard it ships (`test/rewards/no-slug-behaviour.test.ts`) was written to fail first,

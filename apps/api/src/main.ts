@@ -87,9 +87,9 @@ async function bootstrap(): Promise<void> {
     origin: (origin: string | undefined, callback: (err: Error | null, allow?: boolean) => void) => {
       // A request with no Origin is not a browser cross-origin request (curl,
       // server-to-server, same-origin navigation). CORS does not apply to it.
-      if (origin === undefined) return callback(null, true);
-      if (allowedOrigins.has(origin)) return callback(null, true);
-      return callback(new Error(`Origin ${origin} is not allowed`), false);
+      if (origin === undefined) { callback(null, true); return; }
+      if (allowedOrigins.has(origin)) { callback(null, true); return; }
+      callback(new Error(`Origin ${origin} is not allowed`), false);
     },
     credentials: true,
     methods: ['GET', 'POST', 'PATCH', 'PUT', 'DELETE', 'OPTIONS'],
@@ -150,7 +150,7 @@ async function bootstrap(): Promise<void> {
   document.components.schemas ??= {};
   // `as const` gives the literal a readonly type; the OpenAPI schema map wants a
   // mutable SchemaObject. Nothing mutates it, so the cast is safe.
-  document.components.schemas['ErrorEnvelope'] = ERROR_ENVELOPE_SCHEMA as never;
+  document.components.schemas.ErrorEnvelope = ERROR_ENVELOPE_SCHEMA as never;
 
   SwaggerModule.setup(`${GLOBAL_PREFIX}/docs`, app, document, {
     swaggerOptions: { persistAuthorization: true },

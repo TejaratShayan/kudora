@@ -264,7 +264,7 @@ interface RecoSeed {
   message: string;
   tags: string[];
   hours: number;
-  reactions?: Array<[string, number, boolean]>;
+  reactions?: [string, number, boolean][];
   comments?: number;
   edited?: boolean;
   visibility?: 'PUBLIC' | 'PRIVATE';

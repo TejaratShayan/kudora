@@ -27,7 +27,7 @@ interface CelebrationDay {
   /** Calendar date in company time, `YYYY-MM-DD`. Never a UTC instant. */
   date: string;
   birthdays: Celebrant[];
-  anniversaries: Array<{ user: Celebrant; years: number }>;
+  anniversaries: { user: Celebrant; years: number }[];
 }
 
 @ApiTags('celebrations')

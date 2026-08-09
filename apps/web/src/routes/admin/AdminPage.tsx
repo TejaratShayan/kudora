@@ -53,7 +53,7 @@ export default function AdminPage() {
     );
   }
 
-  const tabs: Array<{ id: Tab; label: string }> = [
+  const tabs: { id: Tab; label: string }[] = [
     // First, because it is the only tab with people waiting on the other end.
     { id: 'queue', label: t('admin.tabQueue') },
     { id: 'settings', label: t('admin.tabSettings') },

@@ -89,11 +89,13 @@ const rewardFields = {
  * coffee was drunk, and a voucher with no lifetime can never expire, which is what
  * the refund sweep keys off.
  */
-function assertCoherent<T extends {
+interface CoherenceCandidate {
   fulfillmentType?: string | undefined;
   requiresApproval?: boolean | undefined;
   voucherTtlMinutes?: number | null | undefined;
-}>(value: T, ctx: z.RefinementCtx): void {
+}
+
+function assertCoherent(value: CoherenceCandidate, ctx: z.RefinementCtx): void {
   if (value.fulfillmentType !== 'INSTANT_VOUCHER') return;
 
   if (value.requiresApproval === true) {

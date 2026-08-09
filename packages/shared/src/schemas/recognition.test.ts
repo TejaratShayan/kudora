@@ -113,7 +113,7 @@ describe('sendRecognitionSchema — the rule both the API and the composer obey'
   it('rejects unknown fields rather than silently dropping them', () => {
     // .strict() matters: a client sending `senderId` must not think it was honoured.
     expect(() =>
-      sendRecognitionSchema.parse({ ...valid, senderId: id(9) } as never),
+      sendRecognitionSchema.parse({ ...valid, senderId: id(9) }),
     ).toThrow();
   });
 });

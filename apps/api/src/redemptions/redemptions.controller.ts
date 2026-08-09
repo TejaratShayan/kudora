@@ -215,7 +215,7 @@ export class RedemptionsAdminController {
     @Req() request: Request,
   ) {
     const fingerprint = fingerprintOf(request);
-    const results: Array<{ id: string; ok: boolean; reason?: string }> = [];
+    const results: { id: string; ok: boolean; reason?: string }[] = [];
 
     for (const id of body.ids) {
       try {

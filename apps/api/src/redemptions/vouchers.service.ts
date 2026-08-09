@@ -68,7 +68,11 @@ export class VouchersService {
       },
     });
 
-    if (voucher === null || voucher.redeemedAt !== null || voucher.expiresAt <= new Date()) {
+    // Two statements rather than one condition: `prefer-optional-chain` wants
+    // `voucher?.redeemedAt`, which reads fine and then destroys the narrowing every
+    // line below depends on. A lint rule is not worth a cast.
+    if (voucher === null) throw new AppException('NOT_FOUND', 'That code is not valid');
+    if (voucher.redeemedAt !== null || voucher.expiresAt <= new Date()) {
       throw new AppException('NOT_FOUND', 'That code is not valid');
     }
 

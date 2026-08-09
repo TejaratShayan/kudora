@@ -119,7 +119,7 @@ export class RedemptionsService {
       const earnedBalance = wallet?.earnedBalance ?? 0;
 
       const reward = await tx.reward.findUnique({ where: { id: input.rewardId } });
-      if (reward === null || !reward.isActive) {
+      if (!reward?.isActive) {
         throw new AppException('NOT_FOUND', 'That reward is not available');
       }
 

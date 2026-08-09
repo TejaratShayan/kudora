@@ -15,7 +15,7 @@ interface LeftRailProps {
   onToggleTag: (slug: string) => void;
 }
 
-const SCOPES: ReadonlyArray<{ value: FeedQuery['scope']; key: string }> = [
+const SCOPES: readonly { value: FeedQuery['scope']; key: string }[] = [
   { value: 'company', key: 'feed.filterCompany' },
   { value: 'team', key: 'feed.filterMyTeam' },
   { value: 'department', key: 'feed.filterDepartment' },

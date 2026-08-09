@@ -22,7 +22,7 @@ import { AppException } from '../common/errors.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { RedisService } from '../redis/redis.service.js';
 import { RoleResolverService } from './role-resolver.service.js';
-import type { AuthenticatedUser, RoleName } from '../contracts/auth.contracts.js';
+import type { AuthenticatedUser } from '../contracts/auth.contracts.js';
 
 /** Short enough that an out-of-band change is visible quickly; long enough to help. */
 const PRINCIPAL_CACHE_TTL_SECONDS = 20;
@@ -110,7 +110,7 @@ export class PrincipalService {
       hasDirectoryPhoto: row.hasDirectoryPhoto,
       locale: row.locale,
       timezone: row.timezone,
-      roles: effective as RoleName[],
+      roles: effective,
       isActive: row.isActive,
     };
 

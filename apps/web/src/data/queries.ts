@@ -268,7 +268,12 @@ export function useAdminAllowance() {
 export function useAllowancePreview(userId: string | null) {
   return useQuery({
     queryKey: qk.adminAllowancePreview(userId ?? ''),
-    queryFn: () => api.previewAllowance(userId as string),
+    // `enabled` keeps this from running while userId is null, but the type system
+    // cannot see that — so the guard is written out rather than asserted away.
+    queryFn: () => {
+      if (userId === null) throw new Error('previewAllowance called without a user');
+      return api.previewAllowance(userId);
+    },
     enabled: userId !== null,
     ...ADMIN_QUERY_OPTIONS,
   });

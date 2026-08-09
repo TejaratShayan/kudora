@@ -715,7 +715,7 @@ async function main() {
     const windowEnd = isCurrent ? NOW : closesAt;
     for (let i = 0; i < quota; i++) {
       const senderId = pick(users);
-      let receiverId = pick(users);
+      const receiverId = pick(users);
       if (receiverId === senderId) continue; // never self-send (§5, DB-enforced)
 
       const amount = pick([5, 10, 10, 25, 25, 25, 50, 50, 100]);
@@ -1273,7 +1273,7 @@ main()
     console.log('\nSeed complete:', counts);
     await prisma.$disconnect();
   })
-  .catch(async (e) => {
+  .catch(async (e: unknown) => {
     console.error('\nSeed failed:', e);
     await prisma.$disconnect();
     process.exit(1);

@@ -32,7 +32,7 @@ export class CsrfGuard implements CanActivate {
     const request = context.switchToHttp().getRequest<Request>();
     const cookieToken = readCookie(request.cookies, CSRF_COOKIE);
     const headerValue = request.get(CSRF_HEADER);
-    const headerToken = headerValue === undefined ? null : headerValue;
+    const headerToken = headerValue ?? null;
 
     if (!this.csrf.verify(cookieToken, headerToken)) {
       // Deliberately uninformative: telling the caller whether the cookie, the

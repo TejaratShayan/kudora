@@ -32,7 +32,6 @@ import type {
   RewardDto,
   TagDto,
   UserSummary,
-  VendorDto,
 } from '../types';
 import * as fx from './fixtures';
 
@@ -93,7 +92,7 @@ for (const r of fx.recognitions) {
  * second declaration of the registry that drifts from the real one, and the mock's
  * job is to exercise the screen, not to be the source of truth for company policy.
  */
-const MOCK_SETTINGS: ReadonlyArray<Omit<SettingDto, 'value' | 'isDefault' | 'updatedBy' | 'updatedAt'>> = [
+const MOCK_SETTINGS: readonly Omit<SettingDto, 'value' | 'isDefault' | 'updatedBy' | 'updatedAt'>[] = [
   {
     key: 'allowance.monthlyAmount',
     group: 'allowance',
@@ -232,7 +231,7 @@ const adminRewards: AdminRewardDto[] = fx.rewards.map((r) => ({
     fx.vendors.find((v) => v.id === r.vendorId) === undefined
       ? null
       : {
-          id: r.vendorId as string,
+          id: r.vendorId!,
           slug: fx.vendors.find((v) => v.id === r.vendorId)!.slug,
           name: fx.vendors.find((v) => v.id === r.vendorId)!.name,
           isActive: true,

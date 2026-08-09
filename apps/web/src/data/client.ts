@@ -27,7 +27,6 @@ import type {
   UpdateRewardInput,
   UpdateTagInput,
   UpdateVendorInput,
-  UserBadgeDto,
   UserSummary,
   VendorDto,
 } from './types';

@@ -115,8 +115,8 @@ export function NotificationBell() {
             <p className="line-clamp-2">{textFor(n)}</p>
             <p className="mt-0.5 flex items-center gap-2 text-xs text-text-faint">
               <time dateTime={n.createdAt}>{formatRelativeTime(n.createdAt, locale)}</time>
-              {typeof n.payload['remaining'] === 'number' && (
-                <Amount value={n.payload['remaining']} tone="giving" className="text-xs" />
+              {typeof n.payload.remaining === 'number' && (
+                <Amount value={n.payload.remaining} tone="giving" className="text-xs" />
               )}
             </p>
           </li>

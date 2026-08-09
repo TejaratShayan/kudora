@@ -136,8 +136,9 @@ export function useFocusTrap(active: boolean): React.RefObject<HTMLDivElement | 
         e.preventDefault();
         return;
       }
-      const first = items[0]!;
-      const last = items[items.length - 1]!;
+      const first = items[0];
+      const last = items.at(-1);
+    if (first === undefined || last === undefined) return;
       const active2 = document.activeElement;
 
       if (e.shiftKey && (active2 === first || active2 === container)) {
@@ -184,8 +185,19 @@ export function useHotkey(
   handler: () => void,
   active = true,
 ): void {
+  /**
+   * The latest-ref pattern, updated in an EFFECT rather than during render.
+   *
+   * Assigning `handlerRef.current = handler` in the render body is a write to
+   * external state during render: under StrictMode's double invocation and
+   * concurrent rendering, React may render a component whose output it then throws
+   * away — and the discarded render would have already overwritten the ref that the
+   * committed one depends on.
+   */
   const handlerRef = useRef(handler);
-  handlerRef.current = handler;
+  useEffect(() => {
+    handlerRef.current = handler;
+  }, [handler]);
 
   const isTypingTarget = useCallback((target: EventTarget | null): boolean => {
     const el = target as HTMLElement | null;

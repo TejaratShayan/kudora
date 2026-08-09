@@ -47,7 +47,7 @@ export interface SettingDefinition {
   readonly key: string;
   readonly group: SettingGroup;
   readonly kind: SettingKind;
-  readonly schema: z.ZodType<unknown>;
+  readonly schema: z.ZodType;
   /** Used when the row is missing entirely — a fresh database, or a key added by a
    *  migration that has not been seeded yet. */
   readonly fallback: unknown;
@@ -63,10 +63,10 @@ export interface SettingDefinition {
   readonly affectsMoney: boolean;
 }
 
-const int = (min: number, max: number): z.ZodType<unknown> =>
-  z.number().int('Whole numbers only').min(min).max(max) as z.ZodType<unknown>;
+const int = (min: number, max: number): z.ZodType =>
+  z.number().int('Whole numbers only').min(min).max(max);
 
-const bool = z.boolean() as z.ZodType<unknown>;
+const bool = z.boolean() as z.ZodType;
 
 /**
  * Milestone overrides for anniversaries: `{ "5": 1000, "10": 2500 }`.
@@ -82,7 +82,7 @@ const yearTable = z
   )
   .refine((t) => Object.keys(t).length <= 50, {
     message: 'At most 50 milestone entries',
-  }) as z.ZodType<unknown>;
+  }) as z.ZodType;
 
 export const SETTING_DEFINITIONS: readonly SettingDefinition[] = [
   // ── allowance ─────────────────────────────────────────────────────────────
@@ -247,7 +247,7 @@ export const SETTING_DEFINITIONS: readonly SettingDefinition[] = [
     group: 'antiTrading',
     kind: 'ratio',
     affectsMoney: false,
-    schema: z.number().min(0).max(1) as z.ZodType<unknown>,
+    schema: z.number().min(0).max(1),
     fallback: ANTI_TRADING_DEFAULTS.reciprocityReviewScore,
     label: { en: 'Reciprocity review threshold', fa: 'آستانهٔ بررسی رفت‌وبرگشت' },
     help: {
@@ -426,7 +426,7 @@ export function validateSettingsPatch(
     return BY_KEY.get(key)?.fallback;
   };
 
-  const pairs: Array<{ low: string; high: string; message: string }> = [
+  const pairs: { low: string; high: string; message: string }[] = [
     {
       low: 'recognition.minAmount',
       high: 'recognition.maxAmount',

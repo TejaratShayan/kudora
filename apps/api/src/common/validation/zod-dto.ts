@@ -67,5 +67,5 @@ export function toOpenApiSchema<TOutput, TInput>(
     // A payload we cannot express in JSON Schema should degrade to `{}` in the
     // docs rather than crash document generation at boot.
     unrepresentable: 'any',
-  }) as Record<string, unknown>;
+  });
 }

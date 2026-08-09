@@ -164,10 +164,7 @@ export function anniversaryGrantAmount(
   if (yearsOfService < 1) return 0;
 
   const override = config.yearTable[String(yearsOfService)];
-  const amount =
-    override !== undefined
-      ? override
-      : config.baseAmount + config.perYearAmount * yearsOfService;
+  const amount = override ?? config.baseAmount + config.perYearAmount * yearsOfService;
 
   return Math.max(0, Math.trunc(amount));
 }

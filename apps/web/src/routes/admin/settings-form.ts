@@ -80,7 +80,7 @@ export function countPending(settings: readonly SettingDto[], draft: Draft): num
 /** Groups in the server's declared order; a setting in no declared group still shows. */
 export function groupSettings(
   bundle: { groups: readonly string[]; settings: readonly SettingDto[] },
-): Array<{ group: string; settings: SettingDto[] }> {
+): { group: string; settings: SettingDto[] }[] {
   const byGroup = new Map<string, SettingDto[]>();
   for (const setting of bundle.settings) {
     const list = byGroup.get(setting.group);

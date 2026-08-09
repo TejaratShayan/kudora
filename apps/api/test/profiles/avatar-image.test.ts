@@ -32,7 +32,7 @@ function pngChunk(type: string, data: Buffer): Buffer {
 }
 
 function png(
-  options: { width?: number; height?: number; extraChunks?: Array<[string, string]> } = {},
+  options: { width?: number; height?: number; extraChunks?: [string, string][] } = {},
 ): Buffer {
   const ihdr = Buffer.alloc(13);
   ihdr.writeUInt32BE(options.width ?? 256, 0);

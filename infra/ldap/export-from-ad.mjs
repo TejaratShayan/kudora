@@ -276,7 +276,7 @@ function build(entries) {
   return { employees, stats, unresolved };
 }
 
-function renderStructure(departments) {
+function renderStructure(_departments) {
   const lines = [
     `dn: ${PEOPLE_DN}`, 'objectClass: organizationalUnit', 'ou: people', '',
     `dn: ${GROUPS_DN}`, 'objectClass: organizationalUnit', 'ou: groups', '',

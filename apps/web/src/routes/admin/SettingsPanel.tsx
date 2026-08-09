@@ -63,11 +63,11 @@ export function SettingsPanel({ canEdit }: { canEdit: boolean }) {
       onSuccess: () => {
         // Only the keys that were sent are cleared. A half-finished edit in
         // another group must survive saving this one.
-        setDraft((current) => {
-          const next = { ...current };
-          for (const key of Object.keys(patch)) delete next[key];
-          return next;
-        });
+        // Rebuilt rather than `delete`d — same intent, and it keeps the object's
+        // shape stable instead of forcing it into dictionary mode.
+        setDraft((current) =>
+          Object.fromEntries(Object.entries(current).filter(([key]) => !(key in patch))),
+        );
         toast(t('admin.saved'), { tone: 'giving' });
       },
       onError: (error: unknown) => {
@@ -83,8 +83,8 @@ export function SettingsPanel({ canEdit }: { canEdit: boolean }) {
   const discardGroup = (settings: SettingDto[]) => {
     setDraft((current) => {
       const next = { ...current };
-      for (const setting of settings) delete next[setting.key];
-      return next;
+      const dropped = new Set(settings.map((s) => s.key));
+      return Object.fromEntries(Object.entries(next).filter(([k]) => !dropped.has(k)));
     });
   };
 

@@ -152,7 +152,7 @@ export function coinsLeft(remaining: number, denomination: number): number {
 export function heldClusterOffsets(
   count: number,
   spec: ScaleSpec,
-): Array<{ x: number; y: number; rotate: number }> {
+): { x: number; y: number; rotate: number }[] {
   const perRow = Math.max(1, Math.floor(spec.width / (spec.discSize * 0.72)));
   return Array.from({ length: count }, (_, i) => {
     const row = Math.floor(i / perRow);

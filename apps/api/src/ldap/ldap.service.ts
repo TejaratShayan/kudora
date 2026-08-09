@@ -342,7 +342,7 @@ export class LdapService {
   /** Connectivity probe for the health endpoint and the admin panel. */
   async checkConnection(): Promise<{ ok: true } | { ok: false; reason: string }> {
     try {
-      await this.withServiceBind(async () => undefined);
+      await this.withServiceBind(() => Promise.resolve(undefined));
       return { ok: true };
     } catch (error) {
       return { ok: false, reason: error instanceof Error ? error.message : 'unknown error' };

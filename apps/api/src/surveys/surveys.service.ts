@@ -195,13 +195,13 @@ export class SurveysService {
       audience: { departmentIds: string[]; roles: string[] };
       minResponsesToReveal: number;
       seasonId: string | null;
-      questions: Array<{
+      questions: {
         kind: 'SCALE' | 'SINGLE_CHOICE' | 'MULTI_CHOICE' | 'TEXT' | 'PEER_NOMINATION';
         prompt: { en: string; fa: string };
         options: Record<string, unknown> | null;
         required: boolean;
         sortOrder: number;
-      }>;
+      }[];
     },
     actorId: string,
     fingerprint: RequestFingerprint,
@@ -227,7 +227,7 @@ export class SurveysService {
         cadence: input.cadence,
         opensAt: input.opensAt,
         closesAt: input.closesAt,
-        audience: input.audience as Prisma.InputJsonValue,
+        audience: input.audience,
         minResponsesToReveal: floor,
         seasonId: input.seasonId,
         createdBy: actorId,
@@ -508,7 +508,7 @@ export class SurveysService {
               userId,
               badgeId: badge.id,
               seasonId: survey.seasonId,
-              progress: { surveySlug: survey.slug } as Prisma.InputJsonValue,
+              progress: { surveySlug: survey.slug },
             },
           })
           .catch((error: unknown) => {

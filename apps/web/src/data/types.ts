@@ -329,7 +329,7 @@ export interface RequestRedemptionResult {
 
 export interface BulkDecisionResult {
   applied: number;
-  results: Array<{ id: string; ok: boolean; reason?: string }>;
+  results: { id: string; ok: boolean; reason?: string }[];
 }
 
 /* ── Rewards admin (feature 5) ───────────────────────────────────────────── */
@@ -492,7 +492,7 @@ export interface CelebrationDay {
   /** A calendar date in COMPANY time, `YYYY-MM-DD` — not a UTC instant. */
   date: string;
   birthdays: Celebrant[];
-  anniversaries: Array<{ user: Celebrant; years: number }>;
+  anniversaries: { user: Celebrant; years: number }[];
 }
 
 export interface CelebrationsBundle {

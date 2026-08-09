@@ -47,8 +47,11 @@ export default async function setup(): Promise<void> {
     });
   } catch (e) {
     const err = e as { stdout?: string; stderr?: string };
+    // `cause` matters here more than usual: this runs before any test, and the
+    // original spawn error carries the exit code the summary line does not.
     throw new Error(
       `prisma migrate deploy failed against ${name}:\n${err.stdout ?? ''}\n${err.stderr ?? ''}`,
+      { cause: e },
     );
   }
 

@@ -27,7 +27,9 @@ export function CommandHint() {
   const [isApple, setIsApple] = useState(false);
 
   useEffect(() => {
-    setIsApple(/mac|iphone|ipad/i.test(navigator.platform || navigator.userAgent));
+    // `navigator.platform` is deprecated and lies under emulation; the user agent
+    // is the supported signal, and this only decides whether to draw ⌘ or Ctrl.
+    setIsApple(/mac|iphone|ipad/i.test(navigator.userAgent));
   }, []);
 
   const matchCommand = useCallback(

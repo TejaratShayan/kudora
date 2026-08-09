@@ -92,7 +92,7 @@ describe('renders without a DOM', () => {
 
   it('EmptyState offers an action rather than describing emptiness', () => {
     const html = renderToStaticMarkup(
-      <EmptyState title="t" body="b" actionLabel="do it" onAction={() => {}} />,
+      <EmptyState title="t" body="b" actionLabel="do it" onAction={() => undefined} />,
     );
     expect(html).toContain('do it');
   });

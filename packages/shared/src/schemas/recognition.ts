@@ -42,7 +42,7 @@ export const DEFAULT_RECOGNITION_LIMITS: RecognitionLimits = {
 export const visibilitySchema = z.enum(['PUBLIC', 'PRIVATE']);
 export type RecognitionVisibility = z.infer<typeof visibilitySchema>;
 
-const uuid = z.string().uuid();
+const uuid = z.uuid();
 
 export function makeSendRecognitionSchema(limits: RecognitionLimits = DEFAULT_RECOGNITION_LIMITS) {
   return z

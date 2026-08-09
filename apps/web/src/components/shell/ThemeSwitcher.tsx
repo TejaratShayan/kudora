@@ -5,10 +5,23 @@ import { cn } from '@/lib/cn';
 import { Popover } from '@/components/primitives/Popover';
 import { applyDocumentChrome, useUiStore, type ThemeChoice } from '@/stores/ui';
 
-const CHOICES: ReadonlyArray<{ value: ThemeChoice; key: string; glyph: string }> = [
+interface ThemeOption {
+  value: ThemeChoice;
+  key: string;
+  glyph: string;
+}
+
+/**
+ * `system` is declared separately and then included, so the fallback below is a
+ * real element of the list rather than `CHOICES[2]!` — the assertion was correct
+ * and unprovable, which is the worst combination to leave in a file.
+ */
+const SYSTEM_CHOICE: ThemeOption = { value: 'system', key: 'header.themeSystem', glyph: '◐' };
+
+const CHOICES: readonly ThemeOption[] = [
   { value: 'light', key: 'header.themeLight', glyph: '☀' },
   { value: 'dark', key: 'header.themeDark', glyph: '☾' },
-  { value: 'system', key: 'header.themeSystem', glyph: '◐' },
+  SYSTEM_CHOICE,
 ];
 
 /**
@@ -33,7 +46,8 @@ export function ThemeSwitcher() {
     applyDocumentChrome(theme, locale);
   }, [theme, locale]);
 
-  const active = CHOICES.find((c) => c.value === theme) ?? CHOICES[2]!;
+  // Falls back to `system`, which is also the stored default.
+  const active = CHOICES.find((c) => c.value === theme) ?? SYSTEM_CHOICE;
 
   return (
     <Popover

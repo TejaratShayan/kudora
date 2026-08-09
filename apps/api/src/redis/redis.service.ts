@@ -45,7 +45,7 @@ export class RedisService implements OnModuleDestroy {
 
   async ping(): Promise<void> {
     const reply = await this.client.ping();
-    if (reply !== 'PONG') throw new Error(`Unexpected PING reply: ${reply}`);
+    if (reply !== 'PONG') throw new Error(`Unexpected PING reply: ${String(reply)}`);
   }
 
   /**

@@ -114,7 +114,16 @@ export function generateVoucherCode(
 ): string {
   let out = '';
   for (let i = 0; i < length; i++) {
-    out += VOUCHER_ALPHABET[Math.floor(rng() * VOUCHER_ALPHABET.length)] ?? VOUCHER_ALPHABET[0];
+    const index = Math.floor(rng() * VOUCHER_ALPHABET.length);
+    /**
+     * The fallback is a LITERAL, not `VOUCHER_ALPHABET[0]`.
+     *
+     * Under `noUncheckedIndexedAccess` an indexed read is `string | undefined`, and
+     * so is the obvious fallback — so the old `a[i] ?? a[0]` could still append the
+     * string "undefined" to a voucher code if `rng()` ever returned exactly 1. A
+     * code containing "undefined" is a support call and a burnt coffee.
+     */
+    out += VOUCHER_ALPHABET[index] ?? '2';
   }
   return out;
 }

@@ -137,18 +137,18 @@ export class CelebrationsService {
     instant: Date,
     days: number,
   ): Promise<
-    Array<{
+    {
       date: string;
       birthdays: { userId: string }[];
       anniversaries: { userId: string; years: number }[];
-    }>
+    }[]
   > {
     const tz = this.config.company.timezone;
-    const out: Array<{
+    const out: {
       date: string;
       birthdays: { userId: string }[];
       anniversaries: { userId: string; years: number }[];
-    }> = [];
+    }[] = [];
 
     for (let offset = 0; offset < days; offset++) {
       // Stepping by whole days from the instant, then re-deriving the calendar date

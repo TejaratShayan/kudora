@@ -28,7 +28,6 @@ import type {
   UpdateRewardInput,
   UpdateTagInput,
   UpdateVendorInput,
-  UserBadgeDto,
   UserSummary,
   VendorDto,
 } from '../types';
@@ -61,14 +60,25 @@ export class ApiError extends Error {
 }
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  /**
+   * Built with `Headers`, not by spreading.
+   *
+   * `RequestInit['headers']` is `HeadersInit` — a plain object, a `[key, value][]`,
+   * OR a `Headers` instance. Spreading the last of those yields nothing at all,
+   * because `Headers` keeps its entries behind an internal slot rather than in own
+   * enumerable properties: every header a caller passed would silently vanish. No
+   * call site does that today, which is exactly why it would have been found late.
+   */
+  const headers = new Headers({ Accept: 'application/json' });
+  if (init?.body !== undefined) headers.set('Content-Type', 'application/json');
+  if (init?.headers !== undefined) {
+    for (const [key, value] of new Headers(init.headers)) headers.set(key, value);
+  }
+
   const res = await fetch(`${BASE}${path}`, {
     credentials: 'include',
-    headers: {
-      Accept: 'application/json',
-      ...(init?.body ? { 'Content-Type': 'application/json' } : {}),
-      ...init?.headers,
-    },
     ...init,
+    headers,
   });
 
   if (!res.ok) {

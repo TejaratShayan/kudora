@@ -46,14 +46,14 @@ export function parseUserAccountControl(raw: unknown): number | null {
  */
 export function objectGuidToBase64(raw: unknown): string | null {
   const buffer = toBuffer(raw);
-  if (buffer === null || buffer.length !== 16) return null;
+  if (buffer?.length !== 16) return null;
   return buffer.toString('base64');
 }
 
 /** The display form, for the admin UI and log lines. Never used as a key. */
 export function objectGuidToString(raw: unknown): string | null {
   const buffer = toBuffer(raw);
-  if (buffer === null || buffer.length !== 16) return null;
+  if (buffer?.length !== 16) return null;
   const hex = buffer.toString('hex');
   const at = (start: number, length: number): string => hex.slice(start * 2, (start + length) * 2);
   const swap = (segment: string): string =>

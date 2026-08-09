@@ -18,6 +18,10 @@ import type { PrismaService } from '../../src/prisma/prisma.service.js';
  */
 
 const fingerprint = { ip: '10.0.0.9', userAgent: 'vitest' };
+
+/** A catch callback receives `unknown`; this is the narrowing, stated once. */
+const messageOf = (error: unknown): string =>
+  error instanceof Error ? error.message : String(error);
 const TZ = 'Asia/Tehran';
 
 interface Harness {
@@ -71,13 +75,11 @@ async function walletOf(userId: string, periodId: string) {
 describe('requesting a reward', () => {
   let h: Harness;
   let user: { id: string };
-  let admin: { id: string };
   let periodId: string;
 
   beforeEach(async () => {
     h = makeServices();
     user = await makeUser();
-    admin = await makeUser();
     periodId = (await makePeriod({ status: 'OPEN' })).id;
 
     await prisma.wallet.create({
@@ -441,8 +443,8 @@ describe('the café counter', () => {
 
   it('does not distinguish a burned code from one that never existed', async () => {
     await h.vouchers.burn(code, operator.id, null, fingerprint);
-    const burnedMessage = await h.vouchers.peek(code).catch((e: Error) => e.message);
-    const missingMessage = await h.vouchers.peek('ZZZZZZZZ').catch((e: Error) => e.message);
+    const burnedMessage = await h.vouchers.peek(code).catch((e: unknown) => messageOf(e));
+    const missingMessage = await h.vouchers.peek('ZZZZZZZZ').catch((e: unknown) => messageOf(e));
     expect(burnedMessage).toBe(missingMessage);
   });
 });

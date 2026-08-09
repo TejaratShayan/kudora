@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 
-// eslint-disable-next-line import/no-unresolved -- Vite's ?raw loader
 import html from '../../index.html?raw';
 
 import { STORAGE_KEYS, DEFAULT_LOCALE } from './ui';

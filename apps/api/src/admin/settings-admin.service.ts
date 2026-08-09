@@ -122,7 +122,7 @@ export class SettingsAdminService {
         affectsMoney: definition.affectsMoney,
         label: definition.label,
         help: definition.help,
-        value: row === undefined ? definition.fallback : (row.value as unknown),
+        value: row === undefined ? definition.fallback : (row.value),
         isDefault: row === undefined,
         defaultValue: definition.fallback,
         updatedBy: row?.updatedBy ?? null,
@@ -157,7 +157,7 @@ export class SettingsAdminService {
 
     const parsed = parseSettingsPatch(updates);
     const changed = new Map<string, unknown>();
-    const trail: Array<{ key: string; before: unknown; after: unknown }> = [];
+    const trail: { key: string; before: unknown; after: unknown }[] = [];
 
     for (const [key, after] of parsed) {
       const before = current.has(key) ? current.get(key) : settingDefinition(key)?.fallback;

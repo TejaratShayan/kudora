@@ -20,6 +20,7 @@ allowBuilds:
   esbuild: true
   msgpackr-extract: true
   prisma: true
+  unrs-resolver: set this to true or false
 
 # Single source of truth for versions shared across workspaces, so the API and the
 # web app can never drift apart on a shared runtime dependency.

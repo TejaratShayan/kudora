@@ -149,7 +149,10 @@ export function buildFilter(template: string, username: string): string {
 export function and(...clauses: readonly (string | null | undefined)[]): string {
   const present = clauses.filter((c): c is string => typeof c === 'string' && c.length > 0);
   if (present.length === 0) throw new LdapFilterError('and() requires at least one clause');
-  return present.length === 1 ? (present[0] as string) : `(&${present.join('')})`;
+  // `at(0)` with a fallback rather than `!`: one element is the only case that
+  // reaches the true branch, but the compiler cannot see that and neither can a
+  // reader six months from now.
+  return present.length === 1 ? (present[0] ?? '') : `(&${present.join('')})`;
 }
 
 /**

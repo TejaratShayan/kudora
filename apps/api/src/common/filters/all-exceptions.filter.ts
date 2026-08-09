@@ -25,7 +25,7 @@ const isPrismaError = (e: unknown): e is PrismaLikeError =>
   typeof e === 'object' &&
   e !== null &&
   'code' in e &&
-  typeof (e as { code: unknown }).code === 'string' &&
+  typeof (e).code === 'string' &&
   /^P\d{4}$/.test((e as { code: string }).code);
 
 /** Prisma's known request errors, translated without leaking the model layer. */
@@ -87,9 +87,9 @@ export class AllExceptionsFilter implements ExceptionFilter {
       message = exception.message;
       if (typeof body === 'object' && body !== null) {
         const record = body as Record<string, unknown>;
-        if (isErrorCode(record['code'])) code = record['code'];
-        if (typeof record['message'] === 'string') message = record['message'];
-        if (record['details'] !== undefined) details = record['details'];
+        if (isErrorCode(record.code)) code = record.code;
+        if (typeof record.message === 'string') message = record.message;
+        if (record.details !== undefined) details = record.details;
       }
     } else if (isPrismaError(exception)) {
       const mapped = fromPrisma(exception);

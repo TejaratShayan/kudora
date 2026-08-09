@@ -25,7 +25,7 @@ const sources = import.meta.glob('../**/*.{ts,tsx}', {
   query: '?raw',
   import: 'default',
   eager: true,
-}) as Record<string, string>;
+});
 
 
 /** Class strings, roughly: the contents of className="..." / className={...}. */
