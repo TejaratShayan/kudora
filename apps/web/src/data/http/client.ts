@@ -430,7 +430,19 @@ export const httpClient: KudoraApi = {
   createAdminVendor: (input: CreateVendorInput) =>
     request<AdminVendorDto>('/vendors', { method: 'POST', body: JSON.stringify(input) }),
 
-  getAdminSurveys: () => request<AdminSurveyDto[]>('/admin/surveys'),
+  /**
+   * The API returns raw rows with a Prisma `_count`; the app's type says
+   * `responseCount`. Mapping belongs HERE — this file is the declared adapter
+   * ("if the API lands with different paths, this file is the only one that
+   * changes"), and pushing `_count` into components would couple every screen
+   * to Prisma's include syntax.
+   */
+  getAdminSurveys: async () => {
+    const rows = await request<(Omit<AdminSurveyDto, 'responseCount'> & {
+      _count: { responses: number };
+    })[]>('/admin/surveys');
+    return rows.map(({ _count, ...row }) => ({ ...row, responseCount: _count.responses }));
+  },
 
   createSurvey: (input: CreateSurveyInput) =>
     request<AdminSurveyDto>('/admin/surveys', { method: 'POST', body: JSON.stringify(input) }),
@@ -441,7 +453,41 @@ export const httpClient: KudoraApi = {
       body: JSON.stringify({ status }),
     }),
 
-  getSurveyResults: (id: string) => request<SurveyResults>(`/admin/surveys/${id}/results`),
+  getSurveyResults: async (id: string) => {
+    /**
+     * The server's results shape is bucket rows (`bucket` is a scale value as a
+     * string, `score` a mean in basis points); the screen wants a numeric
+     * distribution per question. Withheld results arrive with an empty
+     * `questions` array and `revealed: false`, and the mapping preserves that
+     * emptiness — inventing zeroes here would draw a flat chart that reads as
+     * "everyone said never" instead of "you may not see this yet".
+     */
+    interface WireResults {
+      revealed: boolean;
+      responses: number;
+      required?: number;
+      questions: {
+        id: string;
+        prompt: SurveyResults['questions'][number]['prompt'];
+        buckets: { bucket: string; count: number; score: number | null }[];
+      }[];
+    }
+    const wire = await request<WireResults>(`/admin/surveys/${id}/results`);
+    return {
+      surveyId: id,
+      responses: wire.responses,
+      required: wire.required ?? 0,
+      revealed: wire.revealed,
+      questions: wire.questions.map((question) => ({
+        questionId: question.id,
+        prompt: question.prompt,
+        meanBps: question.buckets.find((b) => b.score !== null)?.score ?? null,
+        distribution: question.buckets
+          .filter((b) => /^\d+$/.test(b.bucket))
+          .map((b) => ({ value: Number(b.bucket), count: b.count })),
+      })),
+    };
+  },
 
   createAllowanceRule: (input: CreateAllowanceRuleInput) =>
     request<AllowanceRuleDto>('/admin/allowance/rules', {

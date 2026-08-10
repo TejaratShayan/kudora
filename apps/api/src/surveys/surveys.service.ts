@@ -54,7 +54,16 @@ export class SurveysService {
     const surveys = await this.prisma.db.survey.findMany({
       where: { status: 'OPEN', opensAt: { lte: now }, closesAt: { gt: now } },
       orderBy: { closesAt: 'asc' },
-      include: { questions: { orderBy: { sortOrder: 'asc' } } },
+      include: {
+        questions: { orderBy: { sortOrder: 'asc' } },
+        /**
+         * A COUNT, which is deliberately the one fact about participation an
+         * employee may see: the answered screen draws "9 of 12 needed" from it,
+         * and the number is already public in spirit — it is the same threshold
+         * sentence everyone reads before answering.
+         */
+        _count: { select: { responses: true } },
+      },
     });
 
     const answered = await this.prisma.db.surveyResponse.findMany({
@@ -63,9 +72,10 @@ export class SurveysService {
     });
     const answeredIds = new Set(answered.map((a) => a.surveyId));
 
-    return surveys.map((survey) => ({
+    return surveys.map(({ _count, ...survey }) => ({
       ...survey,
       hasResponded: answeredIds.has(survey.id),
+      responseCount: _count.responses,
     }));
   }
 
