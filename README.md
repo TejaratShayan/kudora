@@ -1,157 +1,136 @@
 # Kudora
 
-Peer recognition for teams. Employees thank each other with **Kudos** (`ᵏ`), and Kudos
-become real rewards.
-
-Every employee gets a monthly **giving allowance** that expires if unspent — it exists
-to be given away. Kudos you *receive* land in a separate **earned balance** that never
-expires and is what you spend in the rewards store. Every recognition carries a message
-and at least one tag: no message, no send.
+**Peer recognition for teams.** Colleagues thank each other with *Kudos*, and Kudos
+turn into real rewards.
 
 ---
 
-## Setup
+## The idea
 
-Requires **Node 24** (`nvm use`), **pnpm 11** (`corepack enable pnpm`) and Docker.
+Good work gets noticed by the people sitting next to it long before it reaches
+anyone's performance review. Kudora is a place for that noticing to land — and a
+reason for it to keep happening.
 
-```bash
-cp .env.example .env      # 1. configure (see "Directory" below)
-pnpm install              # 2. install workspace
-pnpm infra:up             # 3. postgres 18 + redis + mailpit, health-gated
-pnpm db:deploy            # 4. apply migrations
-pnpm db:seed              # 5. seed ~500 recognitions across 7 periods
-```
+Everyone gets a **monthly allowance of Kudos to give away**. You cannot keep it, you
+cannot cash it in, and whatever you have not given by the end of the month simply
+expires. It exists to be handed to someone else.
 
-Or all five at once: `pnpm setup`.
+Kudos you *receive* are different. They are yours, they never expire, and they are
+what you spend in the rewards store.
 
-| Service | URL |
-|---|---|
-| Postgres | `localhost:55433` |
-| Redis | `localhost:56379` |
-| Mailpit (email sink) | http://localhost:58025 |
-| phpLDAPadmin (`--profile ldap`) | http://localhost:58081 |
+So there are two balances, and they do opposite things:
 
-Ports are non-default deliberately, so Kudora never collides with another local stack.
-All are overridable in `.env`.
+|  | **To give** | **Earned** |
+|---|---|---|
+| Where it comes from | topped up every month | given to you by colleagues |
+| What it is for | giving away | spending on rewards |
+| If unused | expires at month end | keeps forever |
 
----
-
-## Directory
-
-Kudora authenticates against **Active Directory** and never writes to it — a read-only
-bind account is sufficient.
-
-AD differs from generic LDAP in ways the code must respect:
-
-- the login attribute is `sAMAccountName`; there is no `uid`
-- the stable identifier is `objectGUID` — the DN changes when a user moves OU, and
-  `sAMAccountName` changes on rename, so neither is safe as a key
-- disabled accounts are a **bit flag** on `userAccountControl`, not absent entries
-- results are capped at 1000 per request, so the sync **must** page
-- the DC returns referrals to other partitions that must not be chased
-
-`ldaps://` requires the internal CA bundle in [`infra/ldap/ca/`](infra/ldap/ca/) —
-the DC serves only its leaf certificate. Never disable certificate verification;
-point `LDAP_CA_BUNDLE` at the bundle instead. Connect by hostname, not IP: the
-certificate is a wildcard and IP connections fail hostname verification.
-
-### Working offline
-
-```bash
-pnpm infra:ldap    # OpenLDAP seeded with a real-shaped roster
-```
-
-The bootstrap LDIF is generated from the live directory by
-[`infra/ldap/export-from-ad.mjs`](infra/ldap/export-from-ad.mjs), which filters out
-service accounts, guests and Exchange system mailboxes, and folds inconsistent
-department spellings into canonical ones. Run `pnpm ldap:export:dry` to preview.
-
-It mirrors production *shape* — real departments, reporting lines and name lengths —
-but it is OpenLDAP, so it does **not** reproduce AD's quirks. Auth and sync changes
-must still be verified against real AD before merge.
+That asymmetry is the whole design. Generosity costs you nothing and gratitude is
+worth something.
 
 ---
 
-## Layout
+## Giving recognition
 
-```
-apps/api        NestJS + Prisma 7 + Postgres 18
-apps/web        React 19 + Vite + Tailwind 4
-packages/shared types, Zod schemas, constants, design tokens
-infra/          docker init scripts, LDAP bootstrap + CA
-docs/adr/       architecture decision records
-DESIGN.md       approved design plan — tokens, motion, layouts
-```
+You pick a colleague, choose an amount, add at least one tag, and — the part that
+matters — **write a message**. Kudora will not send a recognition without one.
 
-## Money integrity
+> *"Stayed on the call until the customer was actually unblocked, not until the
+> ticket was closed."*
 
-`LedgerEntry` is the source of truth for every coin movement; wallet balances are
-derived caches reconciled nightly. The ledger is **append-only, enforced by a database
-trigger** rather than by convention — `REVOKE` alone would not work, because the app
-connects as the table owner and owners bypass their own grants.
+That sentence is the product. The number beside it is deliberately small and quiet.
+A wall full of amounts tells you nothing; a wall full of specifics tells you what
+the company actually values.
 
-All amounts are whole Kudos stored as `Int`; multipliers are integer basis points
-(`12500` = ×1.25). No floats anywhere.
-
-## Common commands
-
-```bash
-pnpm db:studio        # browse data
-pnpm db:migrate       # create a migration from schema changes
-pnpm infra:logs       # tail container logs
-pnpm lint             # eslint, zero warnings tolerated
-pnpm typecheck        # strict, no `any`
-```
-
-Re-seeding requires a reset (`pnpm db:reset`) — the append-only trigger deliberately
-prevents deleting ledger rows.
+Tags — *Ownership*, *Mentoring*, *Craftsmanship*, *Customer Obsession* and so on —
+are how that becomes readable later. Some are worth a multiplier, which is a lever
+for pointing attention at whatever matters this quarter.
 
 ---
 
-## Two rules worth knowing
+## Where it all shows up
 
-### Kudos cannot be traded
+**The Wall** — the shared feed of everything being appreciated across the company,
+filterable down to your own team, your department, or mentions of you.
 
-Kudos are not a transferable currency. The giving allowance can only be given away,
-the earned balance can only be spent on rewards, and nothing ever moves earned back
-into giving — so nobody can re-gift what they were given.
+**Leaderboards** — most appreciated and most generous, by season. Being generous is
+ranked as visibly as being praised, on purpose.
 
-That alone is not enough. The monthly allowance is free and expires unspent, so a
-reciprocal pair ("give me 100 and I'll give you 100") costs both people nothing and
-hands both of them real rewards. Rather than police that after the fact, Kudora
-removes the payoff: **only the first 150ᵏ received from any one colleague per season
-becomes spendable.** Beyond that the recognition still posts, still appears on the
-feed and still counts as appreciation — it just buys nothing.
+**Profiles** — what each person is recognised *for* rather than just how much: their
+tag mix, their badges, their history.
 
-A genuine relationship is unaffected; being thanked often by the same person is
-normal. What disappears is the arbitrage. Reciprocity detection still exists, but
-only as an advisory signal in the moderation queue — never as the primary defence.
+**Celebrations** — birthdays and work anniversaries, so they stop being the thing
+everyone forgets.
 
-The cap is `antiTrading.pairSpendableCapPerSeason` in Settings, admin-editable; 0
-disables it. `RECEIVE` is always posted at face value and `PAIR_CAP_FORFEIT` claws
-back the excess, so the ledger still reconciles exactly and every forfeit is
-auditable.
+**Rewards** — the store where earned Kudos are spent.
 
-### Buying coffee at the company café
+**Surveys** — periodic pulse questions. Answers are pseudonymous, and results are
+withheld entirely until enough people have replied that no individual could be
+identified from them.
 
-Café items are a distinct `CAFE` category with `INSTANT_VOUCHER` fulfilment:
+---
 
-1. Employee taps **Buy** — coins are held immediately and a voucher is issued.
-2. The app shows a QR plus a short typed fallback code (`HX*6-TNVS`).
-3. Café staff scan or type it; the voucher is burned.
-4. The hold becomes a spend and the redemption is `FULFILLED`.
-5. If it expires unburned, a sweep job releases the hold and the coins return.
+## Rewards
 
-Coins are held at issue, not at burn — otherwise one balance could back ten
-vouchers. Vouchers are short-lived (15 min default) so a code cannot become an
-informal tradeable token. There is no approval step: a coffee that needs sign-off is
-not a coffee. Per-item daily limits (`dailyLimitPerUser`) stop the café becoming a
-Kudos laundry.
+Anything the company wants to offer: vouchers, merchandise, an extra day off,
+a charity donation, lunch. Most need a quick approval; the coins are set aside the
+moment you ask, so your balance always reflects what you have actually got left.
 
-The `CAFE_OPERATOR` role can burn vouchers and do nothing else — it runs on a shared
-counter device, so it is the least privileged role in the system. Every burn records
-which operator did it, so counter disputes are resolvable.
+**The café is instant.** Buy a coffee, get a QR code on your phone, the counter scans
+it, done. No approval step — a coffee that needs sign-off is not a coffee. If you
+never use the code, it expires and the Kudos come straight back to you.
 
-**All rewards, café included, are fully admin-editable** — cost, stock, daily limit,
-approval requirement, visibility, images and both locales. Nothing in the app branches
-on a reward slug or name; behaviour comes from `category` and `fulfillmentType`.
+---
+
+## Fairness
+
+Kudos are not a currency. They cannot be swapped, sold, pooled or transferred, and
+nothing you receive can be given back out again.
+
+The one loophole worth closing is the friendly deal: *"give me 100 and I'll give you
+100."* It costs neither person anything and hands both of them real rewards. Rather
+than police it after the fact, Kudora just removes the payoff — **only the first
+150ᵏ you receive from any one colleague each season can actually be spent.**
+
+Past that, their recognition still posts, still appears on the wall, and still counts
+as appreciation. It simply stops buying anything. Being thanked often by someone you
+work closely with is normal and stays normal; only the arbitrage disappears.
+
+---
+
+## Who uses it
+
+- **Everyone** — gives, receives, spends.
+- **Team leads** — the same, with visibility of their team.
+- **Café staff** — a single job: scan a code at the counter. No access to anyone's
+  balance or details.
+- **HR** — the queue of reward requests, allowances, and the catalogue.
+- **Administrators** — the rules themselves: how much everyone gets, what a
+  recognition may cost, what the store sells, which tags exist.
+
+Nearly everything is configurable without a developer. Allowances can differ by
+department or role, rewards and their prices are editable, tags can be added or
+retired, and the anti-trading cap is a number in a settings screen.
+
+Anything that touches money is clearly marked as such before you change it, and
+every administrative change is recorded with who made it and when.
+
+---
+
+## Two languages, equally
+
+Kudora is fully bilingual in **English and Persian**, including right-to-left layout,
+Persian numerals and locale-correct dates. Persian is not a translation layer bolted
+onto an English product — it is built as a first-class version of the same design.
+
+You sign in with your normal work account. There is no separate password to remember,
+and people appear automatically as they join.
+
+---
+
+## Status
+
+In active development. The design is documented in [DESIGN.md](DESIGN.md), the
+technical setup in [docs/development.md](docs/development.md), and the reasoning
+behind the bigger decisions in [docs/adr/](docs/adr/).
