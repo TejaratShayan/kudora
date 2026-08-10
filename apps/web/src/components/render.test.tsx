@@ -1,0 +1,87 @@
+import { renderToStaticMarkup } from 'react-dom/server';
+import { MemoryRouter } from 'react-router';
+import { describe, expect, it } from 'vitest';
+
+import { initI18n } from '@/i18n';
+import { Avatar } from '@/components/Avatar';
+import { Button } from '@/components/primitives/Button';
+import { EmptyState } from '@/components/primitives/EmptyState';
+import { TagChip } from '@/components/primitives/TagChip';
+import { BalanceCard } from '@/components/shell/BalanceCard';
+import { NotesDirection, LedgerDirection, BoardDirection } from '@/components/feed/directions';
+import * as fx from '@/data/mock/fixtures';
+
+/**
+ * A rendering smoke test, without a DOM.
+ *
+ * `renderToStaticMarkup` is enough to catch the class of bug that matters most
+ * before a browser is available: a component that throws, a hook that assumes
+ * `window`, a missing translation key, a NaN in a style attribute. It cannot
+ * test interaction — but it means "does a feed card render a Persian message"
+ * is answered by `pnpm test` rather than by opening a browser.
+ *
+ * Rendered under `fa`, the primary locale, on purpose: the failure this most
+ * often catches is a component that only works in the Latin code path.
+ */
+initI18n('fa');
+
+const items = fx.recognitions.slice(0, 3);
+
+describe('renders without a DOM', () => {
+  it('Button: primary is the accent-strong / white pairing, never raw accent', () => {
+    const html = renderToStaticMarkup(<Button variant="primary">بفرست</Button>);
+    expect(html).toContain('bg-accent-strong');
+    expect(html).toContain('text-on-accent');
+    // The raw brand green under a small label is the pairing the tokens forbid.
+    expect(html).not.toContain('bg-accent ');
+  });
+
+  it('Avatar falls back to a paired tint for a photoless Persian name', () => {
+    const user = fx.users.find((u) => !u.avatarUrl);
+    expect(user).toBeDefined();
+    const html = renderToStaticMarkup(<Avatar user={user!} size={34} />);
+    // Background and foreground arrive together from the theme — reading only
+    // one is how an avatar ends up below AA without anyone noticing.
+    expect(html).toContain('--k-avatar-');
+    expect(html).toContain('-bg');
+    expect(html).toContain('-fg');
+    expect(html).toContain('role="img"');
+  });
+
+  it('TagChip derives colour from the slug, not from Tag.color', () => {
+    const tag = fx.tags[0];
+    expect(tag).toBeDefined();
+    const html = renderToStaticMarkup(<TagChip tag={tag!} />);
+    // The API sends hex in `color`; the chip must never paint with it directly.
+    expect(html).toContain('--k-tag-');
+    expect(html).not.toContain(tag!.color);
+  });
+
+  it('all three wall directions render the same Persian feed', () => {
+    for (const Direction of [NotesDirection, LedgerDirection, BoardDirection]) {
+      const html = renderToStaticMarkup(
+        <MemoryRouter>
+          <Direction items={items} profileBase="/app/people" />
+        </MemoryRouter>,
+      );
+      // The message is the product — whatever else a direction drops, it must
+      // carry the sentence.
+      expect(html).toContain(items[0]!.message.slice(0, 20));
+    }
+  });
+
+  it('BalanceCard shows both balances in Persian digits', () => {
+    const html = renderToStaticMarkup(<BalanceCard me={fx.meBundle} />);
+    // ۳۴۰ᵏ — the giving balance, in the locale's own digits.
+    expect(html).toContain('۳۴۰');
+    expect(html).toContain('ᵏ');
+  });
+
+  it('EmptyState is an invitation, not an error', () => {
+    const html = renderToStaticMarkup(
+      <EmptyState title="هنوز چیزی نیست" body="اولین قدردانی را شما بفرستید." />,
+    );
+    expect(html).toContain('هنوز چیزی نیست');
+    expect(html).not.toContain('text-danger');
+  });
+});
