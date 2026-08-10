@@ -1296,6 +1296,12 @@ model Flag {
   @@index([recognitionId])
 }
 
+/// LEGACY — superseded by the `moderation.forbiddenWords` settings key.
+///
+/// This table had exactly one consumer (the send path) and zero admin
+/// endpoints: a blocklist nobody could edit. The send path now reads the
+/// registry list the moderation screen writes. The table stays because
+/// dropping it is a destructive migration with no urgency; nothing reads it.
 model BlockedWord {
   id        String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
   word      String   @unique

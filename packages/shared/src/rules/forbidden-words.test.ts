@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { findForbidden } from './forbidden';
+import { findForbidden } from './forbidden-words.js';
 
 /**
  * The two ways this feature is usually broken, tested first.

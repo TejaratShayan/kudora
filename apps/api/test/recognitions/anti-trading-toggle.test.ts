@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { RecognitionsService } from '../../src/recognitions/recognitions.service.js';
+import { ModerationService } from '../../src/moderation/moderation.service.js';
 import { SettingsService } from '../../src/settings/settings.service.js';
 import { makePeriod, makeSeason, makeUser, prisma } from '../setup/db.js';
 import type { PrismaService } from '../../src/prisma/prisma.service.js';
@@ -38,7 +39,15 @@ describe('settings reach the send path', () => {
     // A fresh SettingsService per test: its 5-second memo would otherwise carry a
     // previous test's values across the truncate.
     const prismaService = { db: prisma } as unknown as PrismaService;
-    service = new RecognitionsService(prismaService, new SettingsService(prismaService));
+    const settings = new SettingsService(prismaService);
+    // The send path consults the moderation config (forbidden words) before it
+    // moves any money, so the service under test needs a real one — with no
+    // words configured it allows everything, which is the fixture state.
+    service = new RecognitionsService(
+      prismaService,
+      settings,
+      new ModerationService(prismaService, settings),
+    );
 
     sender = await makeUser();
     receiver = await makeUser();
@@ -62,14 +71,34 @@ describe('settings reach the send path', () => {
     tagId = tag.id;
   });
 
-  const send = async (amount: number) =>
+  const send = async (amount: number, text = message) =>
     service.send(sender.id, {
       receiverIds: [receiver.id],
       amount,
-      message,
+      message: text,
       tagIds: [tagId],
       visibility: 'PUBLIC',
     });
+
+  // ── the forbidden-word list reaches the send path ─────────────────────────
+
+  it('blocks a send containing a forbidden word, whole-word only', async () => {
+    await setSetting('moderation.forbiddenWords', ['rubbish']);
+
+    await expect(
+      send(25, 'this was rubbish work honestly and here is padding to pass length'),
+    ).rejects.toThrow(/blocked language/);
+
+    /**
+     * The whole-word half is the part worth an integration test: the previous
+     * implementation matched substrings, so "masterclass" with "ass" forbidden
+     * was exactly the send it wrongly refused.
+     */
+    await setSetting('moderation.forbiddenWords', ['ass']);
+    await expect(
+      send(25, 'a masterclass in patience from start to finish, truly appreciated'),
+    ).resolves.toBeDefined();
+  });
 
   // ── the anti-trading toggle ───────────────────────────────────────────────
 

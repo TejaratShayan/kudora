@@ -10,6 +10,8 @@ import {
 } from '@kudora/shared';
 
 import { AppException } from '../common/errors.js';
+import { findForbidden } from '@kudora/shared';
+import { ModerationService } from '../moderation/moderation.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { SettingsService } from '../settings/settings.service.js';
 import { Prisma } from '../generated/prisma/client.js';
@@ -46,6 +48,7 @@ export class RecognitionsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly settings: SettingsService,
+    private readonly moderation: ModerationService,
   ) {}
 
   async limits(): Promise<RecognitionLimits> {
@@ -429,15 +432,33 @@ export class RecognitionsService {
     }
   }
 
-  /** Admin-managed word list (§5). Severity 2 blocks; severity 1 is flagged later. */
+  /**
+   * The admin-managed forbidden-word list, enforced where it counts.
+   *
+   * Two things changed from the first version of this method, and both were
+   * defects rather than taste:
+   *
+   *  - IT READ THE WRONG LIST. The check consumed a `BlockedWord` table that no
+   *    endpoint ever wrote, while the moderation screen wrote
+   *    `moderation.forbiddenWords` in the settings registry that nothing ever
+   *    read. Two halves of one feature, each pointed at a store the other could
+   *    not see. The registry wins because it is the one with an admin screen,
+   *    an audit trail and validation; `BlockedWord` is now legacy.
+   *
+   *  - IT MATCHED SUBSTRINGS. `message.includes('ass')` blocks "masterclass",
+   *    and an ASCII `toLowerCase` haystack has no notion of a Persian word
+   *    boundary at all. The shared matcher is whole-word and Unicode-aware, and
+   *    it is the SAME function the compose box runs — so the browser's kind
+   *    early warning and the server's refusal can never disagree about what is
+   *    forbidden.
+   *
+   * The names of the matched words are deliberately not echoed back: the client
+   * already knows them (it fetched the same list), and an error body is not the
+   * place to enumerate the company's blocklist for whoever is probing the API.
+   */
   private async assertProfanityFree(message: string): Promise<void> {
-    const words = await this.prisma.db.blockedWord.findMany({
-      where: { isActive: true, severity: { gte: 2 } },
-      select: { word: true },
-    });
-    const haystack = message.toLowerCase();
-    const hit = words.find((w) => haystack.includes(w.word.toLowerCase()));
-    if (hit !== undefined) {
+    const { forbiddenWords } = await this.moderation.config();
+    if (findForbidden(message, forbiddenWords).length > 0) {
       throw new AppException('VALIDATION_FAILED', 'That message contains blocked language');
     }
   }

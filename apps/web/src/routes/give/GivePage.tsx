@@ -18,7 +18,7 @@ import {
   useTags,
   useUserSearch,
 } from '@/data/queries';
-import { findForbidden } from '@/lib/forbidden';
+import { findForbidden } from '@kudora/shared';
 import type { TagDto, UserSummary } from '@/data/types';
 
 /** The amounts offered, before the admin's per-recognition maximum filters them. */
