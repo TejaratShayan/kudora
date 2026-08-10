@@ -37,6 +37,8 @@ import { CAFE_DEFAULTS, generateVoucherCode, voucherExpiresAt } from '@kudora/sh
 import { Prisma } from '../generated/prisma/client.js';
 import { AUDIT_ACTIONS, AuditService } from '../audit/audit.service.js';
 import { AppConfigService } from '../config/config.service.js';
+import { randomBytes } from 'node:crypto';
+
 import { AppException } from '../common/errors.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { SettingsService } from '../settings/settings.service.js';
@@ -52,6 +54,15 @@ export interface RequestResult {
   /** Present only for an instant voucher — the code to show at the counter. */
   voucher: { code: string; expiresAt: Date } | null;
   remainingBalance: number;
+}
+
+/**
+ * Uniform float in [0, 1) from crypto bytes. Four bytes gives 2^32 buckets —
+ * far finer than a 32-character alphabet needs — and the modulo-free division
+ * keeps the distribution unbiased.
+ */
+function csprngUnit(): number {
+  return randomBytes(4).readUInt32BE(0) / 0x1_0000_0000;
 }
 
 @Injectable()
@@ -272,7 +283,15 @@ export class RedemptionsService {
     );
 
     for (let attempt = 0; attempt < 5; attempt++) {
-      const code = generateVoucherCode(length);
+      /**
+       * The CSPRNG is passed HERE, not defaulted in the shared package — the
+       * generator's `rng` parameter existed precisely for this, and the call
+       * site was quietly falling through to `Math.random`. A voucher code is a
+       * bearer credential for somebody's coffee; V8's PRNG state is
+       * reconstructible from a handful of outputs, which turns "guess a code"
+       * from 10^12 tries into arithmetic.
+       */
+      const code = generateVoucherCode(length, csprngUnit);
       const clash = await tx.redemptionVoucher.findUnique({
         where: { code },
         select: { id: true },

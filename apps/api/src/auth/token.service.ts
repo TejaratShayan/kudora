@@ -203,6 +203,29 @@ export class TokenService {
     const expiresAt = new Date(Date.now() + this.config.auth.refreshTtlMs);
 
     const created = await this.prisma.db.$transaction(async (tx) => {
+      /**
+       * REVOKE FIRST, CONDITIONALLY — this ordering is the race fix.
+       *
+       * Two requests presenting the same cookie used to both pass verification
+       * and both reach this transaction; each created a child and re-revoked
+       * the parent, leaving TWO live tokens from one refresh — precisely the
+       * state replay detection exists to make impossible, minted by the server
+       * itself whenever a browser fired two refreshes at once.
+       *
+       * `updateMany` with `revokedAt: null` in the filter is an atomic
+       * compare-and-swap: exactly one transaction wins the row. The loser sees
+       * count 0 and throws CONFLICT — which the caller treats like any failed
+       * refresh, and the client's single-flight guard means a well-behaved
+       * browser never hits it anyway.
+       */
+      const claimed = await tx.refreshToken.updateMany({
+        where: { id: input.currentId, revokedAt: null },
+        data: { revokedAt: new Date() },
+      });
+      if (claimed.count === 0) {
+        throw new AppException('CONFLICT', 'This session was already refreshed.');
+      }
+
       const next = await tx.refreshToken.create({
         data: {
           userId: input.userId,
@@ -217,7 +240,7 @@ export class TokenService {
 
       await tx.refreshToken.update({
         where: { id: input.currentId },
-        data: { revokedAt: new Date(), replacedBy: next.id },
+        data: { replacedBy: next.id },
       });
 
       return next;
