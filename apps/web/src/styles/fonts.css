@@ -1,23 +1,21 @@
 /*
  * Font loading.
  *
- * Three families, and the payload is the design's stated risk. Mitigations:
+ * Three families, all SIL Open Font License, vendored from their npm releases
+ * (@fontsource-variable/figtree, @fontsource-variable/jetbrains-mono,
+ * vazirmatn) into public/fonts — 172KB total, variable weights only.
+ *
+ * Mitigations for the payload:
  *
  *   1. Variable fonts only — one file per family, not one per weight.
  *   2. `local()` first, so a machine that already has the face never downloads it.
- *   3. `unicode-range` split on Vazirmatn: the Arabic/Persian block and the Latin
- *      block are separate faces, so an `en` session never fetches the Persian
- *      subset and a `fa` session fetches Latin only when Latin glyphs appear.
+ *   3. Both Vazirmatn faces below point at ONE file. The unicode-range split
+ *      still scopes which face the browser USES per glyph, but the shared URL
+ *      means a bilingual session downloads the family once, not twice.
  *   4. JetBrains Mono is declared but not requested until an element actually
  *      uses `--font-numeric` — the browser does that for us, which keeps the
  *      numeric face off the critical path for screens with no figures on them.
  *   5. `size-adjust` on the fallback faces so the swap does not reflow.
- *
- * The .woff2 files are NOT in the repo yet (they need a licence check and a
- * subsetting pass). Until they land, every rule below falls through to the
- * `local()` source or to the system stack in --font-body / --font-body-fa /
- * --font-numeric, and the app is fully usable. Drop the files into
- * `public/fonts/` and nothing else has to change.
  */
 
 /* ── Latin UI: Figtree ────────────────────────────────────────────────────── */
@@ -29,7 +27,7 @@
   font-display: swap;
   src:
     local('Figtree'),
-    url('/fonts/figtree.woff2') format('woff2');
+    url('/fonts/figtree.woff2') format('woff2-variations');
   unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+2000-206F, U+2074, U+20AC, U+2212;
 }
 
@@ -42,7 +40,7 @@
   font-display: swap;
   src:
     local('Vazirmatn'),
-    url('/fonts/vazirmatn-arabic.woff2') format('woff2');
+    url('/fonts/vazirmatn.woff2') format('woff2-variations');
   /* Arabic, Arabic Supplement, Arabic Extended-A, Presentation Forms, ZWNJ. */
   unicode-range: U+0600-06FF, U+0750-077F, U+08A0-08FF, U+FB50-FDFF, U+FE70-FEFF, U+200C-200D;
 }
@@ -54,7 +52,7 @@
   font-display: swap;
   src:
     local('Vazirmatn'),
-    url('/fonts/vazirmatn-latin.woff2') format('woff2');
+    url('/fonts/vazirmatn.woff2') format('woff2-variations');
   unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+2000-206F, U+2074, U+20AC, U+2212;
 }
 
@@ -73,7 +71,7 @@
   font-display: swap;
   src:
     local('JetBrains Mono'),
-    url('/fonts/jetbrains-mono.woff2') format('woff2');
+    url('/fonts/jetbrains-mono.woff2') format('woff2-variations');
   unicode-range: U+0000-00FF, U+2000-206F;
 }
 
