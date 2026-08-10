@@ -80,6 +80,25 @@ export function AppShell({ panel }: { panel: Panel }) {
       </a>
 
       {/*
+        THE IMPERSONATION BANNER, and it is not dismissible on purpose. The API
+        note says why the web must render it: an admin who forgets they are
+        acting as someone else is how support tickets get "fixed" by the wrong
+        person. It sits above the frame, in warn, full-width — the one piece of
+        chrome allowed to be louder than the content.
+      */}
+      {session.impersonatedBy && (
+        <div
+          role="alert"
+          className="flex items-center justify-center gap-2 bg-warn px-4 py-2 text-md font-semibold text-on-accent"
+        >
+          {t('auth.impersonating', {
+            name: session.user.displayName,
+            admin: session.impersonatedBy.displayName,
+          })}
+        </div>
+      )}
+
+      {/*
         The app frame: a bounded sheet floating on the desk, which is what makes
         this read as an application rather than as a website. It stops at 1360px
         because a 236px sidebar next to a 2000px feed is not a layout anybody

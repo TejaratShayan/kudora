@@ -42,6 +42,9 @@ import type {
   RedemptionStatus,
   RequestRedemptionResult,
   RewardDto,
+  Role,
+  RoleMappingDto,
+  RoleOverrideDto,
   SurveyStatus,
   TagDto,
   UserSummary,
@@ -362,6 +365,18 @@ function writeModeration(next: ModerationConfig): void {
  * shared across tabs of the same browser, so signing in as one person here and
  * another there behaves like two people on two machines.
  */
+/** Access administration state — reset on reload, like the rest of the mock. */
+const roleMappings: RoleMappingDto[] = [
+  {
+    id: 'mapping-1',
+    groupDn: 'CN=Kudora-HR,OU=Groups,DC=corp,DC=example',
+    role: 'HR_ADMIN',
+    isActive: true,
+    createdAt: new Date().toISOString(),
+  },
+];
+const roleOverrides: RoleOverrideDto[] = [];
+
 const EMOJI_KEY = 'kudora.mock.emoji';
 
 function readEmojiQueue(): Record<string, EmojiBurstDto[]> {
@@ -1203,6 +1218,63 @@ export const mockClient: KudoraApi = {
     writeEmojiQueue(rest);
     return delay(mine, 120);
   },
+
+  getRoleMappings: () => delay(structuredClone(roleMappings)),
+
+  createRoleMapping: (input: { groupDn: string; role: Role }) => {
+    if (roleMappings.some((m) => m.groupDn === input.groupDn)) {
+      return Promise.reject(new Error('That group is already mapped'));
+    }
+    const mapping: RoleMappingDto = {
+      id: `mapping-${nextId++}`,
+      groupDn: input.groupDn,
+      role: input.role,
+      isActive: true,
+      createdAt: new Date().toISOString(),
+    };
+    roleMappings.push(mapping);
+    return delay(structuredClone(mapping));
+  },
+
+  updateRoleMapping: (id: string, input: { role?: Role; isActive?: boolean }) => {
+    const mapping = roleMappings.find((m) => m.id === id);
+    if (!mapping) return Promise.reject(new Error(`mock: no mapping ${id}`));
+    Object.assign(mapping, input);
+    return delay(structuredClone(mapping));
+  },
+
+  getRoleOverrides: () => delay(structuredClone(roleOverrides)),
+
+  grantRoleOverride: (input: { userId: string; role: Role; reason: string }) => {
+    const user = fx.usersById.get(input.userId);
+    if (!user) return Promise.reject(new Error('mock: no such user'));
+    const override: RoleOverrideDto = {
+      id: `override-${nextId++}`,
+      userId: input.userId,
+      role: input.role,
+      reason: input.reason,
+      expiresAt: null,
+      user: { id: user.id, displayName: user.displayName, samAccountName: user.samAccountName },
+    };
+    roleOverrides.push(override);
+    return delay(structuredClone(override));
+  },
+
+  revokeRoleOverride: (userId: string, role: Role) => {
+    const index = roleOverrides.findIndex((o) => o.userId === userId && o.role === role);
+    if (index !== -1) roleOverrides.splice(index, 1);
+    return delay(undefined);
+  },
+
+  getUnmappedDepartments: () =>
+    // Two review-queue rows, so the screen shows what the real sync surfaces:
+    // the misspellings the shared department map exists to fold away.
+    delay([
+      { departmentRaw: 'Bussiness & Support', userCount: 3 },
+      { departmentRaw: 'Infrastructure & Devops', userCount: 1 },
+    ]),
+
+  triggerDirectorySync: () => delay(undefined, 400),
 
   getAdminTags: () => delay(structuredClone(adminTags)),
 

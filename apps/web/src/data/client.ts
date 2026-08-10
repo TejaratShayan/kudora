@@ -18,6 +18,10 @@ import type {
   CreateVendorInput,
   DepartmentSummary,
   EmojiBurstDto,
+  Role,
+  RoleMappingDto,
+  RoleOverrideDto,
+  UnmappedDepartmentDto,
   ModerationConfig,
   CelebrationsBundle,
   CreateRecognitionInput,
@@ -183,6 +187,25 @@ export interface KudoraApi {
    * every navigation for the rest of the day.
    */
   claimEmojiBursts(): Promise<EmojiBurstDto[]>;
+
+  /**
+   * Access administration. Reads for HR too; writes are SUPER_ADMIN — role
+   * assignment is how everything else is granted, so it is the most guarded
+   * write in the product.
+   */
+  getRoleMappings(): Promise<RoleMappingDto[]>;
+  createRoleMapping(input: { groupDn: string; role: Role }): Promise<RoleMappingDto>;
+  updateRoleMapping(id: string, input: { role?: Role; isActive?: boolean }): Promise<RoleMappingDto>;
+  getRoleOverrides(): Promise<RoleOverrideDto[]>;
+  grantRoleOverride(input: {
+    userId: string;
+    role: Role;
+    reason: string;
+  }): Promise<RoleOverrideDto>;
+  revokeRoleOverride(userId: string, role: Role): Promise<void>;
+  getUnmappedDepartments(): Promise<UnmappedDepartmentDto[]>;
+  /** Queue a directory sync now, rather than waiting for the schedule. */
+  triggerDirectorySync(): Promise<void>;
 
   getAdminTags(): Promise<AdminTagDto[]>;
   createAdminTag(input: CreateTagInput): Promise<AdminTagDto>;

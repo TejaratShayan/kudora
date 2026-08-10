@@ -103,6 +103,7 @@ export const PANEL_NAV: Record<Panel, NavGroup[]> = {
         { to: '/admin/surveys', key: 'surveysAdmin' },
         { to: '/admin/allowances', key: 'allowances' },
         { to: '/admin/moderation', key: 'moderation' },
+        { to: '/admin/access', key: 'access' },
       ],
     },
     {

@@ -853,6 +853,33 @@ export interface SurveyAnswerInput {
   text?: string;
 }
 
+/* ── Access administration ───────────────────────────────────────────────── */
+
+export interface RoleMappingDto {
+  id: string;
+  /** An AD group DN. Membership of the group grants the role on next sync. */
+  groupDn: string;
+  role: Role;
+  isActive: boolean;
+  createdAt: string;
+}
+
+export interface RoleOverrideDto {
+  id: string;
+  userId: string;
+  role: Role;
+  reason: string;
+  /** Null is permanent — allowed, but always an explicit choice. */
+  expiresAt: string | null;
+  user: { id: string; displayName: string; samAccountName: string };
+}
+
+/** An AD department string with no canonical mapping — the review queue. */
+export interface UnmappedDepartmentDto {
+  departmentRaw: string;
+  userCount: number;
+}
+
 /* ── Authentication ──────────────────────────────────────────────────────── */
 
 export interface LoginInput {

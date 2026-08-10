@@ -22,6 +22,10 @@ import type {
   CreateVendorInput,
   DepartmentSummary,
   EmojiBurstDto,
+  Role,
+  RoleMappingDto,
+  RoleOverrideDto,
+  UnmappedDepartmentDto,
   ModerationConfig,
   FeedQuery,
   LeaderboardRow,
@@ -425,6 +429,39 @@ export const httpClient: KudoraApi = {
   // POST, not GET: reading consumes them. A GET that mutates is a GET a proxy
   // will happily replay.
   claimEmojiBursts: () => request<EmojiBurstDto[]>('/me/emoji/claim', { method: 'POST' }),
+
+  getRoleMappings: () => request<RoleMappingDto[]>('/admin/role-mappings'),
+
+  createRoleMapping: (input: { groupDn: string; role: Role }) =>
+    request<RoleMappingDto>('/admin/role-mappings', {
+      method: 'POST',
+      body: JSON.stringify(input),
+    }),
+
+  updateRoleMapping: (id: string, input: { role?: Role; isActive?: boolean }) =>
+    request<RoleMappingDto>(`/admin/role-mappings/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify(input),
+    }),
+
+  getRoleOverrides: () => request<RoleOverrideDto[]>('/admin/role-overrides'),
+
+  grantRoleOverride: (input: { userId: string; role: Role; reason: string }) =>
+    request<RoleOverrideDto>('/admin/role-overrides', {
+      method: 'POST',
+      body: JSON.stringify(input),
+    }),
+
+  revokeRoleOverride: (userId: string, role: Role) =>
+    request<void>('/admin/role-overrides', {
+      method: 'DELETE',
+      body: JSON.stringify({ userId, role }),
+    }),
+
+  getUnmappedDepartments: () =>
+    request<UnmappedDepartmentDto[]>('/admin/directory/unmapped-departments'),
+
+  triggerDirectorySync: () => request<void>('/admin/directory/sync', { method: 'POST' }),
 
   getAdminTags: () => request<AdminTagDto[]>('/admin/tags'),
 

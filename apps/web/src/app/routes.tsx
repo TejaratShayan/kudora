@@ -48,6 +48,7 @@ const LabelsPage = lazy(() => import('@/routes/labels/LabelsPage'));
 const VendorsPage = lazy(() => import('@/routes/vendors/VendorsPage'));
 const AllowancesPage = lazy(() => import('@/routes/allowances/AllowancesPage'));
 const ModerationPage = lazy(() => import('@/routes/moderation/ModerationPage'));
+const AccessPage = lazy(() => import('@/routes/access/AccessPage'));
 const SurveysAdminPage = lazy(() => import('@/routes/surveys/SurveysAdminPage'));
 
 /* Café */
@@ -106,6 +107,7 @@ export const router = createBrowserRouter([
       { path: 'vendors', element: <VendorsPage /> },
       { path: 'allowances', element: <AllowancesPage /> },
       { path: 'moderation', element: <ModerationPage /> },
+      { path: 'access', element: <AccessPage /> },
       // The admin's survey screen WRITES them; the employee one answers them.
       // Same noun, two different jobs, so two different components.
       { path: 'surveys', element: <SurveysAdminPage /> },

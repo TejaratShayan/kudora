@@ -61,6 +61,9 @@ export const qk = {
   surveys: ['surveys'] as const,
   departments: ['departments'] as const,
   moderation: ['moderation'] as const,
+  roleMappings: ['admin', 'role-mappings'] as const,
+  roleOverrides: ['admin', 'role-overrides'] as const,
+  unmappedDepartments: ['admin', 'unmapped-departments'] as const,
   adminSurveys: ['admin', 'surveys'] as const,
   surveyResults: (id: string) => ['admin', 'surveys', id, 'results'] as const,
 };
@@ -430,6 +433,21 @@ export function useSendEmoji() {
   return useMutation({
     mutationFn: ({ userId, emoji }: { userId: string; emoji: string }) =>
       api.sendEmoji(userId, emoji),
+  });
+}
+
+export function useRoleMappings() {
+  return useQuery({ queryKey: qk.roleMappings, queryFn: () => api.getRoleMappings() });
+}
+
+export function useRoleOverrides() {
+  return useQuery({ queryKey: qk.roleOverrides, queryFn: () => api.getRoleOverrides() });
+}
+
+export function useUnmappedDepartments() {
+  return useQuery({
+    queryKey: qk.unmappedDepartments,
+    queryFn: () => api.getUnmappedDepartments(),
   });
 }
 

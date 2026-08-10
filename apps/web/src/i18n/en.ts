@@ -62,6 +62,7 @@ export const en = {
     labels: 'Labels',
     vendors: 'Suppliers',
     surveysAdmin: 'Surveys',
+    access: 'Access',
     moderation: 'Moderation',
     allowances: 'Allowances',
     notifications: 'Notifications',
@@ -80,6 +81,7 @@ export const en = {
     signingIn: 'Signing in…',
     /** One message for every failure. Never name which half was wrong. */
     failed: 'That username and password did not match. Try again.',
+    impersonating: 'You are acting as {{name}} \u2014 signed in by {{admin}}. Every action is recorded against both of you.',
     signOut: 'Sign out',
     directoryNote:
       'Kudora checks your password with the company directory and never stores it.',
@@ -558,6 +560,40 @@ export const en = {
       anniversary: 'A work anniversary of yours is coming up.',
       generic: 'Something happened.',
     },
+  },
+
+  access: {
+    title: 'Access',
+    subtitle: 'Who gets which role, and how the directory becomes this roster.',
+    sync: 'Sync directory now',
+    syncQueued: 'Sync queued. New people and role changes arrive as it finishes.',
+    unmappedTitle: 'Department names needing review',
+    unmappedHint:
+      'The directory holds these spellings, and the canonical map does not. People under them have no department here until somebody maps or fixes the string in AD.',
+    people_one: '{{count}} person',
+    people_other: '{{count}} people',
+    mappings: 'Group \u2192 role mappings',
+    mappingsHint:
+      'Membership of the AD group grants the role on the next sync. Deactivating stops future grants; it does not strip anyone until they next sync.',
+    addMapping: 'Map a group',
+    newMapping: 'New group mapping',
+    newMappingSubtitle: 'Paste the group\u2019s full distinguished name from AD.',
+    mappingSaved: 'Mapping saved.',
+    inactive: 'Inactive',
+    deactivate: 'Deactivate',
+    activate: 'Activate',
+    field: { groupDn: 'Group DN' },
+    groupDnHint: 'The full DN, exactly as AD reports it.',
+    overrides: 'Per-person role grants',
+    overridesHint:
+      'A role granted to one named person, outside any group — the caf\u00e9 operator on the counter iPad is the usual case. Reason required, audited.',
+    addOverride: 'Grant a role',
+    newOverride: 'Grant a role to one person',
+    newOverrideSubtitle: 'This survives directory syncs until revoked.',
+    overrideRoleHint: 'CAF\u00c9 STAFF here is how a counter device gets an account.',
+    overrideSaved: 'Role granted.',
+    overrideRevoked: 'Role revoked.',
+    noOverrides: 'No per-person grants. Everyone\u2019s roles come from group mappings.',
   },
 
   moderation: {
