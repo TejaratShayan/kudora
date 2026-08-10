@@ -1,11 +1,24 @@
-import { Body, Controller, Get, Headers, HttpCode, HttpStatus, Post, Query } from '@nestjs/common';
+import { Body, Controller, Get, Headers, HttpCode, HttpStatus, Param, Post, Query } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 
 import { CurrentUser } from '../auth/auth.decorators.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { RecognitionsService, type SendResult } from './recognitions.service.js';
+import { z } from 'zod';
+
+import { AppException } from '../common/errors.js';
+import { ApiZodBody } from '../common/openapi/zod-api.decorators.js';
+import { createZodDto } from '../common/validation/zod-dto.js';
+import { Prisma } from '../generated/prisma/client.js';
 import { publicOnly, visibleToViewer } from './recognition-visibility.js';
 import type { Principal } from '../auth/principal.service.js';
+
+/**
+ * Bounded like the Servatjoo emoji: a ZWJ sequence is several code points, so
+ * "one emoji" cannot be length 1, and 32 stops the field carrying a sentence.
+ */
+const toggleReactionSchema = z.object({ emoji: z.string().trim().min(1).max(32) }).strict();
+export class ToggleReactionDto extends createZodDto('ToggleReaction', toggleReactionSchema) {}
 
 @ApiTags('recognitions')
 @Controller('recognitions')
@@ -39,7 +52,11 @@ export class RecognitionsController {
     summary: 'The wall',
     description: 'Public recognitions only. Private ones never appear here.',
   })
-  async feed(@Query('cursor') cursor?: string, @Query('limit') limit?: string) {
+  async feed(
+    @CurrentUser() principal: Principal,
+    @Query('cursor') cursor?: string,
+    @Query('limit') limit?: string,
+  ) {
     const take = Math.min(Number(limit ?? 20) || 20, 50);
     const rows = await this.prisma.db.recognition.findMany({
       // publicOnly(), not visibleToViewer(): the company wall shows nothing private,
@@ -58,10 +75,26 @@ export class RecognitionsController {
         sender: { select: { id: true, displayName: true, avatarUrl: true } },
         receiver: { select: { id: true, displayName: true, avatarUrl: true } },
         tags: { select: { tag: { select: { id: true, slug: true, label: true, color: true, icon: true } } } },
+        /**
+         * Raw reaction rows, aggregated below per emoji with the VIEWER's own
+         * state. The cheer button renders pressed-or-not from this, so a feed
+         * without it makes every cheer look untaken until the first click —
+         * which then "removes" a cheer the screen never showed.
+         */
+        reactions: { select: { emoji: true, userId: true } },
       },
     });
 
-    const items = rows.slice(0, take);
+    const items = rows.slice(0, take).map(({ reactions, ...row }) => {
+      const byEmoji = new Map<string, { emoji: string; count: number; mine: boolean }>();
+      for (const reaction of reactions) {
+        const entry = byEmoji.get(reaction.emoji) ?? { emoji: reaction.emoji, count: 0, mine: false };
+        entry.count += 1;
+        if (reaction.userId === principal.user.id) entry.mine = true;
+        byEmoji.set(reaction.emoji, entry);
+      }
+      return { ...row, reactions: [...byEmoji.values()] };
+    });
     return { items, nextCursor: rows.length > take ? (items.at(-1)?.id ?? null) : null };
   }
 
@@ -87,5 +120,103 @@ export class RecognitionsController {
         receiverId: true,
       },
     });
+  }
+
+  /**
+   * Toggle a cheer.
+   *
+   * One write path for both directions, and the UNIQUE constraint is the
+   * arbiter: try to create, and a P2002 conflict means "already cheered", so
+   * the same request becomes the un-cheer. Reading first and branching would
+   * leave a window where two tabs both read "not cheered" and both insert —
+   * which the constraint would turn into an error a user has to see. This way
+   * the race resolves to one cheer and one quiet removal.
+   *
+   * `reactionCount` is denormalised on the recognition row for the feed, so it
+   * moves in the SAME transaction as the reaction row. A count updated after
+   * the fact is a count that drifts the first time a request dies in between.
+   */
+  @Post(':id/reactions')
+  @ApiOperation({
+    summary: 'Cheer a recognition, or take the cheer back',
+    description:
+      'Toggles. Visible recognitions only — reacting is a statement about a post you can see.',
+  })
+  @ApiZodBody(ToggleReactionDto)
+  async toggleReaction(
+    @Param('id') id: string,
+    @Body() body: ToggleReactionDto,
+    @CurrentUser() principal: Principal,
+  ) {
+    const { emoji } = body;
+
+    const visible = await this.prisma.db.recognition.findFirst({
+      where: { id, AND: [visibleToViewer({ userId: principal.user.id, isAdmin: false })] },
+      select: { id: true },
+    });
+    if (visible === null) throw new AppException('NOT_FOUND', 'No such recognition.');
+
+    await this.prisma.db.$transaction(async (tx) => {
+      try {
+        await tx.reaction.create({
+          data: { recognitionId: id, userId: principal.user.id, emoji },
+        });
+        await tx.recognition.update({
+          where: { id },
+          data: { reactionCount: { increment: 1 } },
+        });
+      } catch (error) {
+        if (
+          error instanceof Prisma.PrismaClientKnownRequestError &&
+          error.code === 'P2002'
+        ) {
+          await tx.reaction.delete({
+            where: {
+              recognitionId_userId_emoji: {
+                recognitionId: id,
+                userId: principal.user.id,
+                emoji,
+              },
+            },
+          });
+          await tx.recognition.update({
+            where: { id },
+            data: { reactionCount: { decrement: 1 } },
+          });
+          return;
+        }
+        throw error;
+      }
+    });
+
+    return this.reactionSummary(id, principal.user.id);
+  }
+
+  /** The post-toggle read: aggregated per emoji, with the caller's own state. */
+  private async reactionSummary(id: string, viewerId: string) {
+    const [row, reactions] = await Promise.all([
+      this.prisma.db.recognition.findUniqueOrThrow({
+        where: { id },
+        select: { id: true, reactionCount: true },
+      }),
+      this.prisma.db.reaction.findMany({
+        where: { recognitionId: id },
+        select: { emoji: true, userId: true },
+      }),
+    ]);
+
+    const byEmoji = new Map<string, { emoji: string; count: number; mine: boolean }>();
+    for (const reaction of reactions) {
+      const entry = byEmoji.get(reaction.emoji) ?? {
+        emoji: reaction.emoji,
+        count: 0,
+        mine: false,
+      };
+      entry.count += 1;
+      if (reaction.userId === viewerId) entry.mine = true;
+      byEmoji.set(reaction.emoji, entry);
+    }
+
+    return { ...row, reactions: [...byEmoji.values()] };
   }
 }
