@@ -17,8 +17,8 @@ export interface NavItem {
   key: string;
   /** Marks the item as the panel's index route, which must match exactly. */
   end?: boolean;
-  /** Renders a live count pill — currently only the reward queue has one. */
-  badge?: 'queue';
+  /** Renders a live count pill. */
+  badge?: 'queue' | 'unread';
 }
 
 export interface NavGroup {
@@ -36,6 +36,7 @@ export const PANEL_NAV: Record<Panel, NavGroup[]> = {
         { to: '/app/give', key: 'give' },
         { to: '/app/me', key: 'profile' },
         { to: '/app/celebrations', key: 'celebrations' },
+        { to: '/app/notifications', key: 'notifications', badge: 'unread' },
       ],
     },
     {

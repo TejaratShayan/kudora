@@ -170,6 +170,14 @@ export function useSetSurveyStatus() {
  * its reveal floor is a request that returns nothing useful, and firing one for
  * every row in the list would be a burst of them.
  */
+export function useScoreSurvey() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => api.scoreSurvey(id),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: qk.adminSurveys }),
+  });
+}
+
 export function useSurveyResults(id: string | null) {
   return useQuery({
     queryKey: qk.surveyResults(id ?? 'none'),

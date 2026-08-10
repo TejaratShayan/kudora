@@ -64,6 +64,15 @@ export default function GivePage() {
   const [amount, setAmount] = useState<number | null>(null);
   const [picked, setPicked] = useState<TagDto[]>([]);
   const [message, setMessage] = useState('');
+  /**
+   * PUBLIC by default, and the default matters more than the control: the wall
+   * is the product, and a recognition that hides by default builds a quiet
+   * archive instead of a culture. Private exists for the real case — a
+   * thank-you about something sensitive — and the copy says exactly who will
+   * see it, because "private" without a definition means six different things
+   * to six people.
+   */
+  const [isPrivate, setIsPrivate] = useState(false);
 
   const search = useUserSearch(query, query.trim().length >= 2);
 
@@ -149,12 +158,13 @@ export default function GivePage() {
       amount: perPerson,
       message: trimmed,
       tagIds: picked.map((tag) => tag.id),
-      visibility: 'PUBLIC',
+      visibility: isPrivate ? 'PRIVATE' : 'PUBLIC',
     });
     setTo([]);
     setAmount(null);
     setPicked([]);
     setMessage('');
+    setIsPrivate(false);
     toast(t('give.sent'), { tone: 'accent' });
     await navigate('/app');
   }
@@ -304,6 +314,20 @@ export default function GivePage() {
             </p>
           )}
         </Step>
+      </div>
+
+      <div className="mt-5 flex items-start gap-2.5">
+        <input
+          id="give-private"
+          type="checkbox"
+          checked={isPrivate}
+          onChange={(e) => setIsPrivate(e.target.checked)}
+          className="mt-1 size-4 accent-[var(--color-accent-strong)]"
+        />
+        <label htmlFor="give-private" className="min-w-0">
+          <span className="block text-md font-semibold text-ink">{t('give.private')}</span>
+          <span className="block max-w-[52ch] text-sm text-muted-2">{t('give.privateHint')}</span>
+        </label>
       </div>
 
       <footer className="mt-7 flex flex-wrap items-center gap-4 border-t border-line-2 pt-5">

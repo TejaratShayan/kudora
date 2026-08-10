@@ -33,6 +33,7 @@ const WallPage = lazy(() => import('@/routes/wall/WallPage'));
 const GivePage = lazy(() => import('@/routes/give/GivePage'));
 const ProfilePage = lazy(() => import('@/routes/profile/ProfilePage'));
 const CelebrationsPage = lazy(() => import('@/routes/celebrations/CelebrationsPage'));
+const NotificationsPage = lazy(() => import('@/routes/notifications/NotificationsPage'));
 const LeaderboardPage = lazy(() => import('@/routes/leaderboard/LeaderboardPage'));
 const SurveysPage = lazy(() => import('@/routes/surveys/SurveysPage'));
 const ExplorerPage = lazy(() => import('@/routes/explorer/ExplorerPage'));
@@ -66,6 +67,7 @@ export const router = createBrowserRouter([
       { path: 'me', element: <ProfilePage /> },
       { path: 'people/:userId', element: <ProfilePage /> },
       { path: 'celebrations', element: <CelebrationsPage /> },
+      { path: 'notifications', element: <NotificationsPage /> },
       { path: 'leaderboard', element: <LeaderboardPage /> },
       { path: 'surveys', element: <SurveysPage /> },
       { path: 'explorer', element: <ExplorerPage /> },

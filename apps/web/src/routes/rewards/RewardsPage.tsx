@@ -9,7 +9,7 @@ import { PageHeader, SectionHeading } from '@/components/primitives/PageHeader';
 import { EmptyState } from '@/components/primitives/EmptyState';
 import { FeedSkeleton } from '@/components/primitives/Skeleton';
 import { toast } from '@/components/primitives/Toast';
-import { useMe, useMyRedemptions, useRequestRedemption, useRewards } from '@/data/queries';
+import { useCancelRedemption, useMe, useMyRedemptions, useRequestRedemption, useRewards } from '@/data/queries';
 import type { MyRedemptionDto, RedemptionStatus, RewardDto } from '@/data/types';
 
 /**
@@ -205,6 +205,7 @@ const STATUS_STYLE: Record<RedemptionStatus, string> = {
 function HistoryRow({ row }: { row: MyRedemptionDto }) {
   const { t } = useTranslation();
   const locale = useLocale();
+  const cancel = useCancelRedemption();
 
   return (
     <li className="flex items-center gap-3 px-5 py-3">
@@ -223,6 +224,27 @@ function HistoryRow({ row }: { row: MyRedemptionDto }) {
       >
         {t(`rewards.status.${row.status}`)}
       </span>
+
+      {/*
+        Cancelling is only offered while the request is still WAITING — after
+        approval the coins are spent and taking it back is HR's decision, not a
+        button. The refund sentence is on the button's title, because "cancel"
+        next to money is a word people hover before they trust.
+      */}
+      {row.status === 'REQUESTED' && (
+        <Button
+          size="sm"
+          variant="danger"
+          busy={cancel.isPending}
+          title={t('rewards.cancelHint')}
+          onClick={() => {
+            cancel.mutate(row.id);
+            toast(t('rewards.cancelled'), { tone: 'neutral' });
+          }}
+        >
+          {t('common.cancel')}
+        </Button>
+      )}
 
       <span
         className={cn('w-16 shrink-0 text-end text-md text-muted', numericFontClass(locale))}

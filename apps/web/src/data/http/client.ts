@@ -312,6 +312,13 @@ export const httpClient: KudoraApi = {
   getRedemptionQueue: (status?: RedemptionStatus) =>
     request<QueuedRedemptionDto[]>(`/admin/redemptions${qs({ status: status ?? undefined })}`),
 
+  exportRedemptionsCsv: async () => {
+    // Raw text, not request<T>(): the helper parses JSON and a CSV body is not.
+    const res = await send('/admin/redemptions/export.csv');
+    if (!res.ok) return fail(res);
+    return res.text();
+  },
+
   decideRedemption: (id: string, decision: 'approve' | 'reject', note: string | null) =>
     request<void>(`/admin/redemptions/${id}/${decision}`, {
       method: 'POST',
@@ -452,6 +459,9 @@ export const httpClient: KudoraApi = {
       method: 'POST',
       body: JSON.stringify({ status }),
     }),
+
+  scoreSurvey: (id: string) =>
+    request<AdminSurveyDto>(`/admin/surveys/${id}/score`, { method: 'POST' }),
 
   getSurveyResults: async (id: string) => {
     /**

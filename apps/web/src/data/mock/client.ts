@@ -928,6 +928,23 @@ export const mockClient: KudoraApi = {
   getRedemptionQueue: (status?: RedemptionStatus) =>
     delay(structuredClone(status === undefined ? queue : queue.filter((q) => q.status === status))),
 
+  exportRedemptionsCsv: () => {
+    const header = 'id,who,item,cost,status,requested_at';
+    const lines = queue.map((row) =>
+      [
+        row.id,
+        // Quoted: display names routinely contain the separator's cousins, and
+        // a CSV that breaks on the first Persian comma is not an export.
+        `"${row.user.displayName.replaceAll('"', '""')}"`,
+        `"${row.reward.title.en.replaceAll('"', '""')}"`,
+        row.cost,
+        row.status,
+        row.createdAt,
+      ].join(','),
+    );
+    return delay([header, ...lines].join('\n'));
+  },
+
   decideRedemption: (id: string, decision: 'approve' | 'reject', note: string | null) => {
     const row = queue.find((q) => q.id === id);
     if (!row) return Promise.reject(new Error('That request is already decided'));
@@ -1304,6 +1321,16 @@ export const mockClient: KudoraApi = {
       })),
     };
     adminSurveys.push(survey);
+    return delay(structuredClone(survey));
+  },
+
+  scoreSurvey: (id: string) => {
+    const survey = adminSurveys.find((s) => s.id === id);
+    if (!survey) return Promise.reject(new Error(`mock: no survey ${id}`));
+    if (survey.status !== 'CLOSED') {
+      return Promise.reject(new Error('Only a closed survey can be scored'));
+    }
+    survey.status = 'SCORED';
     return delay(structuredClone(survey));
   },
 

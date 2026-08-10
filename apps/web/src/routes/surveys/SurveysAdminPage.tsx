@@ -21,6 +21,7 @@ import {
 import {
   useAdminSurveys,
   useCreateSurvey,
+  useScoreSurvey,
   useSetSurveyStatus,
   useSurveyResults,
 } from '@/data/queries';
@@ -74,6 +75,7 @@ export default function SurveysAdminPage() {
   const surveys = useAdminSurveys();
   const create = useCreateSurvey();
   const setStatus = useSetSurveyStatus();
+  const score = useScoreSurvey();
 
   const [draft, setDraft] = useState<Draft | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -155,7 +157,7 @@ export default function SurveysAdminPage() {
               <SurveyRow
                 key={survey.id}
                 survey={survey}
-                busy={setStatus.isPending}
+                busy={setStatus.isPending || score.isPending}
                 showingResults={resultsFor === survey.id}
                 onToggleResults={() =>
                   setResultsFor((current) => (current === survey.id ? null : survey.id))
@@ -163,6 +165,10 @@ export default function SurveysAdminPage() {
                 onStatus={(status) => {
                   setStatus.mutate({ id: survey.id, status });
                   toast(t(`surveysAdmin.moved.${status}`), { tone: 'accent' });
+                }}
+                onScore={() => {
+                  score.mutate(survey.id);
+                  toast(t('surveysAdmin.moved.SCORED'), { tone: 'accent' });
                 }}
               />
             ))}
@@ -320,12 +326,14 @@ function SurveyRow({
   showingResults,
   onToggleResults,
   onStatus,
+  onScore,
 }: {
   survey: AdminSurveyDto;
   busy: boolean;
   showingResults: boolean;
   onToggleResults: () => void;
   onStatus: (status: SurveyStatus) => void;
+  onScore: () => void;
 }) {
   const { t } = useTranslation();
   const locale = useLocale();
@@ -354,6 +362,17 @@ function SurveyRow({
           {survey.status === 'OPEN' && (
             <Button size="sm" variant="danger" disabled={busy} onClick={() => onStatus('CLOSED')}>
               {t('surveysAdmin.close')}
+            </Button>
+          )}
+          {survey.status === 'CLOSED' && (
+            /*
+              Scoring is its own verb, not a status change: it materialises the
+              aggregates and awards the survey badges, and it is irreversible —
+              which is why it only appears once the survey can no longer collect
+              a reply that would change the numbers.
+            */
+            <Button size="sm" variant="primary" disabled={busy} onClick={onScore}>
+              {t('surveysAdmin.score')}
             </Button>
           )}
           <Button size="sm" onClick={onToggleResults} aria-expanded={showingResults}>

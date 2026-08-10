@@ -141,6 +141,12 @@ export interface KudoraApi {
   clearAllowanceOverride(userId: string): Promise<void>;
 
   getRedemptionQueue(status?: RedemptionStatus): Promise<QueuedRedemptionDto[]>;
+  /**
+   * The queue as CSV text. Text rather than a URL because the API wants a
+   * bearer header a plain <a href> cannot carry; the screen turns it into a
+   * Blob download.
+   */
+  exportRedemptionsCsv(): Promise<string>;
   decideRedemption(id: string, decision: 'approve' | 'reject', note: string | null): Promise<void>;
   bulkDecideRedemptions(
     ids: string[],
@@ -198,6 +204,8 @@ export interface KudoraApi {
   getAdminSurveys(): Promise<AdminSurveyDto[]>;
   createSurvey(input: CreateSurveyInput): Promise<AdminSurveyDto>;
   setSurveyStatus(id: string, status: SurveyStatus): Promise<AdminSurveyDto>;
+  /** Close-out: materialise aggregates and award survey badges. Irreversible. */
+  scoreSurvey(id: string): Promise<AdminSurveyDto>;
   /** Withheld below the survey's own floor — the server decides, not the caller. */
   getSurveyResults(id: string): Promise<SurveyResults>;
 

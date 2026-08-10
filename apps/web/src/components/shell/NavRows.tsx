@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { cn } from '@/lib/cn';
 import { useLocale } from '@/stores/ui';
 import { numericFontClass, formatNumber } from '@/lib/format';
-import { useRedemptionQueue } from '@/data/queries';
+import { useMe, useRedemptionQueue } from '@/data/queries';
 import type { NavGroup } from '@/app/panels';
 
 /**
@@ -19,6 +19,29 @@ function QueueBadge() {
   const locale = useLocale();
   const { data } = useRedemptionQueue('REQUESTED');
   const count = data?.length ?? 0;
+  if (count === 0) return null;
+
+  return (
+    <span
+      className={cn(
+        'ms-auto rounded-pill bg-accent-strong px-1.5 py-0.5 text-2xs font-semibold text-on-accent',
+        numericFontClass(locale),
+      )}
+    >
+      {formatNumber(count, locale)}
+    </span>
+  );
+}
+
+/**
+ * The unread-notifications pill, from a number the shell already fetched:
+ * `/me` carries `unreadNotifications`, so this costs no extra request — unlike
+ * the queue badge, which is its own query because only two panels may read it.
+ */
+function UnreadBadge() {
+  const locale = useLocale();
+  const { data } = useMe();
+  const count = data?.unreadNotifications ?? 0;
   if (count === 0) return null;
 
   return (
@@ -70,6 +93,7 @@ export function NavRows({ groups, onNavigate }: { groups: NavGroup[]; onNavigate
                 >
                   <span className="truncate">{t(`nav.${item.key}`)}</span>
                   {item.badge === 'queue' && <QueueBadge />}
+                  {item.badge === 'unread' && <UnreadBadge />}
                 </NavLink>
               </li>
             ))}
