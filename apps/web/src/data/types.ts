@@ -111,7 +111,7 @@ export interface WalletDto {
   periodId: string;
   /** Expires at period close. Rendered as marigold COINS, always. */
   givingBalance: number;
-  /** Never expires. Rendered as a jade BAR, always. */
+  /** Never expires. Rendered as a sky BAR, always. */
   earnedBalance: number;
   /**
    * DISPLAY ONLY — the sum of currently-open redemption holds.
@@ -606,4 +606,277 @@ export interface FeedQuery {
   tagSlugs?: string[];
   cursor?: string | null;
   limit?: number;
+}
+
+/* ── Moderation and Servatjoo mode ───────────────────────────────────────── */
+
+/**
+ * The two things an admin can forbid, plus the one thing they can switch on.
+ *
+ * Both lists are ADMIN-EDITABLE rather than hardcoded, for the same reason the
+ * rest of this product is: the words that are unacceptable in one company are
+ * ordinary in another, they change over time, and a list compiled by whoever
+ * wrote the code is a list nobody in the company agreed to.
+ */
+export interface ModerationConfig {
+  /**
+   * Matched case-insensitively against whole words in a recognition message.
+   *
+   * Whole words, not substrings — a substring blocklist is how "class" becomes
+   * unsendable because of a word inside it, and how somebody's surname becomes
+   * unmentionable. The check runs client-side for a fast, kind error message and
+   * must also run server-side, because a client-side check is a courtesy.
+   */
+  forbiddenWords: string[];
+  /**
+   * The playful Persian tone. English is unaffected — the overlay only exists
+   * for `fa`, because it is a register change and English's informal register
+   * is already what the product uses.
+   */
+  playfulPersian: boolean;
+  /** Servatjoo mode: emoji you can throw at a colleague's profile. */
+  servatjooEnabled: boolean;
+  /** Emoji the admin has taken off the table. */
+  forbiddenEmojis: string[];
+}
+
+/** One emoji somebody threw at you, waiting to rain the next time you look. */
+export interface EmojiBurstDto {
+  id: string;
+  emoji: string;
+  from: { id: string; displayName: string };
+  createdAt: string;
+}
+
+/* ── Configuration writes ────────────────────────────────────────────────── */
+
+/**
+ * Everything an administrator can CREATE.
+ *
+ * These mirror the API's create contracts field for field, and each one carries
+ * a `slug` that the matching update contract deliberately omits: a slug appears
+ * in deep links, in saved filters and in the seed's upsert key, so renaming one
+ * in place breaks all three silently. Choose it once, at creation, or make a new
+ * thing.
+ */
+export interface CreateTagInput {
+  slug: string;
+  label: I18nText;
+  description?: I18nText | null;
+  icon: string;
+  /** Stored for the API's sake. The UI derives colour from the slug — see `tag-tint.ts`. */
+  color: string;
+  multiplierBps: number;
+  suggestedAmount?: number | null;
+  isActive?: boolean;
+  sortOrder?: number;
+}
+
+export interface CreateRewardInput {
+  slug: string;
+  title: I18nText;
+  description: I18nText;
+  cost: number;
+  category: RewardCategory;
+  fulfillmentType: FulfillmentType;
+  requiresApproval: boolean;
+  stock?: number | null;
+  dailyLimitPerUser?: number | null;
+  voucherTtlMinutes?: number | null;
+  etaDays?: number | null;
+  sortOrder?: number;
+  vendorId?: string | null;
+  isActive?: boolean;
+  imageUrl?: string | null;
+}
+
+export interface CreateVendorInput {
+  slug: string;
+  name: I18nText;
+  description?: I18nText | null;
+  contactEmail?: string | null;
+  contactPhone?: string | null;
+  isActive?: boolean;
+  sortOrder?: number;
+  /** Pre-fills a new reward from this supplier. Null means "no opinion". */
+  defaultFulfillmentType?: FulfillmentType | null;
+  defaultRequiresApproval?: boolean | null;
+  defaultVoucherTtlMinutes?: number | null;
+}
+
+/* ── Allowance tiers ─────────────────────────────────────────────────────── */
+
+export interface CreateAllowanceRuleInput {
+  /** A rule must name a department, a role, or both — otherwise it never matches. */
+  departmentId: string | null;
+  role: Role | null;
+  amount: number;
+  isActive?: boolean;
+}
+
+export interface UpdateAllowanceRuleInput {
+  amount?: number;
+  isActive?: boolean;
+}
+
+/* ── Surveys ─────────────────────────────────────────────────────────────── */
+
+export type SurveyStatus = 'DRAFT' | 'OPEN' | 'CLOSED' | 'SCORED';
+export type SurveyCadence = 'ONE_OFF' | 'MONTHLY' | 'QUARTERLY' | 'ANNUAL';
+
+/** The admin's view: every survey, in every state, with a reply count. */
+export interface AdminSurveyDto {
+  id: string;
+  slug: string;
+  title: I18nText;
+  description: I18nText;
+  status: SurveyStatus;
+  cadence: SurveyCadence;
+  opensAt: string;
+  closesAt: string;
+  minResponsesToReveal: number;
+  responseCount: number;
+  questions: SurveyQuestionDto[];
+}
+
+export interface CreateSurveyQuestionInput {
+  kind: SurveyQuestionType;
+  prompt: I18nText;
+  options?: Record<string, unknown> | null;
+  required?: boolean;
+  sortOrder?: number;
+}
+
+export interface CreateSurveyInput {
+  slug: string;
+  title: I18nText;
+  description: I18nText;
+  cadence: SurveyCadence;
+  opensAt: string;
+  closesAt: string;
+  /**
+   * The k-anonymity floor for THIS survey, snapshotted at creation. Minimum 2 —
+   * a floor of 1 is a single person's answer wearing a percentage.
+   */
+  minResponsesToReveal: number;
+  questions: CreateSurveyQuestionInput[];
+}
+
+/**
+ * Aggregated answers, or a stated refusal to show them.
+ *
+ * `revealed: false` is the DEFAULT and the safe branch: the API withholds unless
+ * the floor is met, and this type is shaped so that a caller who forgets to
+ * check gets no numbers at all rather than a zero that looks like data.
+ */
+export interface SurveyResults {
+  surveyId: string;
+  responses: number;
+  required: number;
+  revealed: boolean;
+  questions: {
+    questionId: string;
+    prompt: I18nText;
+    /** Mean in basis points of the scale (420 = 4.20 of 5). Null when withheld. */
+    meanBps: number | null;
+    /** Count per scale point, 1..5. Empty when withheld. */
+    distribution: { value: number; count: number }[];
+  }[];
+}
+
+/* ── Surveys ─────────────────────────────────────────────────────────────── */
+
+export type SurveyQuestionType = 'SCALE' | 'CHOICE' | 'TEXT';
+
+export interface SurveyQuestionDto {
+  id: string;
+  kind: SurveyQuestionType;
+  prompt: I18nText;
+  /** SCALE: `{ min, max, minLabel, maxLabel }`. CHOICE: a list of options. */
+  options: Record<string, unknown> | null;
+  required: boolean;
+  sortOrder: number;
+}
+
+export interface SurveyDto {
+  id: string;
+  slug: string;
+  title: I18nText;
+  description: I18nText | null;
+  closesAt: string;
+  /**
+   * Computed as a COUNT on the server, never by returning the person's own
+   * response — the API is explicit that no endpoint anywhere returns who said
+   * what, and "have I answered" would be the first crack in that.
+   */
+  hasResponded: boolean;
+  /**
+   * Snapshotted when the survey was created, so tightening the company default
+   * later cannot retroactively reveal a survey that was promised a higher floor.
+   */
+  minResponsesToReveal: number;
+  /**
+   * How many people have replied so far, for the "results withheld" progress
+   * bar. NULLABLE, and the screen degrades to prose without it: the open-surveys
+   * endpoint does not return it today, so this is the one field on this screen
+   * the mock supplies and the live API does not yet.
+   */
+  responseCount: number | null;
+  questions: SurveyQuestionDto[];
+}
+
+/* ── Café counter ────────────────────────────────────────────────────────── */
+
+/**
+ * What a café operator is allowed to see about a voucher, and nothing more.
+ *
+ * There is no balance here, no user id, no department and no history — the
+ * counter runs on a shared device that anybody can walk up to, so this type is
+ * where "no balances, no personal details" stops being a UI promise and becomes
+ * a shape. A field added here is a field a stranger can read over a shoulder.
+ */
+export interface VoucherLookup {
+  code: string;
+  /** The item, localised, so the operator can hand over the right thing. */
+  item: I18nText;
+  /** Display name only — enough to call out, not enough to look anyone up. */
+  customerName: string;
+  expiresAt: string;
+  status: 'VALID' | 'EXPIRED' | 'ALREADY_REDEEMED' | 'UNKNOWN';
+}
+
+export interface SurveyAnswerInput {
+  questionId: string;
+  /** SCALE questions only; 1–5 unless the question's options say otherwise. */
+  scale?: number;
+  choice?: string;
+  text?: string;
+}
+
+/* ── Authentication ──────────────────────────────────────────────────────── */
+
+export interface LoginInput {
+  /**
+   * A `sAMAccountName`. Not an email and not a `uid` — Active Directory has
+   * neither as a login attribute, and the field label says "work username" for
+   * that reason rather than to be vague.
+   */
+  username: string;
+  password: string;
+}
+
+/**
+ * What the app knows about the signed-in person.
+ *
+ * The refresh token is NOT here and never will be: it is an httpOnly cookie by
+ * design, and returning it to JavaScript would defeat the point of setting it
+ * that way. `accessToken` is held in memory only — see `session-token.ts`.
+ */
+export interface AuthSession {
+  user: UserDetail;
+  accessToken: string;
+  /** Mirror of the CSRF cookie, so refresh and logout can send the header. */
+  csrfToken: string;
+  /** Set when an admin is acting as someone else; the shell shows a banner. */
+  impersonatedBy: { id: string; displayName: string } | null;
 }

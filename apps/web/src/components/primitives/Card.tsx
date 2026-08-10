@@ -4,21 +4,35 @@ import { cn } from '@/lib/cn';
 
 interface CardProps extends HTMLAttributes<HTMLDivElement> {
   as?: 'div' | 'article' | 'section' | 'li';
-  /** Sunken uses paper-2 / a darker plum — the admin skin and inset panels. */
-  tone?: 'raised' | 'sunken' | 'flat';
+  tone?: CardTone;
   interactive?: boolean;
 }
 
 /**
- * The elevation model, in one place.
+ * The surfaces a card can be.
  *
- * Light mode: a warm plum-tinted shadow. Dark mode: NO shadow at all, and a 1px
- * rgba(255,255,255,.06) inner top border instead. Both are baked into the
- * `elevated` utility, so a card never branches on the scheme and a new surface
- * cannot accidentally ship a black shadow in dark mode.
+ * This is a paper design, so there is no elevation LADDER — a card is either on
+ * the page or it is a tinted panel saying something about itself. Depth comes
+ * from the hairline and from spacing.
+ *
+ *   plain   white on a hairline, `shadow-card`. Almost everything.
+ *   wall    the feed card: larger radius, and it lifts under a pointer.
+ *   accent  a positive/instant state. Tinted fill, tinted border.
+ *   warn    expiry, money, a withheld result. Never decorative.
+ *   danger  a decline, and only a decline.
  */
+export type CardTone = 'plain' | 'wall' | 'accent' | 'warn' | 'danger';
+
+const TONES: Record<CardTone, string> = {
+  plain: 'card',
+  wall: 'wall-card',
+  accent: 'bg-accent-soft border border-accent-line rounded-card',
+  warn: 'bg-warn-soft border border-warn-line rounded-card',
+  danger: 'bg-danger-soft border border-[#ecd9d3] rounded-card',
+};
+
 export const Card = forwardRef<HTMLDivElement, CardProps>(function Card(
-  { as = 'div', tone = 'raised', interactive = false, className, children, ...rest },
+  { as = 'div', tone = 'plain', interactive = false, className, children, ...rest },
   ref,
 ) {
   // The element varies (`li` inside a grid, `article` in a feed), but the ref
@@ -29,15 +43,7 @@ export const Card = forwardRef<HTMLDivElement, CardProps>(function Card(
   return (
     <Tag
       ref={ref}
-      className={cn(
-        'rounded-card border',
-        tone === 'raised' && 'bg-surface border-border elevated',
-        tone === 'sunken' && 'bg-sunken border-transparent',
-        tone === 'flat' && 'bg-surface border-border',
-        interactive &&
-          'transition-shadow duration-kudora ease-kudora hover:shadow-lift focus-within:shadow-lift',
-        className,
-      )}
+      className={cn(TONES[tone], interactive && 'cursor-pointer', className)}
       {...rest}
     >
       {children}

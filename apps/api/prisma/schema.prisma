@@ -250,57 +250,57 @@ enum Channel {
 /// 11% have a photo. Fields are nullable to match, and generated initials avatars
 /// are the normal case rather than a fallback.
 model User {
-  id          String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  id                  String       @id @default(dbgenerated("uuidv7()")) @db.Uuid
   /// AD objectGUID, base64. The ONLY stable join key: sAMAccountName changes on
   /// rename and the DN changes whenever a user is moved between OUs.
-  ldapUid     String   @unique
+  ldapUid             String       @unique
   /// AD login name. Unique today, but treated as mutable — never used as a FK.
-  samAccountName String @unique
-  userPrincipalName String? @unique
+  samAccountName      String       @unique
+  userPrincipalName   String?      @unique
   /// Current DN. Re-resolved on every sync; used to match `manager` references.
-  distinguishedName String @unique
+  distinguishedName   String       @unique
   /// Nullable: 15 of 140 enabled accounts have no mail attribute. Email
   /// notifications silently skip these users rather than failing the send.
-  email       String?  @unique
-  displayName String
-  avatarUrl   String?
+  email               String?      @unique
+  displayName         String
+  avatarUrl           String?
   /// Only ~8% of the directory has thumbnailPhoto, so generated initials avatars
   /// are the norm, not the fallback. See DESIGN.md §1.
-  hasDirectoryPhoto Boolean @default(false)
+  hasDirectoryPhoto   Boolean      @default(false)
   /// Which of the two the app should render, and who may write `avatarUrl`.
   /// The nightly sync is forbidden from touching an UPLOAD.
-  avatarSource   AvatarSource @default(NONE)
-  avatarUpdatedAt DateTime?   @db.Timestamptz(3)
-  title       String?
+  avatarSource        AvatarSource @default(NONE)
+  avatarUpdatedAt     DateTime?    @db.Timestamptz(3)
+  title               String?
   /// Verbatim AD `department` string, kept for audit and for re-running mapping.
-  departmentRaw String?
+  departmentRaw       String?
   /// Canonical department, resolved through DepartmentAlias. Null is expected.
-  departmentId String?  @db.Uuid
-  managerId   String?  @db.Uuid
+  departmentId        String?      @db.Uuid
+  managerId           String?      @db.Uuid
   /// AD `manager` DN. Stored raw so sync can resolve managers in any order, and
   /// so a manager outside the sync scope does not silently drop the link.
-  managerDn   String?
-  roles       Role[]   @default([EMPLOYEE])
-  isActive    Boolean  @default(true)
+  managerDn           String?
+  roles               Role[]       @default([EMPLOYEE])
+  isActive            Boolean      @default(true)
   /// Directory value. Sync writes THIS column only.
-  joinedAt    DateTime @db.Timestamptz(3)
+  joinedAt            DateTime     @db.Timestamptz(3)
   /// Directory value. Often missing or wrong — 42% of the live directory has no
   /// department, and dates are worse. Sync writes THIS column only.
-  birthday    DateTime? @db.Date
+  birthday            DateTime?    @db.Date
   /// Admin corrections. These win over the directory columns and are never touched
   /// by sync, which is the whole point: correcting someone's birthday must not be
   /// undone at 02:00 the next morning.
-  birthdayOverride DateTime? @db.Date
-  joinedAtOverride DateTime? @db.Timestamptz(3)
-  birthdaySource   DateSource @default(DIRECTORY)
-  joinedAtSource   DateSource @default(DIRECTORY)
+  birthdayOverride    DateTime?    @db.Date
+  joinedAtOverride    DateTime?    @db.Timestamptz(3)
+  birthdaySource      DateSource   @default(DIRECTORY)
+  joinedAtSource      DateSource   @default(DIRECTORY)
   /// Feature 8 opt-out. Anniversaries stay visible (they are a work fact); a
   /// birthday is personal, so it is opt-outable and the grant still pays.
-  showBirthday Boolean @default(true)
-  locale      String   @default("en")
-  timezone    String   @default("Asia/Tehran")
+  showBirthday        Boolean      @default(true)
+  locale              String       @default("en")
+  timezone            String       @default("Asia/Tehran")
   /// §9 — opt out of public leaderboards where policy allows.
-  hideFromLeaderboard Boolean @default(false)
+  hideFromLeaderboard Boolean      @default(false)
   /// Not a person. The café counter login, the bootstrap administrator — logins
   /// that represent a capability rather than a colleague.
   ///
@@ -310,47 +310,49 @@ model User {
   /// wall. The directory sync never sets it: AD service accounts are filtered out
   /// before provisioning (ADR-0002), so the only rows carrying it are created
   /// locally.
-  isServiceAccount Boolean @default(false)
-  lastSyncedAt DateTime? @db.Timestamptz(3)
-  createdAt   DateTime @default(now()) @db.Timestamptz(3)
-  updatedAt   DateTime @updatedAt @db.Timestamptz(3)
+  isServiceAccount    Boolean      @default(false)
+  lastSyncedAt        DateTime?    @db.Timestamptz(3)
+  createdAt           DateTime     @default(now()) @db.Timestamptz(3)
+  updatedAt           DateTime     @updatedAt @db.Timestamptz(3)
 
-  manager   User?  @relation("Reports", fields: [managerId], references: [id], onDelete: SetNull)
-  reports   User[] @relation("Reports")
-  dept      Department? @relation(fields: [departmentId], references: [id], onDelete: SetNull)
+  manager User?       @relation("Reports", fields: [managerId], references: [id], onDelete: SetNull)
+  reports User[]      @relation("Reports")
+  dept    Department? @relation(fields: [departmentId], references: [id], onDelete: SetNull)
 
-  wallets           Wallet[]
-  ledgerEntries     LedgerEntry[]
-  sentRecognitions      Recognition[] @relation("Sender")
-  receivedRecognitions  Recognition[] @relation("Receiver")
-  batches           RecognitionBatch[]
-  reactions         Reaction[]
-  comments          Comment[]
-  redemptions       Redemption[]        @relation("Redeemer")
-  approvedRedemptions Redemption[]      @relation("Approver")
-  badges            UserBadge[]
-  notifications     Notification[]
-  notificationPrefs NotificationPreference[]
-  wishlist          WishlistItem[]
-  auditLogs         AuditLog[]          @relation("Actor")
-  nominationsMade   Nomination[]        @relation("Nominator")
-  nominationsGot    Nomination[]        @relation("Nominee")
-  flagsRaised       Flag[]              @relation("Reporter")
-  flagsResolved     Flag[]              @relation("Resolver")
-  sessions          RefreshToken[]
-  idempotencyKeys   IdempotencyKey[]
-  teamPools         TeamPool[]          @relation("PoolOwner")
-  roleOverrides     RoleOverride[]
-  streak            Streak?
-  vouchersBurned    RedemptionVoucher[] @relation("VoucherOperator")
-  systemGrants      SystemGrant[]
-  pairCreditsIn     PairCredit[]        @relation("PairReceiver")
-  pairCreditsOut    PairCredit[]        @relation("PairSender")
-  avatar            UserAvatar?
-  surveyResponses   SurveyResponse[]
-  surveyNominations SurveyAnswer[]      @relation("NominatedInSurvey")
-  allowanceOverride UserAllowanceOverride? @relation("OverrideSubject")
-  allowanceOverridesSet UserAllowanceOverride[] @relation("OverrideAuthor")
+  wallets               Wallet[]
+  ledgerEntries         LedgerEntry[]
+  sentRecognitions      Recognition[]            @relation("Sender")
+  receivedRecognitions  Recognition[]            @relation("Receiver")
+  batches               RecognitionBatch[]
+  reactions             Reaction[]
+  comments              Comment[]
+  redemptions           Redemption[]             @relation("Redeemer")
+  approvedRedemptions   Redemption[]             @relation("Approver")
+  badges                UserBadge[]
+  notifications         Notification[]
+  notificationPrefs     NotificationPreference[]
+  wishlist              WishlistItem[]
+  auditLogs             AuditLog[]               @relation("Actor")
+  nominationsMade       Nomination[]             @relation("Nominator")
+  nominationsGot        Nomination[]             @relation("Nominee")
+  flagsRaised           Flag[]                   @relation("Reporter")
+  flagsResolved         Flag[]                   @relation("Resolver")
+  sessions              RefreshToken[]
+  idempotencyKeys       IdempotencyKey[]
+  teamPools             TeamPool[]               @relation("PoolOwner")
+  roleOverrides         RoleOverride[]
+  streak                Streak?
+  vouchersBurned        RedemptionVoucher[]      @relation("VoucherOperator")
+  systemGrants          SystemGrant[]
+  pairCreditsIn         PairCredit[]             @relation("PairReceiver")
+  pairCreditsOut        PairCredit[]             @relation("PairSender")
+  avatar                UserAvatar?
+  emojiReceived         EmojiBurst[]             @relation("EmojiBurstRecipient")
+  emojiSent             EmojiBurst[]             @relation("EmojiBurstSender")
+  surveyResponses       SurveyResponse[]
+  surveyNominations     SurveyAnswer[]           @relation("NominatedInSurvey")
+  allowanceOverride     UserAllowanceOverride?   @relation("OverrideSubject")
+  allowanceOverridesSet UserAllowanceOverride[]  @relation("OverrideAuthor")
 
   @@index([departmentId, isActive])
   @@index([managerId])
@@ -373,6 +375,31 @@ model User {
 ///
 /// Bytes are stored ALREADY STRIPPED of metadata (see profiles/image.ts). Nothing
 /// downstream re-checks, so the write path is the only place that has to be right.
+/// One emoji thrown at somebody in Servatjoo mode, waiting to be shown once.
+///
+/// A QUEUE, not a log. The row exists only between the throw and the moment the
+/// recipient's wall claims it; claiming deletes it. Keeping them would turn a
+/// bit of fun into a permanent record of who threw what at whom, which is a
+/// different feature and one nobody asked for.
+///
+/// There is deliberately no unique constraint on (from, to): throwing three
+/// things at somebody is allowed, and the rain is nicer for it.
+model EmojiBurst {
+  id          String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  /// Who it lands on.
+  recipientId String   @db.Uuid
+  senderId    String   @db.Uuid
+  /// A single grapheme, validated at the edge. Not an arbitrary string.
+  emoji       String   @db.VarChar(32)
+  createdAt   DateTime @default(now()) @db.Timestamptz(3)
+
+  recipient User @relation("EmojiBurstRecipient", fields: [recipientId], references: [id], onDelete: Cascade)
+  sender    User @relation("EmojiBurstSender", fields: [senderId], references: [id], onDelete: Cascade)
+
+  /// The only query there is: everything waiting for one person, oldest first.
+  @@index([recipientId, createdAt])
+}
+
 model UserAvatar {
   userId      String   @id @db.Uuid
   /// image/png or image/jpeg, decided from the magic bytes, never from the client.
@@ -395,12 +422,12 @@ model UserAvatar {
 /// Grouping leaderboards or heatmaps on the raw string would split teams in two and
 /// silently corrupt the per-head-count normalisation in §6.3.
 model Department {
-  id        String  @id @default(dbgenerated("uuidv7()")) @db.Uuid
-  slug      String  @unique
+  id        String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  slug      String   @unique
   name      Json // { "en": "Engineering", "fa": "مهندسی" }
   /// Head count is derived, not stored — leaderboard normalisation must not drift.
-  isActive  Boolean @default(true)
-  sortOrder Int     @default(0)
+  isActive  Boolean  @default(true)
+  sortOrder Int      @default(0)
   createdAt DateTime @default(now()) @db.Timestamptz(3)
 
   users          User[]
@@ -418,7 +445,7 @@ model DepartmentAlias {
   id           String @id @default(dbgenerated("uuidv7()")) @db.Uuid
   /// Exact raw string as it appears in AD, case-preserved.
   rawValue     String @unique
-  departmentId String  @db.Uuid
+  departmentId String @db.Uuid
 
   department Department @relation(fields: [departmentId], references: [id], onDelete: Cascade)
 
@@ -428,16 +455,16 @@ model DepartmentAlias {
 /// Rotating refresh tokens (httpOnly cookie). Stored hashed; rotation chain lets us
 /// detect replay of a revoked token and kill the whole family.
 model RefreshToken {
-  id         String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
-  userId     String  @db.Uuid
-  tokenHash  String   @unique
+  id         String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  userId     String    @db.Uuid
+  tokenHash  String    @unique
   familyId   String
-  expiresAt  DateTime @db.Timestamptz(3)
+  expiresAt  DateTime  @db.Timestamptz(3)
   revokedAt  DateTime? @db.Timestamptz(3)
   replacedBy String?
   ip         String?
   userAgent  String?
-  createdAt  DateTime @default(now()) @db.Timestamptz(3)
+  createdAt  DateTime  @default(now()) @db.Timestamptz(3)
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
@@ -456,13 +483,13 @@ model RoleMapping {
 
 /// Local grant of a role that does not exist in the directory (§3.3).
 model RoleOverride {
-  id        String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
-  userId    String  @db.Uuid
+  id        String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  userId    String    @db.Uuid
   role      Role
   reason    String
-  grantedBy String  @db.Uuid
+  grantedBy String    @db.Uuid
   expiresAt DateTime? @db.Timestamptz(3)
-  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  createdAt DateTime  @default(now()) @db.Timestamptz(3)
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
@@ -476,11 +503,11 @@ model RoleOverride {
 /// One row per user per allowance period. givingBalance is period-scoped and
 /// expires; earnedBalance and lifetime totals are carried forward on rollover.
 model Wallet {
-  id            String @id @default(dbgenerated("uuidv7()")) @db.Uuid
-  userId        String  @db.Uuid
-  periodId      String  @db.Uuid
-  givingBalance Int    @default(0)
-  earnedBalance Int    @default(0)
+  id             String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  userId         String   @db.Uuid
+  periodId       String   @db.Uuid
+  givingBalance  Int      @default(0)
+  earnedBalance  Int      @default(0)
   /// DISPLAY ONLY — the sum of currently-open redemption holds, for showing
   /// "60ᵏ pending at the café". Derived from the ledger and reconciled nightly.
   ///
@@ -499,11 +526,11 @@ model Wallet {
   /// Note heldBalance may legitimately EXCEED earnedBalance (hold your whole balance
   /// and you end at earned 0 / held 60), which is why the old
   /// `Wallet_held_within_earned` CHECK was dropped — it encoded the wrong model.
-  heldBalance   Int    @default(0)
-  lifetimeGiven Int    @default(0)
-  lifetimeEarned Int   @default(0)
-  version       Int    @default(0) // optimistic-lock counter; writes also take FOR UPDATE
-  updatedAt     DateTime @updatedAt @db.Timestamptz(3)
+  heldBalance    Int      @default(0)
+  lifetimeGiven  Int      @default(0)
+  lifetimeEarned Int      @default(0)
+  version        Int      @default(0) // optimistic-lock counter; writes also take FOR UPDATE
+  updatedAt      DateTime @updatedAt @db.Timestamptz(3)
 
   user   User            @relation(fields: [userId], references: [id], onDelete: Cascade)
   period AllowancePeriod @relation(fields: [periodId], references: [id])
@@ -519,10 +546,10 @@ model AllowancePeriod {
   defaultAmount Int
   timezone      String       @default("Asia/Tehran")
   rollover      Boolean      @default(false)
-  opensAt       DateTime @db.Timestamptz(3)
-  closesAt      DateTime @db.Timestamptz(3)
+  opensAt       DateTime     @db.Timestamptz(3)
+  closesAt      DateTime     @db.Timestamptz(3)
   status        PeriodStatus @default(SCHEDULED)
-  closedAt      DateTime? @db.Timestamptz(3)
+  closedAt      DateTime?    @db.Timestamptz(3)
 
   wallets Wallet[]
 
@@ -532,12 +559,12 @@ model AllowancePeriod {
 
 /// Per-department / per-role allowance override (§6.2).
 model AllowanceRule {
-  id           String  @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  id           String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
   departmentId String?  @db.Uuid
   role         Role?
   amount       Int
-  isActive     Boolean @default(true)
-  updatedBy    String  @db.Uuid
+  isActive     Boolean  @default(true)
+  updatedBy    String   @db.Uuid
   updatedAt    DateTime @updatedAt @db.Timestamptz(3)
 
   department Department? @relation(fields: [departmentId], references: [id], onDelete: Cascade)
@@ -577,7 +604,7 @@ model UserAllowanceOverride {
 /// APPEND-ONLY. Never updated, never deleted. Source of truth.
 model LedgerEntry {
   id           String     @id @default(dbgenerated("uuidv7()")) @db.Uuid
-  userId       String  @db.Uuid
+  userId       String     @db.Uuid
   wallet       WalletKind
   type         LedgerType
   /// Signed. Positive credits the wallet, negative debits it.
@@ -586,10 +613,10 @@ model LedgerEntry {
   balanceAfter Int
   refType      String? // "Recognition" | "Redemption" | "AllowancePeriod" | ...
   refId        String?
-  periodId     String?  @db.Uuid
+  periodId     String?    @db.Uuid
   reason       String? // required by policy for ADMIN_ADJUST
   actorId      String? // set when an admin caused someone else's movement @db.Uuid
-  createdAt    DateTime @default(now()) @db.Timestamptz(3)
+  createdAt    DateTime   @default(now()) @db.Timestamptz(3)
 
   user User @relation(fields: [userId], references: [id])
 
@@ -604,14 +631,14 @@ model LedgerEntry {
 
 /// Idempotency-Key support for every coin-moving mutation (§4, §8).
 model IdempotencyKey {
-  id           String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
-  userId       String  @db.Uuid
+  id           String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  userId       String    @db.Uuid
   key          String
   endpoint     String
   requestHash  String
   statusCode   Int?
   responseBody Json?
-  lockedAt     DateTime @default(now()) @db.Timestamptz(3)
+  lockedAt     DateTime  @default(now()) @db.Timestamptz(3)
   completedAt  DateTime? @db.Timestamptz(3)
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -629,7 +656,7 @@ model IdempotencyKey {
 /// ledger, leaderboard and graph all stay per-pair — the batch only groups them.
 model RecognitionBatch {
   id         String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
-  senderId   String  @db.Uuid
+  senderId   String   @db.Uuid
   totalCost  Int
   recipients Int
   createdAt  DateTime @default(now()) @db.Timestamptz(3)
@@ -641,54 +668,54 @@ model RecognitionBatch {
 }
 
 model Recognition {
-  id            String     @id @default(dbgenerated("uuidv7()")) @db.Uuid
-  batchId       String?  @db.Uuid
-  senderId      String  @db.Uuid
-  receiverId    String  @db.Uuid
+  id              String     @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  batchId         String?    @db.Uuid
+  senderId        String     @db.Uuid
+  receiverId      String     @db.Uuid
   /// Face value charged to the sender.
-  amount        Int
+  amount          Int
   /// Credited to the receiver = amount + bonusAmount.
-  bonusAmount   Int        @default(0)
+  bonusAmount     Int        @default(0)
   /// Effective tag multiplier in basis points at time of send (10000 = x1.00).
   /// Snapshotted so later tag edits never rewrite history.
-  multiplierBps Int        @default(10000)
-  message       String     @db.VarChar(500)
-  visibility    Visibility @default(PUBLIC)
-  teamContextId String?  @db.Uuid
+  multiplierBps   Int        @default(10000)
+  message         String     @db.VarChar(500)
+  visibility      Visibility @default(PUBLIC)
+  teamContextId   String?    @db.Uuid
   /// Source of the record: "web" | "slack" | "teams" | "nomination" | "anniversary".
-  origin        String     @default("web")
-  editedAt      DateTime? @db.Timestamptz(3)
-  editCount     Int        @default(0)
-  deletedAt     DateTime? @db.Timestamptz(3)
-  deletedById   String?  @db.Uuid
-  deleteReason  String?
+  origin          String     @default("web")
+  editedAt        DateTime?  @db.Timestamptz(3)
+  editCount       Int        @default(0)
+  deletedAt       DateTime?  @db.Timestamptz(3)
+  deletedById     String?    @db.Uuid
+  deleteReason    String?
   /// Portion of (amount + bonusAmount) that became spendable for the receiver.
   /// Lower than the face value when the per-colleague season cap was already
   /// reached — see PairCredit. The feed still shows the full amount; only the
   /// wallet is limited.
-  spendableAmount Int      @default(0)
+  spendableAmount Int        @default(0)
   /// Amount clawed back by the pair cap, mirrored by a PAIR_CAP_FORFEIT entry.
-  forfeitedAmount Int      @default(0)
+  forfeitedAmount Int        @default(0)
   /// Denormalised for feed performance; reconciled nightly.
-  reactionCount Int        @default(0)
-  commentCount  Int        @default(0)
-  createdAt     DateTime @default(now()) @db.Timestamptz(3)
+  reactionCount   Int        @default(0)
+  commentCount    Int        @default(0)
+  createdAt       DateTime   @default(now()) @db.Timestamptz(3)
 
   /// STORED generated column maintained by Postgres (see the raw-SQL migration).
   /// It MUST be declared here even though Prisma cannot manage generated columns:
   /// without it Prisma treats the column as drift and every `migrate dev` proposes
   /// dropping it, which would silently destroy full-text search.
   /// Never write to this field — Postgres owns it.
-  messageTsv    Unsupported("tsvector")?
+  messageTsv Unsupported("tsvector")?
 
-  batch    RecognitionBatch? @relation(fields: [batchId], references: [id])
-  sender   User              @relation("Sender", fields: [senderId], references: [id])
-  receiver User              @relation("Receiver", fields: [receiverId], references: [id])
-  tags     RecognitionTag[]
+  batch     RecognitionBatch?    @relation(fields: [batchId], references: [id])
+  sender    User                 @relation("Sender", fields: [senderId], references: [id])
+  receiver  User                 @relation("Receiver", fields: [receiverId], references: [id])
+  tags      RecognitionTag[]
   reactions Reaction[]
-  comments Comment[]
-  versions RecognitionVersion[]
-  flags    Flag[]
+  comments  Comment[]
+  versions  RecognitionVersion[]
+  flags     Flag[]
 
   @@index([createdAt(sort: Desc)])
   @@index([receiverId, createdAt(sort: Desc)])
@@ -702,10 +729,10 @@ model Recognition {
 /// can see what was originally written.
 model RecognitionVersion {
   id            String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
-  recognitionId String  @db.Uuid
+  recognitionId String   @db.Uuid
   message       String   @db.VarChar(500)
   tagIds        String[] @db.Uuid
-  editedById    String  @db.Uuid
+  editedById    String   @db.Uuid
   createdAt     DateTime @default(now()) @db.Timestamptz(3)
 
   recognition Recognition @relation(fields: [recognitionId], references: [id], onDelete: Cascade)
@@ -716,8 +743,8 @@ model RecognitionVersion {
 /// Explicit join table (rather than an implicit m-n) so we can snapshot the
 /// multiplier that applied per tag and index tag→time for analytics.
 model RecognitionTag {
-  recognitionId String  @db.Uuid
-  tagId         String  @db.Uuid
+  recognitionId String @db.Uuid
+  tagId         String @db.Uuid
   multiplierBps Int    @default(10000)
 
   recognition Recognition @relation(fields: [recognitionId], references: [id], onDelete: Cascade)
@@ -728,23 +755,23 @@ model RecognitionTag {
 }
 
 model Tag {
-  id          String  @id @default(dbgenerated("uuidv7()")) @db.Uuid
-  slug        String  @unique
+  id              String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  slug            String   @unique
   /// { "en": "Ownership", "fa": "مالکیت" }
-  label       Json
-  description Json?
-  icon        String
-  color       String
+  label           Json
+  description     Json?
+  icon            String
+  color           String
   /// Basis points. 12500 = x1.25, topped up from the company pool (§5).
-  multiplierBps Int   @default(10000)
+  multiplierBps   Int      @default(10000)
   /// Pre-fills the amount in the composer when this label is picked. ADVISORY ONLY
   /// — never read server-side, never enforced. A label that could set the amount
   /// would bypass the allowance and make the per-pair anti-trading cap
   /// unenforceable, since that cap is expressed in Kudos received from one person.
   suggestedAmount Int?
-  isActive    Boolean @default(true)
-  sortOrder   Int     @default(0)
-  createdAt   DateTime @default(now()) @db.Timestamptz(3)
+  isActive        Boolean  @default(true)
+  sortOrder       Int      @default(0)
+  createdAt       DateTime @default(now()) @db.Timestamptz(3)
 
   recognitions RecognitionTag[]
 
@@ -753,8 +780,8 @@ model Tag {
 
 model Reaction {
   id            String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
-  recognitionId String  @db.Uuid
-  userId        String  @db.Uuid
+  recognitionId String   @db.Uuid
+  userId        String   @db.Uuid
   emoji         String
   createdAt     DateTime @default(now()) @db.Timestamptz(3)
 
@@ -767,12 +794,12 @@ model Reaction {
 }
 
 model Comment {
-  id            String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
-  recognitionId String  @db.Uuid
-  userId        String  @db.Uuid
-  body          String   @db.VarChar(1000)
+  id            String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  recognitionId String    @db.Uuid
+  userId        String    @db.Uuid
+  body          String    @db.VarChar(1000)
   deletedAt     DateTime? @db.Timestamptz(3)
-  createdAt     DateTime @default(now()) @db.Timestamptz(3)
+  createdAt     DateTime  @default(now()) @db.Timestamptz(3)
 
   recognition Recognition @relation(fields: [recognitionId], references: [id], onDelete: Cascade)
   user        User        @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -803,16 +830,16 @@ model Comment {
 /// change how an existing reward is fulfilled would silently rewrite the terms of
 /// requests already in the queue.
 model Vendor {
-  id          String  @id @default(dbgenerated("uuidv7()")) @db.Uuid
-  slug        String  @unique
+  id           String  @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  slug         String  @unique
   /// { "en": "Company Café", "fa": "کافهٔ شرکت" }
-  name        Json
-  description Json?
-  logoUrl     String?
+  name         Json
+  description  Json?
+  logoUrl      String?
   contactEmail String?
   contactPhone String?
-  isActive    Boolean @default(true)
-  sortOrder   Int     @default(0)
+  isActive     Boolean @default(true)
+  sortOrder    Int     @default(0)
 
   /// Pre-fills the reward form. Never consulted once a reward exists.
   defaultFulfillmentType   FulfillmentType?
@@ -828,41 +855,41 @@ model Vendor {
 }
 
 model Reward {
-  id               String          @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  id                     String          @id @default(dbgenerated("uuidv7()")) @db.Uuid
   /// Stable, admin-editable handle for deep links (/rewards/espresso). Unique so
   /// the seed is idempotent, but it is a slug, never a behaviour switch.
-  slug             String          @unique
+  slug                   String          @unique
   /// Nullable: rewards predate vendors, and inventing a supplier for an existing
   /// item would put a false fact in the database. Unset means "not attributed".
-  vendorId         String?         @db.Uuid
-  title            Json
-  description      Json
-  imageUrl         String?
-  cost             Int
-  category         RewardCategory
+  vendorId               String?         @db.Uuid
+  title                  Json
+  description            Json
+  imageUrl               String?
+  cost                   Int
+  category               RewardCategory
   /// null = unlimited stock.
-  stock            Int?
-  lowStockAt       Int?
-  isActive         Boolean         @default(true)
-  requiresApproval Boolean         @default(true)
-  fulfillmentType  FulfillmentType @default(MANUAL)
+  stock                  Int?
+  lowStockAt             Int?
+  isActive               Boolean         @default(true)
+  requiresApproval       Boolean         @default(true)
+  fulfillmentType        FulfillmentType @default(MANUAL)
   /// Department ids. Empty array = visible to everyone.
-  visibleToDepartmentIds String[] @default([]) @db.Uuid
-  termsText        Json?
-  etaDays          Int?
+  visibleToDepartmentIds String[]        @default([]) @db.Uuid
+  termsText              Json?
+  etaDays                Int?
   /// Anti-abuse for high-frequency items: max redemptions per user per day.
   /// null = unlimited. Primarily for CAFE items ("2 coffees a day").
-  dailyLimitPerUser Int?
+  dailyLimitPerUser      Int?
   /// How long an INSTANT_VOUCHER stays valid. Short by design: a voucher is meant
   /// to be shown at the counter now, not hoarded and traded later.
-  voucherTtlMinutes Int?           @default(15)
-  sortOrder        Int             @default(0)
-  createdAt        DateTime @default(now()) @db.Timestamptz(3)
-  updatedAt        DateTime @updatedAt @db.Timestamptz(3)
+  voucherTtlMinutes      Int?            @default(15)
+  sortOrder              Int             @default(0)
+  createdAt              DateTime        @default(now()) @db.Timestamptz(3)
+  updatedAt              DateTime        @updatedAt @db.Timestamptz(3)
 
   /// SetNull, not Cascade: retiring a supplier must never delete the rewards people
   /// have already redeemed against, and a Redemption's FK to Reward is required.
-  vendor      Vendor?       @relation(fields: [vendorId], references: [id], onDelete: SetNull)
+  vendor      Vendor?        @relation(fields: [vendorId], references: [id], onDelete: SetNull)
   redemptions Redemption[]
   wishlisted  WishlistItem[]
 
@@ -872,31 +899,31 @@ model Reward {
 }
 
 model Redemption {
-  id          String           @id @default(dbgenerated("uuidv7()")) @db.Uuid
-  userId      String  @db.Uuid
-  rewardId    String  @db.Uuid
+  id           String           @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  userId       String           @db.Uuid
+  rewardId     String           @db.Uuid
   /// Cost snapshotted at request time; later price changes never alter a request.
-  cost        Int
-  status      RedemptionStatus @default(REQUESTED)
-  notes       String?
+  cost         Int
+  status       RedemptionStatus @default(REQUESTED)
+  notes        String?
   decisionNote String?
-  approverId  String?  @db.Uuid
-  approvedAt  DateTime? @db.Timestamptz(3)
-  fulfilledAt DateTime? @db.Timestamptz(3)
-  cancelledAt DateTime? @db.Timestamptz(3)
-  trackingRef String?
-  quarterKey  String // "2026-Q3" — cheap grouping for per-quarter caps
-  createdAt   DateTime @default(now()) @db.Timestamptz(3)
-  updatedAt   DateTime @updatedAt @db.Timestamptz(3)
+  approverId   String?          @db.Uuid
+  approvedAt   DateTime?        @db.Timestamptz(3)
+  fulfilledAt  DateTime?        @db.Timestamptz(3)
+  cancelledAt  DateTime?        @db.Timestamptz(3)
+  trackingRef  String?
+  quarterKey   String // "2026-Q3" — cheap grouping for per-quarter caps
+  createdAt    DateTime         @default(now()) @db.Timestamptz(3)
+  updatedAt    DateTime         @updatedAt @db.Timestamptz(3)
 
   /// Local day key in the company timezone ("2026-08-05"), for per-day limits.
   /// Stored rather than derived because "today" depends on COMPANY_TIMEZONE, not
   /// on the server's clock or the reader's locale.
-  dayKey      String?
+  dayKey String?
 
-  user     User   @relation("Redeemer", fields: [userId], references: [id])
-  reward   Reward @relation(fields: [rewardId], references: [id])
-  approver User?  @relation("Approver", fields: [approverId], references: [id])
+  user     User               @relation("Redeemer", fields: [userId], references: [id])
+  reward   Reward             @relation(fields: [rewardId], references: [id])
+  approver User?              @relation("Approver", fields: [approverId], references: [id])
   voucher  RedemptionVoucher?
 
   @@index([status, createdAt])
@@ -923,13 +950,13 @@ model RedemptionVoucher {
   /// Short, unambiguous, human-enterable when the QR scanner fails. Generated from
   /// a Crockford-style alphabet with I/L/O/U removed to avoid misreads.
   code         String    @unique
-  expiresAt    DateTime @db.Timestamptz(3)
+  expiresAt    DateTime  @db.Timestamptz(3)
   redeemedAt   DateTime? @db.Timestamptz(3)
   /// The CAFE_OPERATOR account that burned it.
   redeemedById String?   @db.Uuid
   /// Free-text counter note ("made as decaf").
   counterNote  String?
-  createdAt    DateTime @default(now()) @db.Timestamptz(3)
+  createdAt    DateTime  @default(now()) @db.Timestamptz(3)
 
   redemption Redemption @relation(fields: [redemptionId], references: [id], onDelete: Cascade)
   redeemedBy User?      @relation("VoucherOperator", fields: [redeemedById], references: [id])
@@ -949,19 +976,19 @@ model RedemptionVoucher {
 /// unfairly. Capping per direction limits what any single colleague can be worth to
 /// you, which is exactly the trading incentive, without touching anything else.
 model PairCredit {
-  id             String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
-  receiverId     String   @db.Uuid
-  senderId       String   @db.Uuid
-  seasonId       String   @db.Uuid
+  id               String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  receiverId       String   @db.Uuid
+  senderId         String   @db.Uuid
+  seasonId         String   @db.Uuid
   /// Face value received from this colleague this season.
-  receivedTotal  Int      @default(0)
+  receivedTotal    Int      @default(0)
   /// Portion that actually became spendable.
-  spendableTotal Int      @default(0)
+  spendableTotal   Int      @default(0)
   /// Portion clawed back by the cap.
-  forfeitedTotal Int      @default(0)
-  recognitionCount Int    @default(0)
-  firstAt        DateTime @default(now()) @db.Timestamptz(3)
-  lastAt         DateTime @default(now()) @db.Timestamptz(3)
+  forfeitedTotal   Int      @default(0)
+  recognitionCount Int      @default(0)
+  firstAt          DateTime @default(now()) @db.Timestamptz(3)
+  lastAt           DateTime @default(now()) @db.Timestamptz(3)
 
   receiver User   @relation("PairReceiver", fields: [receiverId], references: [id], onDelete: Cascade)
   sender   User   @relation("PairSender", fields: [senderId], references: [id], onDelete: Cascade)
@@ -975,12 +1002,12 @@ model PairCredit {
 
 /// Per-user or per-department redemption cap per quarter (§5).
 model RedemptionCap {
-  id           String  @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  id           String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
   userId       String?  @db.Uuid
   departmentId String?  @db.Uuid
   maxCoins     Int
-  isActive     Boolean @default(true)
-  updatedBy    String  @db.Uuid
+  isActive     Boolean  @default(true)
+  updatedBy    String   @db.Uuid
   updatedAt    DateTime @updatedAt @db.Timestamptz(3)
 
   department Department? @relation(fields: [departmentId], references: [id], onDelete: Cascade)
@@ -989,11 +1016,11 @@ model RedemptionCap {
 }
 
 model WishlistItem {
-  id         String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
-  userId     String  @db.Uuid
-  rewardId   String  @db.Uuid
+  id         String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  userId     String    @db.Uuid
+  rewardId   String    @db.Uuid
   notifiedAt DateTime? @db.Timestamptz(3)
-  createdAt  DateTime @default(now()) @db.Timestamptz(3)
+  createdAt  DateTime  @default(now()) @db.Timestamptz(3)
 
   user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
   reward Reward @relation(fields: [rewardId], references: [id], onDelete: Cascade)
@@ -1026,25 +1053,25 @@ model WishlistItem {
 ///
 /// Written up as ADR-0005.
 model Survey {
-  id          String        @id @default(dbgenerated("uuidv7()")) @db.Uuid
-  slug        String        @unique
-  title       Json
-  description Json
-  cadence     SurveyCadence @default(ONE_OFF)
-  status      SurveyStatus  @default(DRAFT)
-  opensAt     DateTime      @db.Timestamptz(3)
-  closesAt    DateTime      @db.Timestamptz(3)
+  id                   String        @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  slug                 String        @unique
+  title                Json
+  description          Json
+  cadence              SurveyCadence @default(ONE_OFF)
+  status               SurveyStatus  @default(DRAFT)
+  opensAt              DateTime      @db.Timestamptz(3)
+  closesAt             DateTime      @db.Timestamptz(3)
   /// Who may answer: { "departmentIds": [...], "roles": [...] }. Empty = everyone.
-  audience    Json          @default("{}")
+  audience             Json          @default("{}")
   /// Below this many responses, an aggregate is withheld entirely. Snapshotted from
   /// the setting when the survey is created, so tightening the company default later
   /// cannot retroactively reveal a survey that was promised a higher floor.
-  minResponsesToReveal Int  @default(5)
-  seasonId    String?       @db.Uuid
-  createdBy   String        @db.Uuid
-  scoredAt    DateTime?     @db.Timestamptz(3)
-  createdAt   DateTime      @default(now()) @db.Timestamptz(3)
-  updatedAt   DateTime      @updatedAt @db.Timestamptz(3)
+  minResponsesToReveal Int           @default(5)
+  seasonId             String?       @db.Uuid
+  createdBy            String        @db.Uuid
+  scoredAt             DateTime?     @db.Timestamptz(3)
+  createdAt            DateTime      @default(now()) @db.Timestamptz(3)
+  updatedAt            DateTime      @updatedAt @db.Timestamptz(3)
 
   questions  SurveyQuestion[]
   responses  SurveyResponse[]
@@ -1064,8 +1091,8 @@ model SurveyQuestion {
   required  Boolean            @default(true)
   sortOrder Int                @default(0)
 
-  survey  Survey          @relation(fields: [surveyId], references: [id], onDelete: Cascade)
-  answers SurveyAnswer[]
+  survey     Survey            @relation(fields: [surveyId], references: [id], onDelete: Cascade)
+  answers    SurveyAnswer[]
   aggregates SurveyAggregate[]
 
   @@index([surveyId, sortOrder])
@@ -1092,11 +1119,11 @@ model SurveyResponse {
 }
 
 model SurveyAnswer {
-  id         String  @id @default(dbgenerated("uuidv7()")) @db.Uuid
-  responseId String  @db.Uuid
-  questionId String  @db.Uuid
-  valueInt   Int?
-  valueText  String?
+  id            String  @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  responseId    String  @db.Uuid
+  questionId    String  @db.Uuid
+  valueInt      Int?
+  valueText     String?
   /// PEER_NOMINATION only: who was named.
   subjectUserId String? @db.Uuid
 
@@ -1133,11 +1160,11 @@ model SurveyAggregate {
 }
 
 model Season {
-  id        String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
-  name      String
-  startsAt  DateTime @db.Timestamptz(3)
-  endsAt    DateTime @db.Timestamptz(3)
-  isActive  Boolean  @default(false)
+  id         String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  name       String
+  startsAt   DateTime  @db.Timestamptz(3)
+  endsAt     DateTime  @db.Timestamptz(3)
+  isActive   Boolean   @default(false)
   archivedAt DateTime? @db.Timestamptz(3)
 
   badges      UserBadge[]
@@ -1148,25 +1175,25 @@ model Season {
 }
 
 model Badge {
-  id       String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
-  slug     String    @unique
-  title    Json
+  id          String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  slug        String    @unique
+  title       Json
   description Json?
   /// Machine-readable rule, e.g.
   /// { "kind": "TAG_COUNT", "tag": "mentoring", "threshold": 10, "window": "SEASON" }
-  criteria Json
-  icon     String
-  tier     BadgeTier @default(BRONZE)
-  isActive Boolean   @default(true)
-  sortOrder Int      @default(0)
+  criteria    Json
+  icon        String
+  tier        BadgeTier @default(BRONZE)
+  isActive    Boolean   @default(true)
+  sortOrder   Int       @default(0)
 
   awards UserBadge[]
 }
 
 model UserBadge {
   id        String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
-  userId    String  @db.Uuid
-  badgeId   String  @db.Uuid
+  userId    String   @db.Uuid
+  badgeId   String   @db.Uuid
   seasonId  String?  @db.Uuid
   /// Snapshot of the metric that earned it, for the profile progress ring.
   progress  Json?
@@ -1183,7 +1210,7 @@ model UserBadge {
 /// Archived per-season leaderboard (§5, §6.3).
 model LeaderboardSnapshot {
   id       String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
-  seasonId String  @db.Uuid
+  seasonId String   @db.Uuid
   type     String // "MOST_APPRECIATED" | "MOST_GENEROUS" | "RISING" | "TEAMS"
   scope    String // "COMPANY" | department | team id
   rows     Json
@@ -1196,29 +1223,29 @@ model LeaderboardSnapshot {
 
 /// Consecutive months with ≥1 recognition given (§6.5).
 model Streak {
-  userId       String   @id @db.Uuid
-  currentMonths Int     @default(0)
-  longestMonths Int     @default(0)
+  userId          String   @id @db.Uuid
+  currentMonths   Int      @default(0)
+  longestMonths   Int      @default(0)
   lastGivenPeriod String?
-  updatedAt    DateTime @updatedAt @db.Timestamptz(3)
+  updatedAt       DateTime @updatedAt @db.Timestamptz(3)
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
 
 /// Manager-nominated, company-funded award beyond the peer allowance (§6.5).
 model Nomination {
-  id          String           @id @default(dbgenerated("uuidv7()")) @db.Uuid
-  nominatorId String  @db.Uuid
-  nomineeId   String  @db.Uuid
-  amount      Int
-  justification String         @db.VarChar(2000)
-  status      NominationStatus @default(SUBMITTED)
-  approverId  String?  @db.Uuid
-  decisionNote String?
-  decidedAt   DateTime? @db.Timestamptz(3)
+  id            String           @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  nominatorId   String           @db.Uuid
+  nomineeId     String           @db.Uuid
+  amount        Int
+  justification String           @db.VarChar(2000)
+  status        NominationStatus @default(SUBMITTED)
+  approverId    String?          @db.Uuid
+  decisionNote  String?
+  decidedAt     DateTime?        @db.Timestamptz(3)
   /// Set once approved and the resulting Recognition has been created.
-  recognitionId String?  @db.Uuid
-  createdAt   DateTime @default(now()) @db.Timestamptz(3)
+  recognitionId String?          @db.Uuid
+  createdAt     DateTime         @default(now()) @db.Timestamptz(3)
 
   nominator User @relation("Nominator", fields: [nominatorId], references: [id])
   nominee   User @relation("Nominee", fields: [nomineeId], references: [id])
@@ -1230,8 +1257,8 @@ model Nomination {
 model TeamPool {
   id           String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
   name         String
-  departmentId String  @db.Uuid
-  ownerId      String  @db.Uuid
+  departmentId String   @db.Uuid
+  ownerId      String   @db.Uuid
   balance      Int      @default(0)
   periodId     String?  @db.Uuid
   isActive     Boolean  @default(true)
@@ -1248,18 +1275,18 @@ model TeamPool {
 // ─────────────────────────────────────────────────────────────────────────────
 
 model Flag {
-  id            String     @id @default(dbgenerated("uuidv7()")) @db.Uuid
-  recognitionId String  @db.Uuid
-  reporterId    String?  @db.Uuid
-  source        FlagSource
-  reason        String?
+  id             String     @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  recognitionId  String     @db.Uuid
+  reporterId     String?    @db.Uuid
+  source         FlagSource
+  reason         String?
   /// Heuristic detail: matched words, reciprocity ratio, etc.
-  signal        Json?
-  status        FlagStatus @default(OPEN)
-  resolvedById  String?  @db.Uuid
+  signal         Json?
+  status         FlagStatus @default(OPEN)
+  resolvedById   String?    @db.Uuid
   resolutionNote String?
-  resolvedAt    DateTime? @db.Timestamptz(3)
-  createdAt     DateTime @default(now()) @db.Timestamptz(3)
+  resolvedAt     DateTime?  @db.Timestamptz(3)
+  createdAt      DateTime   @default(now()) @db.Timestamptz(3)
 
   recognition Recognition @relation(fields: [recognitionId], references: [id], onDelete: Cascade)
   reporter    User?       @relation("Reporter", fields: [reporterId], references: [id])
@@ -1280,13 +1307,13 @@ model BlockedWord {
 
 model Notification {
   id        String           @id @default(dbgenerated("uuidv7()")) @db.Uuid
-  userId    String  @db.Uuid
+  userId    String           @db.Uuid
   type      NotificationType
   payload   Json
   /// Groups "5 people reacted to your recognition" into one bell row.
   groupKey  String?
-  readAt    DateTime? @db.Timestamptz(3)
-  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  readAt    DateTime?        @db.Timestamptz(3)
+  createdAt DateTime         @default(now()) @db.Timestamptz(3)
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
@@ -1296,7 +1323,7 @@ model Notification {
 
 model NotificationPreference {
   id      String           @id @default(dbgenerated("uuidv7()")) @db.Uuid
-  userId  String  @db.Uuid
+  userId  String           @db.Uuid
   type    NotificationType
   channel Channel
   enabled Boolean          @default(true)
@@ -1307,18 +1334,18 @@ model NotificationPreference {
 }
 
 model AuditLog {
-  id         String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
-  actorId    String?  @db.Uuid
+  id           String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  actorId      String?  @db.Uuid
   /// Set when the action was performed while impersonating (§6.2).
   onBehalfOfId String?  @db.Uuid
-  action     String
-  entityType String
-  entityId   String?
-  before     Json?
-  after      Json?
-  ip         String?
-  userAgent  String?
-  createdAt  DateTime @default(now()) @db.Timestamptz(3)
+  action       String
+  entityType   String
+  entityId     String?
+  before       Json?
+  after        Json?
+  ip           String?
+  userAgent    String?
+  createdAt    DateTime @default(now()) @db.Timestamptz(3)
 
   actor User? @relation("Actor", fields: [actorId], references: [id])
 
@@ -1378,12 +1405,12 @@ model SystemGrant {
 /// Nightly reconciliation of denormalised balances against the ledger (§9).
 /// A non-empty `drift` fires an alert.
 model ReconciliationRun {
-  id         String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
-  startedAt  DateTime @default(now()) @db.Timestamptz(3)
-  finishedAt DateTime? @db.Timestamptz(3)
-  usersChecked Int    @default(0)
-  drift      Json?
-  ok         Boolean  @default(true)
+  id           String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  startedAt    DateTime  @default(now()) @db.Timestamptz(3)
+  finishedAt   DateTime? @db.Timestamptz(3)
+  usersChecked Int       @default(0)
+  drift        Json?
+  ok           Boolean   @default(true)
 }
 
 // ─────────────────────────────────────────────────────────────────────────────

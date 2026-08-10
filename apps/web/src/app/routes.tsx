@@ -1,43 +1,128 @@
 import { lazy } from 'react';
-import { createBrowserRouter } from 'react-router';
+import { createBrowserRouter, Navigate } from 'react-router';
 
 import { AppShell } from './AppShell';
 import { RouteErrorElement } from './ErrorBoundary';
+import { RootRedirect } from './RootRedirect';
 
 /**
- * Route-level code splitting.
+ * Four panels, four route trees.
  *
- * Every route is a separate chunk. The Wall is the only screen most employees
- * ever open, so the leaderboard's table, the rewards grid and — above all — the
- * explorer's graph and Recharts must not be in the first payload.
+ * They are separate at the URL rather than switched inside one tree, and that
+ * buys three things that a single `/` tree with role branches does not:
  *
- * `React.lazy` + `Suspense` in AppShell rather than React Router's `lazy` route
- * property, because the fallback we want is a skeleton that matches the feed,
- * and that lives in the shell.
+ *   - a link is unambiguous. `/hr` is the reward queue for whoever opens it, and
+ *     an HR colleague can paste it to another without it landing them somewhere
+ *     else entirely;
+ *   - the entitlement check happens once, in the shell, before any screen inside
+ *     requests data it may not read;
+ *   - the café panel has no sibling routes to reach by typing. Its tree contains
+ *     one screen, so "no balances, no profiles, no feed" is a property of the
+ *     route table rather than a promise made by a component.
+ *
+ * Every screen is its own chunk. The wall is the only one most employees ever
+ * open, and the admin settings, the explorer's graph and the counter must not be
+ * in the payload the other seventy people download.
  */
-const WallPage = lazy(() => import('@/routes/wall/WallPage'));
-const LeaderboardPage = lazy(() => import('@/routes/leaderboard/LeaderboardPage'));
-const RewardsPage = lazy(() => import('@/routes/rewards/RewardsPage'));
-const ExplorerPage = lazy(() => import('@/routes/explorer/ExplorerPage'));
-const ProfilePage = lazy(() => import('@/routes/profile/ProfilePage'));
-// Its own chunk for the same reason as the explorer's: a screen a handful of people
-// ever open must not be in the payload the other 70 download.
-const AdminPage = lazy(() => import('@/routes/admin/AdminPage'));
+
+const LoginPage = lazy(() => import('@/routes/auth/LoginPage'));
 const NotFoundPage = lazy(() => import('@/routes/NotFoundPage'));
 
+/* Employee */
+const WallPage = lazy(() => import('@/routes/wall/WallPage'));
+const GivePage = lazy(() => import('@/routes/give/GivePage'));
+const ProfilePage = lazy(() => import('@/routes/profile/ProfilePage'));
+const CelebrationsPage = lazy(() => import('@/routes/celebrations/CelebrationsPage'));
+const LeaderboardPage = lazy(() => import('@/routes/leaderboard/LeaderboardPage'));
+const SurveysPage = lazy(() => import('@/routes/surveys/SurveysPage'));
+const ExplorerPage = lazy(() => import('@/routes/explorer/ExplorerPage'));
+const RewardsPage = lazy(() => import('@/routes/rewards/RewardsPage'));
+const CafePage = lazy(() => import('@/routes/cafe/CafePage'));
+
+/* HR + admin */
+const QueuePage = lazy(() => import('@/routes/queue/QueuePage'));
+const CataloguePage = lazy(() => import('@/routes/catalogue/CataloguePage'));
+const SettingsPage = lazy(() => import('@/routes/settings/SettingsPage'));
+const LabelsPage = lazy(() => import('@/routes/labels/LabelsPage'));
+const VendorsPage = lazy(() => import('@/routes/vendors/VendorsPage'));
+const AllowancesPage = lazy(() => import('@/routes/allowances/AllowancesPage'));
+const ModerationPage = lazy(() => import('@/routes/moderation/ModerationPage'));
+const SurveysAdminPage = lazy(() => import('@/routes/surveys/SurveysAdminPage'));
+
+/* Café */
+const CounterPage = lazy(() => import('@/routes/counter/CounterPage'));
+
 export const router = createBrowserRouter([
+  { path: '/', element: <RootRedirect />, errorElement: <RouteErrorElement /> },
+  { path: '/login', element: <LoginPage />, errorElement: <RouteErrorElement /> },
+
   {
-    path: '/',
-    element: <AppShell />,
+    path: '/app',
+    element: <AppShell panel="employee" />,
     errorElement: <RouteErrorElement />,
     children: [
       { index: true, element: <WallPage /> },
-      { path: 'leaderboard', element: <LeaderboardPage /> },
-      { path: 'rewards', element: <RewardsPage /> },
-      { path: 'explorer', element: <ExplorerPage /> },
+      { path: 'give', element: <GivePage /> },
+      { path: 'me', element: <ProfilePage /> },
       { path: 'people/:userId', element: <ProfilePage /> },
-      { path: 'admin', element: <AdminPage /> },
+      { path: 'celebrations', element: <CelebrationsPage /> },
+      { path: 'leaderboard', element: <LeaderboardPage /> },
+      { path: 'surveys', element: <SurveysPage /> },
+      { path: 'explorer', element: <ExplorerPage /> },
+      { path: 'rewards', element: <RewardsPage /> },
+      { path: 'cafe', element: <CafePage /> },
       { path: '*', element: <NotFoundPage /> },
     ],
   },
+
+  {
+    path: '/hr',
+    element: <AppShell panel="hr" />,
+    errorElement: <RouteErrorElement />,
+    children: [
+      { index: true, element: <QueuePage /> },
+      { path: 'catalogue', element: <CataloguePage /> },
+      { path: 'vendors', element: <VendorsPage /> },
+      { path: 'celebrations', element: <CelebrationsPage /> },
+      { path: 'leaderboard', element: <LeaderboardPage /> },
+      // Read-only for HR: the composer is an employee affordance and the wall
+      // screen reads its own panel to decide whether to offer one.
+      { path: 'wall', element: <WallPage /> },
+      { path: '*', element: <NotFoundPage /> },
+    ],
+  },
+
+  {
+    path: '/admin',
+    element: <AppShell panel="admin" />,
+    errorElement: <RouteErrorElement />,
+    children: [
+      { index: true, element: <SettingsPage /> },
+      { path: 'queue', element: <QueuePage /> },
+      { path: 'labels', element: <LabelsPage /> },
+      { path: 'catalogue', element: <CataloguePage /> },
+      { path: 'vendors', element: <VendorsPage /> },
+      { path: 'allowances', element: <AllowancesPage /> },
+      { path: 'moderation', element: <ModerationPage /> },
+      // The admin's survey screen WRITES them; the employee one answers them.
+      // Same noun, two different jobs, so two different components.
+      { path: 'surveys', element: <SurveysAdminPage /> },
+      { path: 'leaderboard', element: <LeaderboardPage /> },
+      { path: '*', element: <NotFoundPage /> },
+    ],
+  },
+
+  {
+    path: '/counter',
+    element: <AppShell panel="cafe" />,
+    errorElement: <RouteErrorElement />,
+    children: [
+      { index: true, element: <CounterPage /> },
+      // Not a 404 page: a café operator who mistypes a URL on a counter device
+      // should land back on the scanner, not on a screen with a link on it.
+      { path: '*', element: <Navigate to="/counter" replace /> },
+    ],
+  },
+
+  { path: '*', element: <NotFoundPage />, errorElement: <RouteErrorElement /> },
 ]);

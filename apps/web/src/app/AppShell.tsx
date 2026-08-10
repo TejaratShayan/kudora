@@ -1,62 +1,153 @@
-import { Suspense, lazy } from 'react';
-import { Outlet } from 'react-router';
+import { Suspense, useEffect } from 'react';
+import { Navigate, Outlet, useLocation } from 'react-router';
 import { useTranslation } from 'react-i18next';
 
-import { Header } from '@/components/shell/Header';
+import { Sidebar } from '@/components/shell/Sidebar';
+import { MobileBars } from '@/components/shell/MobileBars';
 import { ToastViewport } from '@/components/primitives/Toast';
 import { FeedSkeleton } from '@/components/primitives/Skeleton';
 import { ErrorBoundary, ErrorScreen } from './ErrorBoundary';
+import { PANEL_NAV } from './panels';
+import { useMe, useModeration } from '@/data/queries';
+import { useUiStore } from '@/stores/ui';
+import { PANEL_HOME, panelsFor, useSessionStore, type Panel } from '@/stores/session';
 
 /**
- * The composer is a modal, not a route, and it is reachable from every screen —
- * so it is mounted here and code-split, because most sessions never open it.
- */
-const ComposerModal = lazy(() =>
-  import('@/routes/composer/ComposerModal').then((m) => ({ default: m.ComposerModal })),
-);
-
-/**
- * The application shell.
+ * The application shell, mounted once per panel.
  *
- * The header persists across routes; only the outlet is replaced, which is what
- * makes shared-layout transitions between routes possible (an avatar in the
- * feed and the same avatar on a profile are the same element, per DESIGN.md §5).
+ * The four panels share this frame and differ in exactly one input: which
+ * navigation goes into it. That is deliberate — the alternative, four shells,
+ * is four places to fix a layout bug and four places for the café restriction to
+ * be forgotten.
  *
- * The error boundary sits INSIDE the shell rather than around it: a route that
- * throws should not take the header, the wallet and the composer down with it.
+ * The shell also owns the ENTITLEMENT check. A route tree cannot mount without
+ * passing through here, so "can this person be in this panel" is answered once,
+ * before any screen inside it renders and requests data it may not read.
  */
-export function AppShell() {
+export function AppShell({ panel }: { panel: Panel }) {
   const { t } = useTranslation();
+  const location = useLocation();
+  const session = useSessionStore((s) => s.session);
+  const restoring = useSessionStore((s) => s.restoring);
+
+  const groups = PANEL_NAV[panel];
+
+  /**
+   * The tone is an app-wide setting, so it is synced once here rather than read
+   * by every screen. `Providers` applies it — it owns i18n — but it sits above
+   * the query client and cannot fetch it itself.
+   */
+  const moderation = useModeration();
+  const setPlayful = useUiStore((s) => s.setPlayfulPersian);
+  useEffect(() => {
+    setPlayful(moderation.data?.playfulPersian === true);
+  }, [moderation.data?.playfulPersian, setPlayful]);
+
+  /**
+   * `/me` is skipped entirely for café staff.
+   *
+   * Not fetched-and-hidden: the counter device must not hold a wallet in memory
+   * at all, and the endpoint would 403 for a café-only principal in any case —
+   * which would surface as an error boundary on the one screen that has to keep
+   * working when everything else is broken.
+   */
+  const meQuery = useMe();
+  const me = panel === 'cafe' ? undefined : meQuery.data;
+
+  if (restoring) return <BootScreen />;
+  if (!session) return <Navigate to="/login" replace state={{ from: location.pathname }} />;
+
+  const allowed = panelsFor(session.user.roles);
+  if (!allowed.includes(panel)) {
+    const home = allowed[0] ?? 'employee';
+    return <Navigate to={PANEL_HOME[home]} replace />;
+  }
+
+  /**
+   * The mobile top bar names the current screen, matched by the longest `to`
+   * that prefixes the path — so `/app/rewards` wins over `/app` without the nav
+   * table having to carry an ordering.
+   */
+  const current = groups
+    .flatMap((g) => g.items)
+    .filter((item) => location.pathname === item.to || location.pathname.startsWith(`${item.to}/`))
+    .sort((a, b) => b.to.length - a.to.length)[0];
 
   return (
-    <div className="flex min-h-dvh flex-col bg-canvas">
+    <div className="min-h-dvh bg-desk">
       <a href="#main" className="sr-only-focusable">
         {t('common.skipToContent')}
       </a>
 
-      <Header />
+      {/*
+        The app frame: a bounded sheet floating on the desk, which is what makes
+        this read as an application rather than as a website. It stops at 1360px
+        because a 236px sidebar next to a 2000px feed is not a layout anybody
+        designed — it is what happens when nobody decides.
+      */}
+      {/*
+        On desktop the frame is a FIXED height, not a minimum.
 
-      <main id="main" className="flex-1">
-        <ErrorBoundary fallback={(error, reset) => <ErrorScreen error={error} onRetry={reset} />}>
-          {/* Route chunks stream in behind a skeleton that matches the feed,
-              never a spinner. */}
-          <Suspense
-            fallback={
-              <div className="mx-auto max-w-2xl px-4 py-8">
-                <FeedSkeleton count={3} />
-              </div>
-            }
+        With `min-height` the row grows to fit the feed, the sidebar grows with
+        it, and the footer — the signed-in person, the language switch, sign out —
+        ends up somewhere below the fold of a 3000px page. Pinning the height
+        makes the sidebar full-height and leaves `main` as the only scroller,
+        which is what a sidebar footer means by "pinned to the bottom".
+
+        `100dvh - 3rem` is the viewport less the `my-6` gutter above and below.
+      */}
+      <div className="mx-auto flex min-h-dvh w-full max-w-[1360px] flex-col bg-bg md:my-6 md:h-[calc(100dvh-3rem)] md:min-h-[600px] md:rounded-wall md:border md:border-line-input md:shadow-frame">
+        <MobileBars
+          panel={panel}
+          groups={groups}
+          me={me}
+          title={current ? t(`nav.${current.key}`) : t('brand.name')}
+        />
+
+        <div className="flex min-h-0 flex-1 md:overflow-hidden md:rounded-wall">
+          <div className="hidden md:flex">
+            <Sidebar panel={panel} groups={groups} me={me} />
+          </div>
+
+          <main
+            id="main"
+            // The bottom padding clears the fixed mobile tab bar; without it the
+            // last row of every scrollable screen sits underneath it.
+            className="min-w-0 flex-1 overflow-y-auto pb-24 md:pb-0"
           >
-            <Outlet />
-          </Suspense>
-        </ErrorBoundary>
-      </main>
-
-      <Suspense fallback={null}>
-        <ComposerModal />
-      </Suspense>
+            <ErrorBoundary
+              // Keyed on the path so navigating away from a broken screen clears
+              // the boundary — otherwise one bad route poisons the whole panel
+              // until a reload.
+              key={location.pathname}
+              fallback={(error, reset) => <ErrorScreen error={error} onRetry={reset} />}
+            >
+              <Suspense
+                fallback={
+                  <div className="page-shell max-w-2xl">
+                    <FeedSkeleton count={3} />
+                  </div>
+                }
+              >
+                <Outlet />
+              </Suspense>
+            </ErrorBoundary>
+          </main>
+        </div>
+      </div>
 
       <ToastViewport />
     </div>
   );
+}
+
+/**
+ * Shown for the one round-trip it takes to exchange the refresh cookie.
+ *
+ * Deliberately almost empty. A skeleton of the app would be a lie about which
+ * app is coming — the panel is not known yet — and a spinner for 200ms is worse
+ * than nothing at all.
+ */
+function BootScreen() {
+  return <div className="min-h-dvh bg-desk" aria-busy="true" />;
 }

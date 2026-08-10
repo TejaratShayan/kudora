@@ -67,11 +67,20 @@ interface UiState {
    */
   composerPrefill: { id: string; displayName: string } | null;
   commandOpen: boolean;
+  /**
+   * Whether the playful Persian overlay is applied.
+   *
+   * Mirrored here rather than read from react-query because `Providers` sits
+   * ABOVE the query client and cannot call a hook that needs it. `AppShell`
+   * syncs this from the admin setting once it is inside the provider tree.
+   */
+  playfulPersian: boolean;
   setTheme: (theme: ThemeChoice) => void;
   setLocale: (locale: Locale) => void;
   openComposer: (prefill?: { id: string; displayName: string }) => void;
   closeComposer: () => void;
   setCommandOpen: (open: boolean) => void;
+  setPlayfulPersian: (on: boolean) => void;
 }
 
 export const useUiStore = create<UiState>((set) => ({
@@ -80,6 +89,7 @@ export const useUiStore = create<UiState>((set) => ({
   composerOpen: false,
   composerPrefill: null,
   commandOpen: false,
+  playfulPersian: false,
 
   setTheme: (theme) =>
     set((s) => {
@@ -100,6 +110,7 @@ export const useUiStore = create<UiState>((set) => ({
   // silently reopen with whoever the celebrations rail last suggested.
   closeComposer: () => set({ composerOpen: false, composerPrefill: null }),
   setCommandOpen: (commandOpen) => set({ commandOpen }),
+  setPlayfulPersian: (playfulPersian) => set({ playfulPersian }),
 }));
 
 /** Convenience selector — used in dozens of components for formatting. */

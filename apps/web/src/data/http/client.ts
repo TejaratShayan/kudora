@@ -1,18 +1,31 @@
+import { clearTokens, getAccessToken, getCsrfToken, setTokens } from '../session-token';
 import type { KudoraApi } from '../client';
 import type {
   AdjustStockInput,
   AdminRewardDto,
   AdminTagDto,
+  AuthSession,
   AvatarUploadResult,
   BulkDecisionResult,
   AdminVendorDto,
   AllowanceBundle,
   AllowanceOverrideDto,
   AllowancePreview,
+  AllowanceRuleDto,
+  AdminSurveyDto,
   CelebrationsBundle,
+  CreateAllowanceRuleInput,
   CreateRecognitionInput,
+  CreateRewardInput,
+  CreateSurveyInput,
+  CreateTagInput,
+  CreateVendorInput,
+  DepartmentSummary,
+  EmojiBurstDto,
+  ModerationConfig,
   FeedQuery,
   LeaderboardRow,
+  LoginInput,
   MeBundle,
   MyRedemptionDto,
   NotificationDto,
@@ -24,12 +37,18 @@ import type {
   RequestRedemptionResult,
   RewardDto,
   SettingsBundle,
+  SurveyAnswerInput,
+  SurveyDto,
+  SurveyResults,
+  SurveyStatus,
   TagDto,
+  UpdateAllowanceRuleInput,
   UpdateRewardInput,
   UpdateTagInput,
   UpdateVendorInput,
   UserSummary,
   VendorDto,
+  VoucherLookup,
 } from '../types';
 
 /**
@@ -41,9 +60,11 @@ import type {
  * types are the shapes in `../types`, which mirror the schema. If the API lands
  * with different paths, this file is the only one that changes.
  *
- * Auth is a rotating httpOnly refresh cookie (see the schema's RefreshToken
- * model), so `credentials: 'include'` is not optional and there is no token in
- * JS anywhere in this app by design.
+ * Auth is a 15-minute BEARER access token held in memory plus a rotating
+ * httpOnly refresh cookie, so `credentials: 'include'` is not optional. The API
+ * accepts the token in the `Authorization` header ONLY — its guard has no
+ * cookie or query-string fallback, deliberately — which is why `request()`
+ * attaches it here rather than relying on the ambient cookie.
  */
 
 const BASE = import.meta.env.VITE_API_BASE ?? '/api/v1';
@@ -59,7 +80,10 @@ export class ApiError extends Error {
   }
 }
 
-async function request<T>(path: string, init?: RequestInit): Promise<T> {
+/** Methods that change state, and therefore need the CSRF header. */
+const UNSAFE = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
+
+async function send(path: string, init?: RequestInit): Promise<Response> {
   /**
    * Built with `Headers`, not by spreading.
    *
@@ -75,25 +99,77 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     for (const [key, value] of new Headers(init.headers)) headers.set(key, value);
   }
 
-  const res = await fetch(`${BASE}${path}`, {
-    credentials: 'include',
-    ...init,
-    headers,
-  });
+  const token = getAccessToken();
+  if (token !== null) headers.set('Authorization', `Bearer ${token}`);
 
-  if (!res.ok) {
-    let code: string | undefined;
-    let message = `${res.status} ${res.statusText}`;
-    try {
-      const body = (await res.json()) as { code?: string; message?: string };
-      code = body.code;
-      if (body.message) message = body.message;
-    } catch {
-      /* non-JSON error body; the status line is all we get */
-    }
-    throw new ApiError(message, res.status, code);
+  const csrf = getCsrfToken();
+  if (csrf !== null && UNSAFE.has((init?.method ?? 'GET').toUpperCase())) {
+    headers.set('x-csrf-token', csrf);
   }
 
+  return fetch(`${BASE}${path}`, { credentials: 'include', ...init, headers });
+}
+
+async function fail(res: Response): Promise<never> {
+  let code: string | undefined;
+  let message = `${res.status} ${res.statusText}`;
+  try {
+    const body = (await res.json()) as { code?: string; message?: string };
+    code = body.code;
+    if (body.message) message = body.message;
+  } catch {
+    /* non-JSON error body; the status line is all we get */
+  }
+  throw new ApiError(message, res.status, code);
+}
+
+/**
+ * At most ONE refresh is ever in flight.
+ *
+ * Without this, the first render — which fires `/me`, the feed, the tags and the
+ * notifications at once — would answer an expired token with four concurrent
+ * refreshes. The API rotates the refresh token on every call and treats
+ * presenting an already-rotated token as theft by revoking the whole family, so
+ * four parallel refreshes do not merely waste requests: three of them log the
+ * user out. Everyone waits on the same promise instead.
+ */
+let inFlightRefresh: Promise<boolean> | null = null;
+
+async function refreshOnce(): Promise<boolean> {
+  inFlightRefresh ??= (async () => {
+    try {
+      const res = await send('/auth/refresh', { method: 'POST' });
+      if (!res.ok) return false;
+      const body = (await res.json()) as AuthSession & { accessToken: string; csrfToken: string };
+      setTokens({ accessToken: body.accessToken, csrfToken: body.csrfToken });
+      return true;
+    } catch {
+      return false;
+    } finally {
+      // Cleared in `finally` so a failed refresh does not poison every later
+      // attempt with a permanently-rejected promise.
+      queueMicrotask(() => {
+        inFlightRefresh = null;
+      });
+    }
+  })();
+  return inFlightRefresh;
+}
+
+async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  let res = await send(path, init);
+
+  /**
+   * A 401 means the 15-minute access token aged out mid-session, which is the
+   * expected case rather than an error: refresh once and replay. Retried ONCE
+   * only — if the replay also 401s the session is genuinely gone, and a loop
+   * here would hammer the directory on every dead session.
+   */
+  if (res.status === 401 && !path.startsWith('/auth/')) {
+    if (await refreshOnce()) res = await send(path, init);
+  }
+
+  if (!res.ok) return fail(res);
   if (res.status === 204) return undefined as T;
   return (await res.json()) as T;
 }
@@ -122,8 +198,66 @@ function qs(params: Record<string, string | number | undefined | null | string[]
   return s ? `?${s}` : '';
 }
 
+/**
+ * `/auth/login` and `/auth/refresh` return the same shape; `/auth/me` returns
+ * only the user, because by then the caller already holds a token.
+ */
+interface LoginBody {
+  accessToken: string;
+  csrfToken: string;
+  user: AuthSession['user'];
+}
+
 export const httpClient: KudoraApi = {
+  async login(input: LoginInput): Promise<AuthSession> {
+    const res = await send('/auth/login', { method: 'POST', body: JSON.stringify(input) });
+    if (!res.ok) return fail(res);
+    const body = (await res.json()) as LoginBody;
+    setTokens({ accessToken: body.accessToken, csrfToken: body.csrfToken });
+    return { user: body.user, accessToken: body.accessToken, csrfToken: body.csrfToken, impersonatedBy: null };
+  },
+
+  async logout(): Promise<void> {
+    try {
+      await send('/auth/logout', { method: 'POST' });
+    } finally {
+      // The local session is dropped whatever the server said. A logout that
+      // leaves the user signed in because the network blipped is the one
+      // failure mode this must not have.
+      clearTokens();
+    }
+  },
+
+  async restoreSession(): Promise<AuthSession | null> {
+    // No access token yet — the refresh cookie is the only credential a reload
+    // starts with, so this call IS the restore.
+    if (!(await refreshOnce())) return null;
+    const me = await request<{ user: AuthSession['user']; impersonatedBy: AuthSession['impersonatedBy'] }>(
+      '/auth/me',
+    );
+    const accessToken = getAccessToken();
+    const csrfToken = getCsrfToken();
+    if (accessToken === null || csrfToken === null) return null;
+    return { user: me.user, accessToken, csrfToken, impersonatedBy: me.impersonatedBy };
+  },
+
   getMe: () => request<MeBundle>('/me'),
+
+  getOpenSurveys: () => request<SurveyDto[]>('/surveys'),
+  submitSurvey: (surveyId: string, answers: SurveyAnswerInput[]) =>
+    request<void>(`/surveys/${surveyId}/responses`, {
+      method: 'POST',
+      body: JSON.stringify({ answers }),
+    }),
+
+  lookupVoucher: (code: string) =>
+    request<VoucherLookup>(`/vouchers/${encodeURIComponent(code)}`),
+  /**
+   * Idempotency-keyed like every other coin-moving call. Burning is exactly the
+   * operation a counter operator retries when the till's wifi drops, and the
+   * second press must not charge a second coffee.
+   */
+  burnVoucher: (code: string) => request<VoucherLookup>('/vouchers/burn', idempotent({ code })),
 
   getFeed: (query: FeedQuery) =>
     request<Page<RecognitionDto>>(
@@ -223,6 +357,8 @@ export const httpClient: KudoraApi = {
       body: JSON.stringify({ updates }),
     }),
 
+  getDepartments: () => request<DepartmentSummary[]>('/admin/departments'),
+
   getAllowanceAdmin: () => request<AllowanceBundle>('/admin/allowance'),
 
   previewAllowance: (userId: string) =>
@@ -268,7 +404,59 @@ export const httpClient: KudoraApi = {
   retireAdminVendor: (id: string) =>
     request<{ deleted: boolean }>(`/admin/vendors/${id}`, { method: 'DELETE' }),
 
+  getModeration: () => request<ModerationConfig>('/moderation'),
+
+  updateModeration: (input: Partial<ModerationConfig>) =>
+    request<ModerationConfig>('/admin/moderation', {
+      method: 'PATCH',
+      body: JSON.stringify(input),
+    }),
+
+  sendEmoji: (userId: string, emoji: string) =>
+    request<void>(`/users/${userId}/emoji`, { method: 'POST', body: JSON.stringify({ emoji }) }),
+
+  // POST, not GET: reading consumes them. A GET that mutates is a GET a proxy
+  // will happily replay.
+  claimEmojiBursts: () => request<EmojiBurstDto[]>('/me/emoji/claim', { method: 'POST' }),
+
   getAdminTags: () => request<AdminTagDto[]>('/admin/tags'),
+
+  createAdminTag: (input: CreateTagInput) =>
+    request<AdminTagDto>('/admin/tags', { method: 'POST', body: JSON.stringify(input) }),
+
+  createAdminReward: (input: CreateRewardInput) =>
+    request<AdminRewardDto>('/rewards', { method: 'POST', body: JSON.stringify(input) }),
+
+  createAdminVendor: (input: CreateVendorInput) =>
+    request<AdminVendorDto>('/vendors', { method: 'POST', body: JSON.stringify(input) }),
+
+  getAdminSurveys: () => request<AdminSurveyDto[]>('/admin/surveys'),
+
+  createSurvey: (input: CreateSurveyInput) =>
+    request<AdminSurveyDto>('/admin/surveys', { method: 'POST', body: JSON.stringify(input) }),
+
+  setSurveyStatus: (id: string, status: SurveyStatus) =>
+    request<AdminSurveyDto>(`/admin/surveys/${id}/status`, {
+      method: 'POST',
+      body: JSON.stringify({ status }),
+    }),
+
+  getSurveyResults: (id: string) => request<SurveyResults>(`/admin/surveys/${id}/results`),
+
+  createAllowanceRule: (input: CreateAllowanceRuleInput) =>
+    request<AllowanceRuleDto>('/admin/allowance/rules', {
+      method: 'POST',
+      body: JSON.stringify(input),
+    }),
+
+  updateAllowanceRule: (id: string, input: UpdateAllowanceRuleInput) =>
+    request<AllowanceRuleDto>(`/admin/allowance/rules/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify(input),
+    }),
+
+  deleteAllowanceRule: (id: string) =>
+    request<void>(`/admin/allowance/rules/${id}`, { method: 'DELETE' }),
 
   updateAdminTag: (id: string, input: UpdateTagInput) =>
     request<AdminTagDto>(`/admin/tags/${id}`, { method: 'PATCH', body: JSON.stringify(input) }),

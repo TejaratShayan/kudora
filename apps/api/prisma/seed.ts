@@ -135,20 +135,20 @@ function parseLdifUsers(text: string): SeedUser[] {
  * — and all sit inside the default 5–100 send range.
  */
 const TAGS = [
-  { slug: 'ownership', en: 'Ownership', fa: 'مالکیت', icon: 'flag', color: '#F2A93B', bps: 10000, suggested: 25 },
-  { slug: 'craftsmanship', en: 'Craftsmanship', fa: 'استادکاری', icon: 'hammer', color: '#3FBF9F', bps: 10000, suggested: 25 },
-  { slug: 'outstanding-leadership', en: 'Outstanding Leadership', fa: 'رهبری برجسته', icon: 'compass', color: '#F2789F', bps: 10000, suggested: 50 },
-  { slug: 'mentoring', en: 'Mentoring', fa: 'منتورینگ', icon: 'sprout', color: '#3FBF9F', bps: 11000, suggested: 25 },
+  { slug: 'ownership', en: 'Ownership', fa: 'مالکیت', icon: 'flag', color: '#F5A524', bps: 10000, suggested: 25 },
+  { slug: 'craftsmanship', en: 'Craftsmanship', fa: 'استادکاری', icon: 'hammer', color: '#38A3F1', bps: 10000, suggested: 25 },
+  { slug: 'outstanding-leadership', en: 'Outstanding Leadership', fa: 'رهبری برجسته', icon: 'compass', color: '#FF6B6B', bps: 10000, suggested: 50 },
+  { slug: 'mentoring', en: 'Mentoring', fa: 'منتورینگ', icon: 'sprout', color: '#38A3F1', bps: 11000, suggested: 25 },
   // Quarterly focus tag — worth x1.25 to the receiver, charged at face value to
   // the sender and topped up from the company pool (§5).
-  { slug: 'customer-obsession', en: 'Customer Obsession', fa: 'مشتری‌مداری', icon: 'heart-handshake', color: '#F2789F', bps: 12500, suggested: 50 },
-  { slug: 'teamwork', en: 'Teamwork', fa: 'کار تیمی', icon: 'users', color: '#3D2A55', bps: 10000, suggested: 25 },
-  { slug: 'above-and-beyond', en: 'Above & Beyond', fa: 'فراتر از انتظار', icon: 'rocket', color: '#F2A93B', bps: 11500, suggested: 75 },
-  { slug: 'problem-solving', en: 'Problem Solving', fa: 'حل مسئله', icon: 'puzzle', color: '#3FBF9F', bps: 10000, suggested: 25 },
-  { slug: 'reliability', en: 'Reliability', fa: 'قابل اتکا بودن', icon: 'anchor', color: '#3D2A55', bps: 10000, suggested: 15 },
-  { slug: 'knowledge-sharing', en: 'Knowledge Sharing', fa: 'اشتراک دانش', icon: 'book-open', color: '#F2A93B', bps: 10000, suggested: 15 },
-  { slug: 'calm-under-pressure', en: 'Calm Under Pressure', fa: 'آرامش زیر فشار', icon: 'shield', color: '#136A56', bps: 10000, suggested: 25 },
-  { slug: 'quiet-hero', en: 'Quiet Hero', fa: 'قهرمان بی‌ادعا', icon: 'moon', color: '#AD2A5E', bps: 11000, suggested: 50 },
+  { slug: 'customer-obsession', en: 'Customer Obsession', fa: 'مشتری‌مداری', icon: 'heart-handshake', color: '#FF6B6B', bps: 12500, suggested: 50 },
+  { slug: 'teamwork', en: 'Teamwork', fa: 'کار تیمی', icon: 'users', color: '#262E3B', bps: 10000, suggested: 25 },
+  { slug: 'above-and-beyond', en: 'Above & Beyond', fa: 'فراتر از انتظار', icon: 'rocket', color: '#F5A524', bps: 11500, suggested: 75 },
+  { slug: 'problem-solving', en: 'Problem Solving', fa: 'حل مسئله', icon: 'puzzle', color: '#38A3F1', bps: 10000, suggested: 25 },
+  { slug: 'reliability', en: 'Reliability', fa: 'قابل اتکا بودن', icon: 'anchor', color: '#262E3B', bps: 10000, suggested: 15 },
+  { slug: 'knowledge-sharing', en: 'Knowledge Sharing', fa: 'اشتراک دانش', icon: 'book-open', color: '#F5A524', bps: 10000, suggested: 15 },
+  { slug: 'calm-under-pressure', en: 'Calm Under Pressure', fa: 'آرامش زیر فشار', icon: 'shield', color: '#0B5E9E', bps: 10000, suggested: 25 },
+  { slug: 'quiet-hero', en: 'Quiet Hero', fa: 'قهرمان بی‌ادعا', icon: 'moon', color: '#B22D26', bps: 11000, suggested: 50 },
 ] as const;
 
 const MESSAGES = [

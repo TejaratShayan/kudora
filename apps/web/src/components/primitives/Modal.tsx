@@ -43,6 +43,18 @@ const SIZES = {
  * Motion: 240ms `ease.out` (the `ease.out` token), scrim fades, sheet rises 8px.
  * Under reduced motion the sheet appears in place — a dialog's position is not
  * information the movement was carrying, so there is nothing to substitute.
+ *
+ * §8 material: the sheet is GLASS, and the scrim blurs too. Both, and in that
+ * order, for a reason — a scrim that only dims leaves the page behind it fully
+ * legible, so the sheet reads as a rectangle sitting on top of a still-busy
+ * screen. Blurring the scrim pushes the page out of focus and turns it into the
+ * ground; the sheet's own blur then picks up that softened colour and bleeds it
+ * through the panel, which is what makes the material read as glass rather than
+ * as a grey box with rounded corners.
+ *
+ * The scrim's blur is deliberately the smaller of the two. Stack two heavy
+ * blurs and the sheet has nothing left with any structure to refract, and the
+ * whole effect flattens back out into the box it was trying not to be.
  */
 export function Modal({
   open,
@@ -71,7 +83,7 @@ export function Modal({
       {open && (
         <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center">
           <motion.div
-            className="bg-scrim absolute inset-0"
+            className="bg-scrim absolute inset-0 backdrop-blur-[6px]"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
@@ -87,8 +99,11 @@ export function Modal({
             aria-describedby={description ? descId : undefined}
             tabIndex={-1}
             className={cn(
-              'bg-surface border-border elevated-sheet relative flex max-h-[92dvh] w-full flex-col',
-              'rounded-t-sheet sm:rounded-sheet border',
+              // `glass` brings its own border and its own two-tone edge; a
+              // `border-line` here would paint over the bright top hairline
+              // that is doing the work of making the panel look lit.
+              'glass relative flex max-h-[92dvh] w-full flex-col',
+              'rounded-t-sheet sm:rounded-sheet',
               SIZES[size],
             )}
             initial={reduced ? { opacity: 0 } : { opacity: 0, y: 8, scale: 0.985 }}
@@ -96,15 +111,15 @@ export function Modal({
             exit={reduced ? { opacity: 0 } : { opacity: 0, y: 8, scale: 0.985 }}
             transition={{ duration: reduced ? 0 : 0.24, ease: [0.16, 1, 0.3, 1] }}
           >
-            <header className="flex items-start justify-between gap-4 border-b border-border px-5 py-4">
+            <header className="flex items-start justify-between gap-4 border-b border-line px-5 py-4">
               <div className="min-w-0">
-                <h2 id={titleId} className="text-lg font-semibold text-text">
+                <h2 id={titleId} className="text-lg font-semibold text-ink">
                   {title}
                 </h2>
                 {description && (
                   <p
                     id={descId}
-                    className={cn('mt-1 text-sm text-text-muted', !showDescription && 'sr-only')}
+                    className={cn('mt-1 text-sm text-muted', !showDescription && 'sr-only')}
                   >
                     {description}
                   </p>
@@ -115,7 +130,7 @@ export function Modal({
                 type="button"
                 onClick={onClose}
                 aria-label={closeLabel}
-                className="rounded-chip p-1.5 text-text-muted transition-colors hover:bg-sunken hover:text-text"
+                className="rounded-pill p-1.5 text-muted transition-colors hover:bg-surface-alt hover:text-ink"
               >
                 <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
                   <path
@@ -131,7 +146,7 @@ export function Modal({
             <div className="min-h-0 flex-1 overflow-y-auto">{children}</div>
 
             {footer && (
-              <footer className="flex items-center justify-end gap-2 border-t border-border px-5 py-4">
+              <footer className="flex items-center justify-end gap-2 border-t border-line px-5 py-4">
                 {footer}
               </footer>
             )}

@@ -50,7 +50,7 @@ export function AvatarUpload({ user }: { user: UserSummary }) {
           result.strippedBytes > 0
             ? t('profile.avatarSavedStripped', { bytes: result.strippedBytes })
             : t('profile.avatarSaved'),
-          { tone: 'people' },
+          { tone: 'accent' },
         );
       },
       onError: (error: unknown) => {
@@ -64,14 +64,14 @@ export function AvatarUpload({ user }: { user: UserSummary }) {
   return (
     <div className="flex flex-col items-center gap-2">
       {preview === null ? (
-        <Avatar user={user} size={80} />
+        <Avatar user={user} size={72} />
       ) : (
         // Not <Avatar>: this is a local object URL, not a user record, and threading
         // it through the avatar component would mean inventing a fake user.
         <img
           src={preview}
           alt=""
-          className="rounded-coin h-20 w-20 object-cover opacity-60"
+          className="rounded-full h-20 w-20 object-cover opacity-60"
           width={80}
           height={80}
         />
@@ -118,7 +118,7 @@ export function AvatarUpload({ user }: { user: UserSummary }) {
         )}
       </div>
 
-      <p className="text-text-faint max-w-40 text-center text-xs">{t('profile.avatarPrivacy')}</p>
+      <p className="text-muted-3 max-w-40 text-center text-xs">{t('profile.avatarPrivacy')}</p>
     </div>
   );
 }

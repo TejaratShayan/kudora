@@ -9,6 +9,7 @@ import type {
   RecognitionDto,
   RewardCategory,
   RewardDto,
+  SurveyDto,
   TagDto,
   UserBadgeDto,
   UserDetail,
@@ -77,7 +78,7 @@ const SEEDS: Seed[] = [
     sam: 's.mousavi',
     title: 'Customer Support Lead',
     dept: 'business-support',
-    photo: photo('#3D2A55', 'SM'),
+    photo: photo('#262E3B', 'SM'),
   },
   { n: 4, name: 'رویا کریمی', sam: 'r.karimi', title: 'Product Manager', dept: 'product' },
   { n: 5, name: 'کیان رستمی', sam: 'k.rostami', title: 'SRE', dept: 'infrastructure-devops' },
@@ -96,7 +97,7 @@ const SEEDS: Seed[] = [
     sam: 'm.beheshti',
     title: 'Finance Specialist',
     dept: 'finance',
-    photo: photo('#136A56', 'MB'),
+    photo: photo('#0B5E9E', 'MB'),
   },
   { n: 10, name: 'علی‌رضا نوری', sam: 'a.nouri', title: 'DevOps Engineer', dept: 'infrastructure-devops' },
   { n: 11, name: 'زهرا', sam: 'z.h', title: 'Office Manager', dept: 'office' },
@@ -109,6 +110,19 @@ const SEEDS: Seed[] = [
   { n: 17, name: 'میلاد فرهادی', sam: 'm.farhadi', title: 'Engineering Manager', dept: 'management' },
   { n: 18, name: 'نگار اسدی', sam: 'n.asadi', title: 'Recruiter', dept: 'human-resources' },
 ];
+
+/**
+ * The department list as the admin screens need it — every department, not just
+ * the ones that happen to have a seeded member. An allowance rule can name a
+ * department nobody is in yet, which is exactly when somebody sets one up.
+ */
+export const departments: DepartmentSummary[] = DEPARTMENTS.map((d) => ({
+  id: id(d.sortOrder, 'dept'),
+  slug: d.slug,
+  name: d.name,
+}));
+
+export const departmentsById = new Map(departments.map((d) => [d.id, d]));
 
 export const users: UserSummary[] = SEEDS.map((s) => ({
   id: id(s.n, 'user'),
@@ -128,21 +142,37 @@ const u = (n: number): UserSummary => {
   return found;
 };
 
-/** The signed-in user for development. */
+/**
+ * Any fixture person, as a full `UserDetail`.
+ *
+ * This replaced a single hardcoded `currentUser`, because a mock with one
+ * identity cannot exercise any feature that involves two people — and Servatjoo
+ * mode, per-colleague spending caps and "mentions of me" are all two-person
+ * features that were being tested against a single seat.
+ */
+export function userDetail(seed: number): UserDetail {
+  const summary = u(seed);
+  return {
+    ...summary,
+    // Derived rather than listed: a hardcoded address per person is one more
+    // thing to keep in step with the roster.
+    email: `${summary.samAccountName}@tejaratshayan.example`,
+    roles: ['EMPLOYEE'],
+    // Everybody reports to the engineering manager except the manager.
+    managerId: seed === 17 ? null : id(17, 'user'),
+    joinedAt: '2023-04-16T06:30:00.000Z',
+    birthday: null,
+    locale: 'fa',
+    timezone: 'Asia/Tehran',
+    hideFromLeaderboard: false,
+    isActive: true,
+  };
+}
+
+/** The default seat, used by fixtures built at module load. */
 export const CURRENT_USER_ID = id(1, 'user');
 
-export const currentUser: UserDetail = {
-  ...u(1),
-  email: 'a.alizadeh@tejaratshayan.com',
-  roles: ['EMPLOYEE'],
-  managerId: id(17, 'user'),
-  joinedAt: '2023-04-16T06:30:00.000Z',
-  birthday: null,
-  locale: 'fa',
-  timezone: 'Asia/Tehran',
-  hideFromLeaderboard: false,
-  isActive: true,
-};
+export const currentUser: UserDetail = userDetail(1);
 
 /* ── Tags ────────────────────────────────────────────────────────────────── */
 
@@ -164,7 +194,7 @@ export const tags: TagDto[] = [
     label: { en: 'Customer Obsession', fa: 'مشتری‌مداری' },
     description: null,
     icon: '💬',
-    color: 'jade',
+    color: 'sky',
     multiplierBps: 12500,
     isActive: true,
     sortOrder: 2,
@@ -175,7 +205,7 @@ export const tags: TagDto[] = [
     label: { en: 'Craft', fa: 'کیفیت کار' },
     description: null,
     icon: '🔨',
-    color: 'blush',
+    color: 'coral',
     multiplierBps: 10000,
     isActive: true,
     sortOrder: 3,
@@ -186,7 +216,7 @@ export const tags: TagDto[] = [
     label: { en: 'Mentoring', fa: 'راهنمایی' },
     description: null,
     icon: '🌱',
-    color: 'jade',
+    color: 'sky',
     multiplierBps: 12500,
     isActive: true,
     sortOrder: 4,
@@ -197,7 +227,7 @@ export const tags: TagDto[] = [
     label: { en: 'Teamwork', fa: 'کار تیمی' },
     description: null,
     icon: '🤝',
-    color: 'blush',
+    color: 'coral',
     multiplierBps: 10000,
     isActive: true,
     sortOrder: 5,
@@ -678,3 +708,42 @@ export const meBundle: MeBundle = {
     pairSpendableCapPerSeason: 150,
   },
 };
+
+/* ── Surveys ─────────────────────────────────────────────────────────────── */
+
+/**
+ * One open pulse question.
+ *
+ * `responseCount` sits three short of the reveal floor on purpose: the screen's
+ * interesting state is the withheld one, and a fixture that starts above the
+ * threshold would mean nobody ever sees the sentence explaining why results are
+ * hidden — which is the part of this feature people need to trust.
+ */
+export const surveys: SurveyDto[] = [
+  {
+    id: id(1, 'srvy'),
+    slug: 'recognition-specificity',
+    title: {
+      en: 'Pulse: is recognition landing?',
+      fa: 'نظرسنجی: قدردانی به هدف می‌خورد؟',
+    },
+    description: null,
+    closesAt: new Date(Date.now() + 6 * 86_400_000).toISOString(),
+    hasResponded: false,
+    minResponsesToReveal: 12,
+    responseCount: 9,
+    questions: [
+      {
+        id: id(1, 'qstn'),
+        kind: 'SCALE',
+        prompt: {
+          en: 'Over the past two weeks, how often did recognition you received feel specific rather than generic?',
+          fa: 'در دو هفتهٔ گذشته، قدردانی‌هایی که دریافت کردی چقدر مشخص و دقیق بودند، نه کلی و تکراری؟',
+        },
+        options: { min: 1, max: 5 },
+        required: true,
+        sortOrder: 0,
+      },
+    ],
+  },
+];

@@ -34,6 +34,7 @@ export const SETTING_GROUPS = [
   'antiTrading',
   'celebration',
   'cafe',
+  'moderation',
 ] as const;
 export type SettingGroup = (typeof SETTING_GROUPS)[number];
 
@@ -83,6 +84,16 @@ const yearTable = z
   .refine((t) => Object.keys(t).length <= 50, {
     message: 'At most 50 milestone entries',
   }) as z.ZodType;
+
+/**
+ * A list of words or emoji an admin has forbidden.
+ *
+ * Bounded at 500 entries of 60 characters. Neither limit is arbitrary: the list
+ * is checked against every message as somebody types, so an unbounded one is a
+ * way to make the compose box slow for the whole company, and a 200-character
+ * "word" is a paragraph somebody pasted by accident.
+ */
+const stringList = z.array(z.string().trim().min(1).max(60)).max(500) as z.ZodType;
 
 export const SETTING_DEFINITIONS: readonly SettingDefinition[] = [
   // ── allowance ─────────────────────────────────────────────────────────────
@@ -367,6 +378,59 @@ export const SETTING_DEFINITIONS: readonly SettingDefinition[] = [
     help: {
       en: 'Read aloud at a counter, so shorter is kinder — but every character removed makes a guess that much easier. Only affects codes issued from now on.',
       fa: 'در باجه با صدای بلند خوانده می‌شود، پس کوتاه‌تر بهتر است — اما هر کاراکتر کمتر، حدس زدن را آسان‌تر می‌کند. فقط روی کدهای صادرشده از این پس اثر دارد.',
+    },
+  },
+  // ── moderation ────────────────────────────────────────────────────────────
+  {
+    key: 'moderation.forbiddenWords',
+    group: 'moderation',
+    kind: 'json',
+    affectsMoney: false,
+    schema: stringList,
+    fallback: [],
+    label: { en: 'Forbidden words', fa: 'واژه‌های ممنوع' },
+    help: {
+      en: 'Whole words, matched case-insensitively in a recognition message. Empty means nothing is checked. This catches the accidental case; it is not a defence against anyone determined.',
+      fa: 'واژه‌های کامل، بدون حساسیت به بزرگی و کوچکی حروف، در متن قدردانی بررسی می‌شوند. خالی یعنی هیچ بررسی‌ای انجام نمی‌شود. این فقط جلوی حالت سهوی را می‌گیرد و سدی در برابر کسی که عمداً بخواهد دور بزند نیست.',
+    },
+  },
+  {
+    key: 'moderation.playfulPersian',
+    group: 'moderation',
+    kind: 'boolean',
+    affectsMoney: false,
+    schema: bool,
+    fallback: false,
+    label: { en: 'Playful Persian tone', fa: 'لحن خودمانی فارسی' },
+    help: {
+      en: 'Switches the Persian interface into a lighter, informal voice. Greetings and empty states only — rules, warnings and privacy promises are never rewritten. English is unaffected.',
+      fa: 'رابط فارسی را به لحنی سبک‌تر و خودمانی تغییر می‌دهد. فقط خوشامدها و حالت‌های خالی؛ قواعد، هشدارها و تعهدهای محرمانگی هرگز بازنویسی نمی‌شوند. انگلیسی دست‌نخورده می‌ماند.',
+    },
+  },
+  {
+    key: 'moderation.servatjooEnabled',
+    group: 'moderation',
+    kind: 'boolean',
+    affectsMoney: false,
+    schema: bool,
+    fallback: false,
+    label: { en: 'Servatjoo mode', fa: 'مود ثروتجو' },
+    help: {
+      en: 'Lets colleagues throw an emoji at each other from a profile. It rains on the recipient\u2019s wall the next time they open it, once.',
+      fa: 'به همکارها اجازه می‌دهد از نمایهٔ یکدیگر ایموجی پرتاب کنند. دفعهٔ بعد که گیرنده دیوارش را باز کند، یک‌بار می‌بارد.',
+    },
+  },
+  {
+    key: 'moderation.forbiddenEmojis',
+    group: 'moderation',
+    kind: 'json',
+    affectsMoney: false,
+    schema: stringList,
+    fallback: [],
+    label: { en: 'Forbidden emoji', fa: 'ایموجی‌های ممنوع' },
+    help: {
+      en: 'Removed from the palette rather than offered and refused. Only meaningful while Servatjoo mode is on.',
+      fa: 'از پالت حذف می‌شوند، نه اینکه نشان داده و بعد رد شوند. فقط وقتی مود ثروتجو روشن است معنا دارد.',
     },
   },
 ] as const;

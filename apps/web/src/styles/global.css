@@ -14,28 +14,54 @@
 
 @layer base {
   html {
-    /* Persian is the primary display locale; `dir` is set on <html> at runtime. */
     font-family: var(--font-body);
-    background-color: var(--color-canvas);
-    color: var(--color-text);
+    background-color: var(--color-desk);
+    color: var(--color-ink);
     -webkit-text-size-adjust: 100%;
     text-rendering: optimizeLegibility;
   }
 
+  /*
+   * The Persian face is swapped on the WHOLE tree, not merged into the Latin
+   * stack. A single stack carrying both families renders Persian in whichever
+   * face the OS reaches for first, which is how a bilingual app ends up with two
+   * different Persians on two different machines.
+   */
+  html[lang='fa'] {
+    font-family: var(--font-body-fa);
+  }
+
+  /*
+   * NOTE THE ABSENCE OF `background-color` HERE.
+   *
+   * `html` already carries the desk colour, and an html background PROPAGATES to
+   * the viewport canvas — it paints the whole viewport regardless of how tall the
+   * content is. Repeating it here buys nothing and quietly breaks anything
+   * painted behind the content: within a stacking context, negative-z-index
+   * descendants paint at step 2 but the backgrounds of in-flow block descendants
+   * paint at step 3, so `body`'s background lands on top of them. With
+   * `min-height: 100dvh` that is the entire viewport.
+   *
+   * This cost a full day once, when a background layer was invisible everywhere
+   * and the CSS for it was perfectly correct. Verified in Chrome rather than
+   * reasoned about.
+   */
   body {
     margin: 0;
     min-height: 100dvh;
-    background-color: var(--color-canvas);
-    color: var(--color-text);
+    color: var(--color-ink);
     font-size: var(--text-base);
     line-height: var(--text-base--line-height);
   }
 
   /*
-   * Visible keyboard focus on everything. The 2px offset exposes the canvas
-   * behind the ring, so the ring only has to clear 3:1 against the canvas —
-   * which is why --k-focus is plum-2 in light and marigold in dark rather than
-   * one colour that fails on one of them.
+   * The focus ring, from the handoff: the border goes accent and a 3px accent
+   * glow sits outside it.
+   *
+   * The GLOW is not the compliant part — at 12% alpha it is nowhere near 3:1
+   * against a white card. The border change is (accent on white is 4.6:1), and
+   * the glow is what makes it findable at a glance. Controls with no border of
+   * their own get an outline instead, so the ring never rests on the glow alone.
    */
   :where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
     outline: 2px solid var(--color-focus);
@@ -49,9 +75,8 @@
   }
 
   ::selection {
-    background-color: var(--color-marigold);
-    /* HARD RULE: ink on marigold, never white. */
-    color: var(--color-on-marigold);
+    background-color: var(--color-accent-soft);
+    color: var(--color-ink);
   }
 
   [hidden] {
@@ -60,62 +85,198 @@
 }
 
 /* ─────────────────────────────────────────────────────────────────────────────
- * Utilities. All logical properties — there is no [dir=rtl] override sheet in
- * this app, by design (DESIGN.md §6).
+ * Utilities.
+ *
+ * All logical properties — `margin-inline-start`, `padding-inline`,
+ * `border-inline-end`, `text-align: start`. There are no physical left/right
+ * values in this design and there is no `[dir=rtl]` override sheet, because
+ * Persian is a first-class layout rather than a mirrored afterthought.
  * ──────────────────────────────────────────────────────────────────────────── */
 
 /**
- * The message is the product. 68ch measure, 16/26, and a reserved minimum of
- * four lines so a one-line thank-you and a four-line one sit on the same
- * baseline grid in the feed.
+ * The message is the product. 18/1.55 on a 68ch measure — the one piece of type
+ * in the app sized for reading rather than for scanning.
  */
 @utility message-body {
-  font-size: var(--text-base);
-  line-height: var(--text-base--line-height);
+  font-size: var(--text-xl);
+  line-height: 1.55;
+  letter-spacing: -0.012em;
+  color: var(--color-ink-strong);
   max-inline-size: var(--message-max-width);
-  min-block-size: calc(var(--text-base--line-height) * var(--message-min-lines));
   overflow-wrap: anywhere;
   white-space: pre-wrap;
 }
 
-/** Ledger / balances / ranks. Latin uses Plex Mono; fa uses Vazirmatn tnum. */
+/**
+ * Amounts, balances, ranks, codes and timestamps.
+ *
+ * Latin gets JetBrains Mono. Persian CANNOT: the face has no Persian digits at
+ * all, so under `fa` the numeric face is the body family with `tnum` — which is
+ * why this utility sets the FIGURES and `numericFontClass()` sets the FAMILY.
+ * Two halves of one decision, kept apart because only one of them is per-locale.
+ */
 @utility tabular {
   font-variant-numeric: tabular-nums lining-nums;
-  font-feature-settings: 'tnum' 1, 'lnum' 1;
-}
-
-/** Display face. Only permitted at >= 28px (--text-2xl) — DESIGN.md §2. */
-@utility display-face {
-  font-family: var(--font-display);
-  font-variation-settings:
-    'opsz' 40,
-    'SOFT' 60,
-    'WONK' 0;
-  letter-spacing: -0.01em;
-}
-
-@utility display-wonk {
-  font-variation-settings:
-    'opsz' 60,
-    'SOFT' 100,
-    'WONK' 1;
+  font-feature-settings:
+    'tnum' 1,
+    'lnum' 1;
 }
 
 /**
- * Dark-mode elevation. Light mode gets a warm plum shadow; dark mode gets no
- * shadow at all and a 1px rgba(255,255,255,.06) inner top border instead.
- * Both are emitted here so a component never has to branch on the scheme.
+ * The two label sizes, and they are not interchangeable.
+ *
+ * `label-caps` is the small uppercase one on the WALLET and its relatives — TO
+ * GIVE, EARNED, SPENDABLE, SPENT THIS YEAR. 10.5px, wide tracking, uppercase.
+ *
+ * `label-section` is the heading above a block of content — Details, Recognised
+ * for, Badges, the four give-flow steps. 12px, tighter tracking, and it takes
+ * its uppercase from the CASE OF THE STRING rather than from `text-transform`,
+ * because Persian has no case: transforming "مشخصات" does nothing, so a design
+ * that leans on `text-transform` silently loses the distinction in one locale
+ * and keeps it in the other.
  */
-@utility elevated {
-  box-shadow:
-    inset 0 1px 0 0 var(--color-elevation-border),
-    var(--shadow-card);
+@utility label-caps {
+  font-size: var(--text-2xs);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--color-muted-2);
 }
 
-@utility elevated-sheet {
-  box-shadow:
-    inset 0 1px 0 0 var(--color-elevation-border),
-    var(--shadow-sheet);
+@utility label-section {
+  font-size: var(--text-sm);
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  color: var(--color-muted-2);
+}
+
+/**
+ * The page frame.
+ *
+ * The MEASURE varies by route and should — a profile is a reading page and wants
+ * a narrow column, the reward queue wants width. What is standardised here is
+ * the RHYTHM: the gutter and the vertical padding, so the content edge lands in
+ * the same place on every screen. Pair it with a `max-w-*` per route.
+ */
+@utility page-shell {
+  margin-inline: auto;
+  inline-size: 100%;
+  padding-inline: calc(var(--spacing) * 4.5);
+  padding-block: calc(var(--spacing) * 5.5);
+
+  @media (width >= 48rem) {
+    padding-inline: calc(var(--spacing) * 10);
+    padding-block: calc(var(--spacing) * 8);
+  }
+}
+
+/**
+ * The card. One border, one barely-there shadow, and that is the whole elevation
+ * model — everything else in this design gets its depth from spacing.
+ */
+@utility card {
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-card);
+}
+
+/**
+ * A wall card. Larger radius, and it answers a pointer by lifting rather than by
+ * moving — a card that translates on hover shifts the thing the pointer is
+ * already aimed at.
+ */
+@utility wall-card {
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-wall);
+  box-shadow: var(--shadow-card);
+  transition:
+    box-shadow var(--duration-hover) var(--ease-kudora),
+    border-color var(--duration-hover) var(--ease-kudora);
+
+  &:hover {
+    border-color: #e0d7cb;
+    box-shadow: var(--shadow-lift);
+  }
+}
+
+/**
+ * A form field, and the only place the ring is drawn as border + glow rather
+ * than as an outline: an input already has a border, so recolouring it is both
+ * the cheapest and the clearest signal.
+ */
+@utility field {
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-line-input);
+  border-radius: var(--radius-card);
+  color: var(--color-ink);
+
+  &::placeholder {
+    color: var(--color-muted-3);
+  }
+
+  &:focus,
+  &:focus-visible {
+    outline: none;
+    border-color: var(--color-focus);
+    box-shadow: var(--shadow-focus);
+  }
+}
+
+/**
+ * The segmented control: a sunken track with the active segment lifted out of it
+ * as a white chip. Used by the wall's direction switch, the profile's
+ * Received/Given tabs and the rewards catalogue filter.
+ */
+@utility seg-track {
+  display: inline-flex;
+  gap: 2px;
+  padding: 3px;
+  background-color: #efe9e1;
+  border-radius: var(--radius-bar);
+}
+
+@utility seg-item {
+  border-radius: 6px;
+  padding-block: calc(var(--spacing) * 1);
+  padding-inline: calc(var(--spacing) * 2.5);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: #5c554e;
+  white-space: nowrap;
+  transition: background-color var(--duration-hover) var(--ease-kudora);
+
+  &[aria-selected='true'],
+  &[aria-pressed='true'] {
+    background-color: var(--color-surface);
+    box-shadow: var(--shadow-nav);
+    color: var(--color-ink);
+  }
+}
+
+/**
+ * Press feedback. Scale, not translate: a control that moves down leaves a gap
+ * where it was; one that shrinks is being compressed under a finger.
+ */
+@utility pressable {
+  transition:
+    transform var(--duration-press) var(--ease-kudora),
+    background-color var(--duration-hover) var(--ease-kudora),
+    border-color var(--duration-hover) var(--ease-kudora),
+    color var(--duration-hover) var(--ease-kudora);
+
+  &:active:not(:disabled) {
+    transform: scale(0.985);
+  }
+}
+
+/**
+ * Screen enter. 6px is deliberately almost nothing: this fires on every route
+ * change, and anything larger turns navigation into a performance.
+ */
+@utility screen-enter {
+  animation: k-in var(--duration-enter) var(--ease-kudora) 1;
 }
 
 /** Screen-reader-only, focusable variant included (skip link). */
@@ -138,135 +299,11 @@
     clip-path: none;
     margin: 0;
     padding: calc(var(--spacing) * 2) calc(var(--spacing) * 4);
-    background: var(--color-marigold);
-    color: var(--color-on-marigold);
-    border-radius: var(--radius-chip);
+    background: var(--color-accent);
+    color: var(--color-on-accent);
+    border-radius: var(--radius-control);
     z-index: 100;
   }
-}
-
-/* ─────────────────────────────────────────────────────────────────────────────
- * Keyframes. Every one of them has a documented static fallback under
- * prefers-reduced-motion — see the components that use them.
- * ──────────────────────────────────────────────────────────────────────────── */
-
-@keyframes k-skeleton {
-  0% {
-    background-position: 200% 0;
-  }
-  100% {
-    background-position: -200% 0;
-  }
-}
-
-/** Slow specular sweep across a minted coin edge. 8s, idle only. */
-@keyframes k-specular {
-  0%,
-  62% {
-    transform: translateX(-140%);
-  }
-  78%,
-  100% {
-    transform: translateX(140%);
-  }
-}
-
-/** Overdraft: coins snap back. Short, damped, no colour change to red. */
-@keyframes k-overdraft {
-  0% {
-    transform: translateX(0);
-  }
-  22% {
-    transform: translateX(-30%);
-  }
-  48% {
-    transform: translateX(18%);
-  }
-  72% {
-    transform: translateX(-8%);
-  }
-  100% {
-    transform: translateX(0);
-  }
-}
-
-/** Newly inserted feed card, reduced-motion branch: a 1s marigold edge marker. */
-@keyframes k-insert-marker {
-  0%,
-  70% {
-    border-inline-start-color: var(--color-marigold);
-  }
-  100% {
-    border-inline-start-color: transparent;
-  }
-}
-
-/* ── The Coin Column's material ──────────────────────────────────────────────
- * A stacked coin is seen EDGE-ON (a minted bar); a coin you have picked up is
- * seen FACE-ON (a disc). That is the whole visual grammar of the signature
- * element and it is what makes "held" readable without colour: the two states
- * differ in SHAPE, exactly like marigold-coins vs jade-bar differ in shape.
- * ────────────────────────────────────────────────────────────────────────── */
-
-@utility coin-edge {
-  border-radius: var(--radius-coin);
-  background: linear-gradient(
-    180deg,
-    color-mix(in oklab, var(--color-coin-face) 82%, var(--color-paper)) 0%,
-    var(--color-coin-face) 46%,
-    var(--color-coin-face-low) 100%
-  );
-  box-shadow:
-    inset 0 1px 0 0 color-mix(in oklab, var(--color-coin-face) 60%, var(--color-paper)),
-    inset 0 -1px 0 0 var(--color-coin-rim);
-}
-
-@utility coin-disc {
-  border-radius: var(--radius-coin);
-  background:
-    radial-gradient(
-      circle at 32% 28%,
-      color-mix(in oklab, var(--color-coin-face) 70%, var(--color-paper)) 0%,
-      var(--color-coin-face) 52%,
-      var(--color-coin-face-low) 100%
-    );
-  box-shadow: inset 0 0 0 1px var(--color-coin-rim);
-}
-
-/** A coin that has already left you. Present, countable, and empty. */
-@utility coin-slot {
-  border-radius: var(--radius-coin);
-  background: var(--color-coin-empty);
-  opacity: 0.55;
-}
-
-/**
- * The slow specular sweep across the minted edges (§3.1, 8s loop). One element
- * for the whole stack rather than one per coin — twenty animated layers in a
- * sidebar is a real cost on a page people leave open all day.
- */
-@utility coin-specular {
-  pointer-events: none;
-  position: absolute;
-  inset-block: 0;
-  inline-size: 45%;
-  background: linear-gradient(
-    90deg,
-    transparent 0%,
-    color-mix(in oklab, var(--color-paper) 55%, transparent) 50%,
-    transparent 100%
-  );
-  mix-blend-mode: soft-light;
-  animation: k-specular var(--duration-specular) linear infinite;
-}
-
-@utility overdraft-shake {
-  animation: k-overdraft var(--duration-overdraft) var(--ease-kudora) 1;
-}
-
-@utility insert-marker {
-  border-inline-start-width: 2px;
-  animation: k-insert-marker var(--duration-insert-marker) linear 1 forwards;
 }
 
 @utility skeleton {
@@ -282,14 +319,118 @@
   border-radius: var(--radius-card);
 }
 
+/**
+ * The café scanner ring. Named rather than composed from Tailwind's `animate-*`
+ * because the reduced-motion block below has to be able to exempt it by name.
+ */
+@utility emoji-drop {
+  inset-block-start: 0;
+  animation-name: k-emoji-fall;
+  animation-timing-function: cubic-bezier(0.3, 0, 0.5, 1);
+  animation-fill-mode: both;
+  will-change: transform, opacity;
+}
+
+@utility spinner {
+  animation: k-spin var(--duration-spin) linear infinite;
+}
+
+/* ─────────────────────────────────────────────────────────────────────────────
+ * Keyframes
+ * ──────────────────────────────────────────────────────────────────────────── */
+
+@keyframes k-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes k-toast {
+  0% {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  12%,
+  88% {
+    opacity: 1;
+    transform: none;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+@keyframes k-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/**
+ * Servatjoo mode's fall. `translate3d` so it runs on the compositor rather than
+ * making the main thread lay out sixty emoji per frame while somebody is
+ * reading the wall underneath.
+ */
+@keyframes k-emoji-fall {
+  0% {
+    transform: translate3d(0, -10vh, 0) rotate(0deg);
+    opacity: 0;
+  }
+  10% {
+    opacity: 1;
+  }
+  75% {
+    opacity: 1;
+  }
+  100% {
+    transform: translate3d(var(--drift, 0px), 105vh, 0) rotate(220deg);
+    opacity: 0;
+  }
+}
+
+@keyframes k-skeleton {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+
+/* ─────────────────────────────────────────────────────────────────────────────
+ * Forced colours. Translucency and shadow are the two things this mode exists to
+ * discard, so they come off and the system's own borders carry the structure.
+ * ──────────────────────────────────────────────────────────────────────────── */
+
+@media (forced-colors: active) {
+  .card,
+  .wall-card,
+  .field,
+  .seg-track {
+    background-color: Canvas;
+    border: 1px solid CanvasText;
+    box-shadow: none;
+  }
+
+  .seg-item[aria-selected='true'],
+  .seg-item[aria-pressed='true'] {
+    background-color: Highlight;
+    color: HighlightText;
+  }
+}
+
 /* ─────────────────────────────────────────────────────────────────────────────
  * Reduced motion.
  *
- * This block only removes DECORATIVE loops (skeleton sheen, specular sweep).
- * Every animation that carried information — coin lift, coin flight, count-up,
- * podium rise, feed insert, confetti — has a real static fallback implemented in
- * its component, because "no animation" is not a fallback: losing the
- * information the motion carried is a regression (DESIGN.md §5).
+ * Everything animated in this design is either a state change (hover, press,
+ * progress) or a report that work is happening (the scanner ring). None of it
+ * carries information the static state does not — with one exception, marked.
  * ──────────────────────────────────────────────────────────────────────────── */
 
 @media (prefers-reduced-motion: reduce) {
@@ -308,13 +449,24 @@
   }
 
   /*
-   * EXEMPTION, and the reason this blanket rule is dangerous if applied without
-   * thought: `.insert-marker` IS the reduced-motion fallback. It replaces a
-   * sliding feed insert with a marigold edge that says "this one is new" for a
-   * second. Zeroing it would delete the information the slide was carrying,
-   * which is precisely the regression DESIGN.md §5 forbids.
+   * EXEMPTION, and the reason a blanket rule like the one above is dangerous if
+   * applied without thought. The scanner ring is not decoration — it is the only
+   * thing on the counter screen saying the reader is working rather than dead.
+   * Zeroing it leaves a café operator staring at a still circle deciding whether
+   * to scan again, which is exactly the regression this block exists to prevent.
    */
-  .insert-marker {
-    animation-duration: var(--duration-insert-marker) !important;
+  .spinner {
+    animation-duration: var(--duration-spin) !important;
+    animation-iteration-count: infinite !important;
+  }
+
+  /*
+   * The emoji rain is NOT exempted, and that is deliberate: the component
+   * branches on `prefers-reduced-motion` in JS and renders a static line naming
+   * who sent what instead. Zeroing the animation here would leave sixty emoji
+   * frozen at the top of the viewport.
+   */
+  .emoji-drop {
+    display: none;
   }
 }

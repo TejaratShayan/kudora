@@ -1,252 +1,234 @@
-import { useState } from 'react';
+import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { checkCafePurchase } from '@kudora/shared';
 
 import { cn } from '@/lib/cn';
-import { Card } from '@/components/primitives/Card';
-import { Button } from '@/components/primitives/Button';
-import { Amount } from '@/components/primitives/Amount';
-import { Skeleton } from '@/components/primitives/Skeleton';
-import { EmptyState } from '@/components/primitives/EmptyState';
-import { LoadFailed } from '@/app/ErrorBoundary';
-import { toast } from '@/components/primitives/Toast';
-import { useMe, useRequestRedemption, useRewards, useVendors } from '@/data/queries';
 import { useLocale } from '@/stores/ui';
-import { formatKudos } from '@/lib/format';
+import { formatDate, formatKudos, numericFontClass } from '@/lib/format';
+import { Button, linkButtonClass } from '@/components/primitives/Button';
+import { PageHeader, SectionHeading } from '@/components/primitives/PageHeader';
+import { EmptyState } from '@/components/primitives/EmptyState';
+import { FeedSkeleton } from '@/components/primitives/Skeleton';
+import { toast } from '@/components/primitives/Toast';
+import { useMe, useMyRedemptions, useRequestRedemption, useRewards } from '@/data/queries';
+import type { MyRedemptionDto, RedemptionStatus, RewardDto } from '@/data/types';
 
 /**
- * Rewards store.
+ * The store, and everything you have spent earned kudos on.
  *
- * Two product rules are visible here rather than buried in the API:
- *
- *  - SPENDABLE IS `earnedBalance`, full stop. Coins reserved by an open café
- *    voucher are held at issue, not at burn — and the hold is a REDEEM_HOLD ledger
- *    entry that debits `earnedBalance` directly, so they have already left. This
- *    screen used to subtract `heldBalance` on top of that, charging the same
- *    voucher twice and telling people they could not afford things they could.
- *  - "Affordable now" is a JADE filter, because affordability is a property of
- *    the earned wallet, and jade means earned everywhere in this app.
- *
- * Nothing on this page branches on a reward slug or name. Every behavioural
- * difference — the instant café flow, the daily limit, the approval step —
- * comes from `category` and `fulfillmentType`, which admins can change at
- * runtime.
+ * The one number that matters is at the top: what you can actually spend. It is
+ * `earnedBalance` and nothing is subtracted from it — a redemption hold is
+ * posted to the ledger the moment it is taken, so the coins have already left.
+ * The handoff writes this as `spendable = earned − reserved`, which is true of
+ * its own mock and would double-charge against this ledger.
  */
 export default function RewardsPage() {
   const { t } = useTranslation();
   const locale = useLocale();
-  const { data: me } = useMe();
+  const mono = numericFontClass(locale);
+
+  const me = useMe();
   const rewards = useRewards();
-  const vendors = useVendors();
-  const [affordableOnly, setAffordableOnly] = useState(false);
-  /** null = every supplier. A vendor id, never a slug — slugs are not switches. */
-  const [vendorId, setVendorId] = useState<string | null>(null);
-  const requestRedemption = useRequestRedemption();
+  const mine = useMyRedemptions();
 
-  const spendable = me ? me.wallet.earnedBalance : 0;
-
-  if (rewards.isPending) {
-    return (
-      <div className="mx-auto grid max-w-5xl grid-cols-1 gap-4 px-4 py-8 sm:grid-cols-2 lg:grid-cols-3">
-        {Array.from({ length: 6 }, (_, i) => (
-          <Skeleton key={i} className="h-44 w-full rounded-card" />
-        ))}
-      </div>
-    );
-  }
-
-  if (rewards.isError || !rewards.data) {
-    return (
-      <div className="mx-auto max-w-5xl px-4 py-8">
-        <LoadFailed onRetry={() => void rewards.refetch()} />
-      </div>
-    );
-  }
-
-  const items = rewards.data.filter(
-    (r) =>
-      (!affordableOnly || r.cost <= spendable) && (vendorId === null || r.vendorId === vendorId),
-  );
+  const spendable = me.data?.wallet.earnedBalance ?? 0;
+  const items = (rewards.data ?? []).filter((reward) => reward.isActive);
 
   return (
-    <div className="mx-auto max-w-5xl px-4 py-8">
-      <header className="mb-6 flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-xl font-semibold text-text">{t('rewards.title')}</h1>
+    <div className="page-shell screen-enter max-w-[900px]">
+      <PageHeader
+        title={t('rewards.title')}
+        subtitle={t('rewards.subtitle')}
+        action={
+          <div className="text-end">
+            <span className="label-caps">{t('rewards.spendable')}</span>
+            <p className={cn('text-3xl font-semibold text-accent-strong', mono)}>
+              <bdi>{formatKudos(spendable, locale)}</bdi>
+            </p>
+          </div>
+        }
+      />
 
-        <div className="flex items-center gap-3">
-          <span className="flex items-center gap-1.5 text-sm text-text-muted">
-            <span aria-hidden="true" className="block h-4 w-1 rounded-chip bg-jade" />
-            <Amount value={spendable} tone="earned" animate className="font-medium" />
-          </span>
-
-          <button
-            type="button"
-            role="switch"
-            aria-checked={affordableOnly}
-            onClick={() => setAffordableOnly((v) => !v)}
-            className={cn(
-              'rounded-chip border px-3 py-1.5 text-sm transition-colors',
-              affordableOnly
-                ? 'border-jade bg-jade text-ink'
-                : 'border-border text-text-muted hover:border-border-strong',
-            )}
-          >
-            {t('rewards.affordableNow')}
-          </button>
-        </div>
-      </header>
-
-      {/* Suppliers, as filter chips. Rendered only when there is more than one:
-          a single chip labelled "Company Café" beside an "All" chip is a control
-          that cannot change anything. */}
-      {(vendors.data?.length ?? 0) > 1 && (
-        <div className="mb-6 flex flex-wrap gap-2" role="group" aria-label={t('rewards.vendors')}>
-          <VendorChip
-            label={t('rewards.allVendors')}
-            selected={vendorId === null}
-            onSelect={() => setVendorId(null)}
-          />
-          {vendors.data?.map((vendor) => (
-            <VendorChip
-              key={vendor.id}
-              label={vendor.name[locale] || vendor.name.en}
-              count={vendor.rewardCount}
-              selected={vendorId === vendor.id}
-              onSelect={() => setVendorId(vendor.id)}
-            />
-          ))}
-        </div>
-      )}
-
-      {items.length === 0 ? (
-        <EmptyState
-          title={t('rewards.title')}
-          body={t('feed.emptyFilteredBody')}
-          actionLabel={t('feed.emptyFilteredAction')}
-          onAction={() => {
-            setAffordableOnly(false);
-            setVendorId(null);
-          }}
-        />
-      ) : (
-        <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {items.map((reward) => {
-            const check = checkCafePurchase({
-              item: {
-                isActive: reward.isActive,
-                cost: reward.cost,
-                stock: reward.stock,
-                dailyLimitPerUser: reward.dailyLimitPerUser,
-              },
-              spendableBalance: spendable,
-              redeemedToday: 0,
-            });
-
-            return (
-              <Card as="li" key={reward.id} interactive className="flex flex-col p-4">
-                <div className="flex items-start justify-between gap-2">
-                  <h2 className="text-base font-medium text-text">
-                    {reward.title[locale] || reward.title.en}
-                  </h2>
-                  {reward.category === 'CAFE' && (
-                    <span className="rounded-chip border border-border px-2 py-0.5 text-xs text-text-faint">
-                      {t('rewards.cafe')}
-                    </span>
-                  )}
-                </div>
-
-                <p className="mt-1 flex-1 text-sm text-text-muted">
-                  {reward.description[locale] || reward.description.en}
-                </p>
-
-                {reward.dailyLimitPerUser && (
-                  <p className="mt-2 text-xs text-text-faint">
-                    {t('rewards.dailyLimit', { count: reward.dailyLimitPerUser })}
-                  </p>
+      <div className="mt-6">
+        {rewards.isPending ? (
+          <FeedSkeleton count={3} />
+        ) : (
+          <ul className="grid gap-3 [grid-template-columns:repeat(auto-fill,minmax(230px,1fr))]">
+            {items.map((reward) => (
+              <RewardCard
+                key={reward.id}
+                reward={reward}
+                spendable={spendable}
+                pending={(mine.data ?? []).some(
+                  (row) => row.reward.id === reward.id && row.status === 'REQUESTED',
                 )}
+              />
+            ))}
+          </ul>
+        )}
+      </div>
 
-                <div className="mt-4 flex items-center justify-between gap-2">
-                  <Amount value={reward.cost} tone="earned" className="text-sm font-medium" />
+      <section className="mt-11">
+        <SectionHeading
+          className="mb-3"
+          action={
+            <div className="text-end">
+              <span className="label-caps">{t('rewards.spentThisYear')}</span>
+              <p className={cn('text-2xl font-semibold text-ink', mono)}>
+                <bdi>
+                  {formatKudos(
+                    (mine.data ?? [])
+                      .filter((row) => row.status !== 'REJECTED' && row.status !== 'CANCELLED')
+                      .reduce((sum, row) => sum + row.cost, 0),
+                    locale,
+                  )}
+                </bdi>
+              </p>
+            </div>
+          }
+        >
+          {t('rewards.yours')}
+        </SectionHeading>
+        <p className="mb-3 text-md text-muted">{t('rewards.yoursSub')}</p>
 
-                  <Button
-                    variant={check.ok ? 'earned' : 'secondary'}
-                    size="sm"
-                    disabled={!check.ok}
-                    busy={requestRedemption.isPending}
-                    onClick={() =>
-                      requestRedemption.mutate(
-                        { rewardId: reward.id },
-                        {
-                          onSuccess: (result) => {
-                            // An instant item hands back a code to show at the
-                            // counter; anything else has joined a queue a person
-                            // will look at. Two different sentences, deliberately.
-                            toast(
-                              result.voucher
-                                ? t('rewards.voucherIssued', { code: result.voucher.code })
-                                : t('rewards.requested'),
-                              { tone: 'earned' },
-                            );
-                          },
-                          onError: (error: unknown) =>
-                            toast(
-                              error instanceof Error ? error.message : t('errors.loadFailed'),
-                            ),
-                        },
-                      )
-                    }
-                  >
-                    {check.ok
-                      ? t('rewards.buy')
-                      : check.reason === 'OUT_OF_STOCK'
-                        ? t('rewards.outOfStock')
-                        : check.reason === 'INSUFFICIENT_BALANCE'
-                          ? formatKudos(check.shortfall, locale)
-                          : t('rewards.outOfStock')}
-                  </Button>
-                </div>
-              </Card>
-            );
-          })}
-        </ul>
-      )}
+        {(mine.data ?? []).length === 0 ? (
+          <EmptyState title={t('rewards.noneTitle')} body={t('rewards.noneBody')} />
+        ) : (
+          <ul className="card divide-y divide-line-soft">
+            {(mine.data ?? []).map((row) => (
+              <HistoryRow key={row.id} row={row} />
+            ))}
+          </ul>
+        )}
+      </section>
     </div>
   );
 }
 
-/**
- * A supplier filter chip.
- *
- * Deliberately NOT jade or marigold: those two mean earned and giving everywhere in
- * this app, and a filter is not a wallet. Selection is carried by the border and the
- * surface, which is also what keeps it legible in both themes without a second
- * colour decision.
- */
-function VendorChip({
-  label,
-  count,
-  selected,
-  onSelect,
+function RewardCard({
+  reward,
+  spendable,
+  pending,
 }: {
-  label: string;
-  count?: number;
-  selected: boolean;
-  onSelect: () => void;
+  reward: RewardDto;
+  spendable: number;
+  pending: boolean;
 }) {
+  const { t } = useTranslation();
+  const locale = useLocale();
+  const request = useRequestRedemption();
+
+  const isCafe = reward.category === 'CAFE';
+  const affordable = spendable >= reward.cost;
+
+  async function buy(): Promise<void> {
+    await request.mutateAsync({ rewardId: reward.id });
+    toast(t('rewards.requested'), { tone: 'accent' });
+  }
+
   return (
-    <button
-      type="button"
-      aria-pressed={selected}
-      onClick={onSelect}
-      className={cn(
-        'rounded-chip border px-3 py-1.5 text-sm transition-colors',
-        selected
-          ? 'border-border-strong bg-sunken text-text font-medium'
-          : 'border-border text-text-muted hover:border-border-strong hover:text-text',
+    <li className="card flex flex-col p-4">
+      {/*
+        A tinted block standing in for photography that has not been shot yet,
+        labelled with what belongs there. A grey box would read as an image that
+        failed to load; this reads as a decision nobody has made yet, which is
+        what it is.
+      */}
+      <div
+        className="grid h-24 place-items-center rounded-control"
+        style={{ background: 'var(--color-placeholder)' }}
+      >
+        {reward.imageUrl ? (
+          <img
+            src={reward.imageUrl}
+            alt=""
+            className="h-full w-full rounded-control object-cover"
+            loading="lazy"
+          />
+        ) : (
+          <span className={cn('text-2xs text-muted-2', numericFontClass(locale))}>
+            {t('rewards.photoSlot')}
+          </span>
+        )}
+      </div>
+
+      <p className="mt-3 text-md font-semibold text-ink">
+        {reward.title[locale] || reward.title.en}
+      </p>
+
+      <div className="mt-auto flex items-center justify-between gap-2 pt-3">
+        <span className={cn('text-[14px] font-semibold text-ink', numericFontClass(locale))}>
+          <bdi>{formatKudos(reward.cost, locale)}</bdi>
+        </span>
+
+        {isCafe ? (
+          // The café item routes to the café screen rather than buying here:
+          // an instant voucher needs somewhere to show the code, and that place
+          // is a screen, not a toast.
+          <Link to="/app/cafe" className={linkButtonClass('primary', 'sm')}>
+            {t('rewards.buy')}
+          </Link>
+        ) : (
+          <Button
+            size="sm"
+            variant={pending ? 'secondary' : 'primary'}
+            disabled={pending || !affordable}
+            busy={request.isPending}
+            onClick={() => void buy()}
+          >
+            {pending
+              ? t('rewards.requestedShort')
+              : affordable
+                ? t('rewards.request')
+                : t('rewards.notEnough')}
+          </Button>
+        )}
+      </div>
+
+      {pending && (
+        <p className="mt-3 border-t border-line-soft pt-2.5 text-xs text-muted-2">
+          {t('rewards.reservedNote')}
+        </p>
       )}
-    >
-      {label}
-      {count !== undefined && <span className="ms-1.5 text-xs text-text-faint">{count}</span>}
-    </button>
+    </li>
+  );
+}
+
+/** Status pill colours. Every refund case says "refunded" — people ask. */
+const STATUS_STYLE: Record<RedemptionStatus, string> = {
+  FULFILLED: 'bg-accent-soft text-accent-strong',
+  APPROVED: 'bg-accent-soft text-accent-strong',
+  REQUESTED: 'bg-warn-soft text-warn',
+  REJECTED: 'bg-danger-soft text-danger',
+  CANCELLED: 'bg-[#f2efe9] text-muted',
+};
+
+function HistoryRow({ row }: { row: MyRedemptionDto }) {
+  const { t } = useTranslation();
+  const locale = useLocale();
+
+  return (
+    <li className="flex items-center gap-3 px-5 py-3">
+      <div className="min-w-0 flex-1">
+        <p className="truncate text-md font-semibold text-ink">
+          {row.reward.title[locale] || row.reward.title.en}
+        </p>
+        <p className="text-sm text-muted-3">{formatDate(row.createdAt, locale)}</p>
+      </div>
+
+      <span
+        className={cn(
+          'shrink-0 rounded-pill px-2.5 py-1 text-xs font-semibold',
+          STATUS_STYLE[row.status],
+        )}
+      >
+        {t(`rewards.status.${row.status}`)}
+      </span>
+
+      <span
+        className={cn('w-16 shrink-0 text-end text-md text-muted', numericFontClass(locale))}
+      >
+        <bdi>{formatKudos(row.cost, locale)}</bdi>
+      </span>
+    </li>
   );
 }

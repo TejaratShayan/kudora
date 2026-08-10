@@ -1,211 +1,382 @@
+import { useState } from 'react';
 import { useParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 
-import { Card } from '@/components/primitives/Card';
-import { Amount } from '@/components/primitives/Amount';
-import { Avatar } from '@/components/Avatar';
-import { EmptyState } from '@/components/primitives/EmptyState';
-import { FeedSkeleton, Skeleton } from '@/components/primitives/Skeleton';
-import { FeedCard } from '@/components/feed/FeedCard';
-import { CoinColumn } from '@/components/coin-column/CoinColumn';
-import { LoadFailed } from '@/app/ErrorBoundary';
-import { useMe, useProfile, useTags } from '@/data/queries';
+import { cn } from '@/lib/cn';
 import { useLocale } from '@/stores/ui';
-import { formatDate, formatNumber } from '@/lib/format';
-
+import { formatDate, formatKudos, formatNumber, formatRelativeTime, numericFontClass } from '@/lib/format';
+import { Avatar } from '@/components/Avatar';
 import { AvatarUpload } from './AvatarUpload';
+import { Button } from '@/components/primitives/Button';
+import { toast } from '@/components/primitives/Toast';
+import { SectionHeading } from '@/components/primitives/PageHeader';
+import { FeedSkeleton } from '@/components/primitives/Skeleton';
+import { useMe, useModeration, useProfile, useSendEmoji } from '@/data/queries';
+import { useSessionStore } from '@/stores/session';
+import type { ProfileBundle, RecognitionDto } from '@/data/types';
 
 /**
- * Profile.
+ * A profile: what someone is recognised FOR, rather than how much they have.
  *
- * The wallet header is where the palette's central semantic rule is at its most
- * literal, and where it has to survive greyscale: the GIVING allowance is drawn
- * as the profile-scale Coin Column (marigold, discrete, countable, wrapped in
- * the period ring that says how long it lasts), and the EARNED balance is drawn
- * as a single continuous jade BAR. Different hue, different shape, different
- * figure — you could photocopy this page and still tell them apart.
- *
- * Only the signed-in user sees their own giving column: someone else's unspent
- * allowance is not information you are entitled to, and showing it would invite
- * exactly the nudging the anti-trading rule exists to make pointless.
+ * The stats row leads with counts and the tag mix leads with proportions,
+ * because "mentoring, 34%" is a description of a colleague and "1,240ᵏ" is a
+ * description of a balance. The balance is on this page, but it is not the
+ * headline and it never has been.
  */
 export default function ProfilePage() {
-  const { userId = '' } = useParams();
+  const { userId } = useParams();
+  const session = useSessionStore((s) => s.session);
+
+  const targetId = userId ?? session?.user.id ?? '';
+  const profile = useProfile(targetId);
+
+  /**
+   * Whether this is YOUR profile, which decides two things: the picture becomes
+   * editable, and the Servatjoo emoji button is hidden — throwing confetti at
+   * yourself is not a feature.
+   */
+  const isMe = session !== null && targetId === session.user.id;
+
+  if (profile.isPending || !profile.data) {
+    return (
+      <div className="page-shell max-w-[760px]">
+        <FeedSkeleton count={3} />
+      </div>
+    );
+  }
+
+  const data = profile.data;
+
+  return (
+    <div className="page-shell screen-enter max-w-[760px]">
+      <HeaderCard profile={data} isMe={isMe} />
+      {!isMe && <EmojiThrower userId={data.user.id} name={data.user.displayName} />}
+      <Details profile={data} className="mt-6" />
+      <TagMix mix={data.tagMix} className="mt-8" />
+      {data.badges.length > 0 && <Badges profile={data} className="mt-8" />}
+      <CapNotice profile={data} className="mt-8" />
+      <History profile={data} className="mt-8" />
+    </div>
+  );
+}
+
+function HeaderCard({ profile, isMe }: { profile: ProfileBundle; isMe: boolean }) {
+  const { t } = useTranslation();
+  const locale = useLocale();
+  const mono = numericFontClass(locale);
+
+  const stats = [
+    { key: 'received', value: formatKudos(profile.earned, locale) },
+    { key: 'given', value: formatKudos(profile.given, locale) },
+    { key: 'colleagues', value: formatNumber(profile.milestones.distinctColleagues, locale) },
+    { key: 'years', value: formatNumber(profile.milestones.yearsOfService, locale) },
+  ];
+
+  return (
+    <section className="overflow-hidden rounded-sheet border border-line bg-surface shadow-card">
+      {/* A cover strip rather than a photograph: there is no cover image in this
+          product and a grey rectangle would read as one that failed to load. */}
+      <div
+        className="h-19"
+        style={{ background: 'linear-gradient(120deg, #eef4f1, #f6efe6)' }}
+        aria-hidden="true"
+      />
+
+      <div className="-mt-8 px-6 pb-6">
+        {/*
+          Your own picture is editable in place; somebody else's is just a
+          picture. The upload control was written months ago and mounted
+          nowhere, so until now the product had an avatar feature that no user
+          could reach.
+        */}
+        {isMe ? (
+          <AvatarUpload user={{ ...profile.user, samAccountName: profile.user.samAccountName }} />
+        ) : (
+          <Avatar
+            user={{ ...profile.user, samAccountName: profile.user.samAccountName }}
+            size={72}
+            ring
+          />
+        )}
+        <h1 className="mt-3 text-4xl font-bold tracking-[-0.03em] text-ink">
+          {profile.user.displayName}
+        </h1>
+        <p className="mt-0.5 text-md text-muted">{profile.user.title ?? '—'}</p>
+
+        <dl className="mt-5 grid gap-3.5 border-t border-line-soft pt-4 [grid-template-columns:repeat(auto-fit,minmax(130px,1fr))]">
+          {stats.map((stat) => (
+            <div key={stat.key}>
+              <dd className={cn('text-3xl font-semibold text-ink', mono)}>
+                <bdi>{stat.value}</bdi>
+              </dd>
+              <dt className="mt-0.5 text-xs text-muted-2">{t(`profile.stat.${stat.key}`)}</dt>
+            </div>
+          ))}
+        </dl>
+      </div>
+    </section>
+  );
+}
+
+/**
+ * Servatjoo mode, from the throwing end.
+ *
+ * Only on somebody ELSE's profile, and only while an administrator has the mode
+ * on. The palette is deliberately short and deliberately warm — this is a
+ * nudge between colleagues, and a picker with a thousand emoji in it is a picker
+ * where somebody eventually finds one that starts an argument. Anything the
+ * admin has forbidden is removed from the list rather than shown and refused.
+ */
+function EmojiThrower({ userId, name }: { userId: string; name: string }) {
+  const { t } = useTranslation();
+  const moderation = useModeration();
+  const send = useSendEmoji();
+  const [thrown, setThrown] = useState<string | null>(null);
+
+  const PALETTE = ['🎉', '👏', '🔥', '💚', '⭐', '☕', '🌱', '🏆'];
+
+  if (moderation.data?.servatjooEnabled !== true) return null;
+
+  const allowed = PALETTE.filter((e) => !(moderation.data?.forbiddenEmojis ?? []).includes(e));
+  if (allowed.length === 0) return null;
+
+  return (
+    <section className="mt-4 rounded-card border border-accent-line bg-accent-soft px-4.5 py-3.5">
+      <p className="text-md font-semibold text-ink">{t('servatjoo.title', { name })}</p>
+      <p className="mt-0.5 max-w-[54ch] text-sm text-muted-2">{t('servatjoo.hint')}</p>
+
+      <div className="mt-3 flex flex-wrap gap-2">
+        {allowed.map((emoji) => (
+          <Button
+            key={emoji}
+            size="sm"
+            aria-label={t('servatjoo.throw', { emoji, name })}
+            disabled={send.isPending}
+            onClick={() => {
+              send.mutate(
+                { userId, emoji },
+                {
+                  onSuccess: () => {
+                    setThrown(emoji);
+                    toast(t('servatjoo.sent', { name }), { tone: 'accent' });
+                  },
+                },
+              );
+            }}
+            className={cn('text-lg', thrown === emoji && 'border-accent')}
+          >
+            {emoji}
+          </Button>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function Details({ profile, className }: { profile: ProfileBundle; className?: string }) {
   const { t } = useTranslation();
   const locale = useLocale();
 
-  const { data: me } = useMe();
-  const { data: tags } = useTags();
-  const profile = useProfile(userId);
-
-  const isSelf = me?.user.id === userId;
-
-  if (profile.isPending) {
-    return (
-      <div className="mx-auto max-w-3xl px-4 py-8">
-        <Skeleton className="h-40 w-full rounded-card" />
-        <div className="mt-6">
-          <FeedSkeleton count={2} />
-        </div>
-      </div>
-    );
-  }
-
-  if (profile.isError || !profile.data) {
-    return (
-      <div className="mx-auto max-w-3xl px-4 py-8">
-        <LoadFailed onRetry={() => void profile.refetch()} />
-      </div>
-    );
-  }
-
-  const { user, earned, given, badges, recognitions, tagMix, milestones, streak } = profile.data;
+  const rows = [
+    { key: 'team', value: profile.user.department?.name[locale] ?? t('common.none') },
+    { key: 'role', value: profile.user.title ?? t('common.none') },
+    { key: 'joined', value: formatDate(profile.user.joinedAt, locale) },
+    { key: 'manager', value: profile.user.manager?.displayName ?? t('common.none') },
+  ];
 
   return (
-    <div className="mx-auto max-w-3xl px-4 py-8">
-      <Card className="p-6">
-        <div className="flex flex-wrap items-start gap-6">
-          {isSelf ? <AvatarUpload user={user} /> : <Avatar user={user} size={80} />}
-
-          <div className="min-w-0 flex-1">
-            <h1 className="text-2xl font-semibold text-text">{user.displayName}</h1>
-            {user.title && <p className="text-sm text-text-muted">{user.title}</p>}
-            {user.department && (
-              <p className="text-sm text-text-faint">
-                {user.department.name[locale] || user.department.name.en}
-              </p>
-            )}
-            <p className="mt-1 text-xs text-text-faint">
-              {t('profile.joined', { date: formatDate(user.joinedAt, locale) })}
-              {milestones.yearsOfService > 0 &&
-                ` · ${t('profile.yearsOfService', { count: milestones.yearsOfService })}`}
-            </p>
-
-            {/* Distinct colleagues, not just a total. One enthusiastic friend does
-                not make somebody well-regarded — which is the same reason the
-                per-pair cap exists. */}
-            <p className="mt-2 text-sm text-text-muted">
-              {t('profile.recognisedBy', {
-                count: milestones.distinctColleagues,
-                total: formatNumber(milestones.recognitionsReceived, locale),
-              })}
-            </p>
-
-            {streak !== null && streak.current > 0 && (
-              <p className="mt-1 text-sm text-blush-ink">
-                {t('profile.streak', { count: streak.current })}
-              </p>
-            )}
+    <section className={className}>
+      <SectionHeading rank="label" className="mb-3">{t('profile.details')}</SectionHeading>
+      <dl className="card divide-y divide-line-soft">
+        {rows.map((row) => (
+          <div key={row.key} className="flex gap-4 px-5 py-3">
+            <dt className="w-[110px] shrink-0 text-base text-muted-2">{t(`profile.field.${row.key}`)}</dt>
+            <dd className="min-w-0 flex-1 text-md font-medium text-ink">{row.value}</dd>
           </div>
+        ))}
+      </dl>
+    </section>
+  );
+}
 
-          <div className="flex items-start gap-8">
-            {/* EARNED — a bar. Continuous, permanent, spendable. */}
-            <div className="flex flex-col items-center gap-2">
-              <span className="text-xs text-text-muted">{t('wallet.earned')}</span>
-              <div className="flex items-end gap-2">
-                <span
-                  aria-hidden="true"
-                  className="w-2 rounded-chip bg-jade"
-                  style={{ height: 72 }}
-                />
-                <Amount value={earned} tone="earned" animate className="text-3xl font-semibold" />
-              </div>
-              <span className="text-xs text-text-faint">{t('wallet.earnedNote')}</span>
-            </div>
+/**
+ * The tag mix, as bars.
+ *
+ * Percentages of the person's own recognitions, so the bars always describe
+ * shape rather than volume — somebody with 12 thank-yous and somebody with 200
+ * are comparable here, which is the entire reason this section exists rather
+ * than a second count.
+ */
+function TagMix({ mix, className }: { mix: Record<string, number>; className?: string }) {
+  const { t } = useTranslation();
+  const locale = useLocale();
 
-            {/* GIVING — coins. Discrete, countable, perishable. Self only. */}
-            {isSelf && me && (
-              <div className="flex flex-col items-center gap-2">
-                <span className="text-xs text-text-muted">{t('wallet.giving')}</span>
-                <CoinColumn
-                  scale="profile"
-                  total={me.period.defaultAmount}
-                  remaining={me.wallet.givingBalance}
-                  denomination={me.settings.coinDenomination}
-                  closesAt={me.period.closesAt}
-                />
-              </div>
-            )}
+  const rows = Object.entries(mix)
+    .sort(([, a], [, b]) => b - a)
+    .slice(0, 6);
+
+  if (rows.length === 0) return null;
+
+  return (
+    <section className={className}>
+      <SectionHeading rank="label" className="mb-3">{t('profile.recognisedFor')}</SectionHeading>
+      <div className="card flex flex-col gap-3 px-5 py-4">
+        {rows.map(([slug, share]) => (
+          <div key={slug} className="flex items-center gap-3">
+            <span className="w-[130px] shrink-0 truncate text-base text-ink">{slug}</span>
+            <span className="h-2 min-w-0 flex-1 overflow-hidden rounded-bar bg-[#eee8e0]">
+              <span
+                className="block h-full rounded-bar bg-accent transition-[width] duration-progress"
+                style={{ inlineSize: `${Math.round(share * 100)}%` }}
+              />
+            </span>
+            <span className={cn('w-10 shrink-0 text-end text-sm text-muted-2', numericFontClass(locale))}>
+              {formatNumber(Math.round(share * 100), locale)}%
+            </span>
           </div>
-        </div>
+        ))}
+      </div>
+    </section>
+  );
+}
 
-        {!isSelf && (
-          <p className="mt-4 text-sm text-text-faint">
-            <Amount value={given} tone="quiet" /> {t('leaderboard.mostGenerous')}
-          </p>
-        )}
-      </Card>
+function Badges({ profile, className }: { profile: ProfileBundle; className?: string }) {
+  const { t } = useTranslation();
+  const locale = useLocale();
 
-      {/* Tag mix — what this person is actually recognised FOR, which is more
-          interesting than how much. */}
-      {Object.keys(tagMix).length > 0 && (
-        <Card className="mt-6 p-6">
-          <h2 className="text-sm font-semibold text-text">{t('profile.tagsHeading')}</h2>
-          <ul className="mt-3 flex flex-col gap-2">
-            {Object.entries(tagMix)
-              .sort(([, a], [, b]) => b - a)
-              .map(([slug, share]) => {
-                const tag = (tags ?? []).find((x) => x.slug === slug);
-                return (
-                  <li key={slug} className="flex items-center gap-3">
-                    <span className="w-36 shrink-0 truncate text-sm text-text-muted">
-                      {tag ? tag.label[locale] || tag.label.en : slug}
-                    </span>
-                    {/* Progress fills follow reading order — a logical-property
-                        bar, not a mirrored one. */}
-                    <span className="h-2 flex-1 overflow-hidden rounded-chip bg-sunken">
-                      <span
-                        className="block h-full rounded-chip bg-marigold"
-                        style={{ inlineSize: `${Math.round(share * 100)}%` }}
-                      />
-                    </span>
-                    <span className="w-10 shrink-0 text-end text-xs text-text-faint tabular">
-                      {Math.round(share * 100)}%
-                    </span>
-                  </li>
-                );
-              })}
-          </ul>
-        </Card>
-      )}
+  return (
+    <section className={className}>
+      <SectionHeading rank="label" className="mb-3">{t('profile.badges')}</SectionHeading>
+      <ul className="flex flex-wrap gap-3">
+        {profile.badges.map((badge) => (
+          <li key={badge.id} className="card min-w-[150px] px-4 py-3">
+            <p className="text-base font-semibold text-ink">
+              <span aria-hidden="true">{badge.icon} </span>
+              {badge.title[locale] || badge.title.en}
+            </p>
+            <p className="mt-0.5 text-xs text-muted-2">
+              {t(`profile.badgeTier.${badge.tier.toLowerCase()}`)}
+            </p>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
 
-      <Card className="mt-6 p-6">
-        <h2 className="text-sm font-semibold text-text">{t('profile.badgesHeading')}</h2>
-        {badges.length === 0 ? (
-          <p className="mt-3 text-sm text-text-faint">{t('profile.noBadges')}</p>
-        ) : (
-          <ul className="mt-3 flex flex-wrap gap-3">
-            {badges.map((badge) => (
-              <li
-                key={badge.id}
-                className="flex items-center gap-2 rounded-chip border border-border px-3 py-2"
+/**
+ * The spending cap, explained on the profile of the person it affects.
+ *
+ * It is shown only when a real colleague has crossed the cap, and it is written
+ * to reassure rather than to warn: their recognition still posts, still appears
+ * on the wall, still counts. What stops is the buying. People discover this rule
+ * at the till otherwise, which is the worst possible place to learn it.
+ */
+function CapNotice({ profile, className }: { profile: ProfileBundle; className?: string }) {
+  const { t } = useTranslation();
+  const locale = useLocale();
+  const me = useMe();
+
+  const cap = me.data?.settings.pairSpendableCapPerSeason ?? 0;
+  if (cap <= 0) return null;
+
+  // Received-from totals, per colleague, from what this page already has. The
+  // forfeited amount is the server's own number — a recognition that hit the cap
+  // carries it — so this is a sum of facts rather than a re-derivation.
+  const byColleague = new Map<string, { name: string; total: number; forfeited: number }>();
+  for (const item of profile.recognitions) {
+    if (item.receiver.id !== profile.user.id) continue;
+    const current = byColleague.get(item.sender.id) ?? {
+      name: item.sender.displayName,
+      total: 0,
+      forfeited: 0,
+    };
+    current.total += item.amount;
+    current.forfeited += item.forfeitedAmount;
+    byColleague.set(item.sender.id, current);
+  }
+
+  const capped = [...byColleague.values()]
+    .filter((entry) => entry.forfeited > 0)
+    .sort((a, b) => b.total - a.total)[0];
+
+  if (!capped) return null;
+
+  return (
+    <section className={className}>
+      <div className="rounded-card border border-[#f0e2c4] bg-warn-soft px-4 py-3.5">
+        <h2 className="text-base font-[650] text-warn">{t('profile.capTitle')}</h2>
+        <p className="mt-1 max-w-[62ch] text-base leading-[1.5] text-warn">
+          {t('profile.capBody', {
+            name: capped.name,
+            amount: formatKudos(capped.total, locale),
+            cap: formatKudos(cap, locale),
+          })}
+        </p>
+      </div>
+    </section>
+  );
+}
+
+function History({ profile, className }: { profile: ProfileBundle; className?: string }) {
+  const { t } = useTranslation();
+  const locale = useLocale();
+  const mono = numericFontClass(locale);
+  const [tab, setTab] = useState<'received' | 'given'>('received');
+
+  const rows: RecognitionDto[] = profile.recognitions.filter((item) =>
+    tab === 'received' ? item.receiver.id === profile.user.id : item.sender.id === profile.user.id,
+  );
+
+  return (
+    <section className={className}>
+      <SectionHeading
+        className="mb-3"
+        action={
+          <div className="seg-track" role="group">
+            {(['received', 'given'] as const).map((value) => (
+              <button
+                key={value}
+                type="button"
+                aria-pressed={tab === value}
+                onClick={() => setTab(value)}
+                className="seg-item"
               >
-                <span aria-hidden="true" className="text-lg">
-                  {badge.icon}
-                </span>
-                <span className="text-sm">{badge.title[locale] || badge.title.en}</span>
-                {badge.progress && (
-                  <span className="text-xs text-text-faint tabular">
-                    {badge.progress.current}/{badge.progress.target}
-                  </span>
-                )}
-              </li>
+                {t(`profile.tab.${value}`)}
+              </button>
             ))}
-          </ul>
-        )}
-      </Card>
+          </div>
+        }
+      >
+        {t('profile.history')}
+      </SectionHeading>
 
-      <h2 className="mt-8 mb-3 text-sm font-semibold text-text">{t('profile.historyHeading')}</h2>
-
-      {recognitions.length === 0 ? (
-        <EmptyState title={t('feed.emptyTitle')} body={t('feed.emptyFilteredBody')} />
+      {rows.length === 0 ? (
+        <p className="card px-5 py-8 text-center text-base text-muted-3">{t('profile.nothingYet')}</p>
       ) : (
-        <div className="flex flex-col gap-4">
-          {recognitions.map((recognition, index) => (
-            <FeedCard key={recognition.id} recognition={recognition} index={index} />
-          ))}
-        </div>
+        <ul className="card divide-y divide-line-soft">
+          {rows.map((item) => {
+            const other = tab === 'received' ? item.sender : item.receiver;
+            return (
+              <li key={item.id} className="flex items-start gap-4 px-5 py-3.5">
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm text-muted-2">
+                    {other.displayName}
+                    <span aria-hidden="true"> · </span>
+                    <time dateTime={item.createdAt}>
+                      {formatRelativeTime(item.createdAt, locale)}
+                    </time>
+                  </p>
+                  <p className="mt-0.5 text-md text-ink">{item.message}</p>
+                </div>
+                <span className={cn('shrink-0 text-md font-semibold text-accent-strong', mono)}>
+                  <bdi>{formatKudos(item.amount, locale)}</bdi>
+                </span>
+              </li>
+            );
+          })}
+        </ul>
       )}
-    </div>
+    </section>
   );
 }

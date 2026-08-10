@@ -73,6 +73,17 @@ export class SettingsAdminController {
   }
 
   @Roles('SUPER_ADMIN', 'HR_ADMIN')
+  @Get('departments')
+  @ApiOperation({
+    summary: 'Every department, for building an allowance rule',
+    description:
+      'A reference read. Allowance rules are created by department id, so a screen that can only see the departments that already have a rule can never create the first one.',
+  })
+  async listDepartments() {
+    return this.admin.listDepartments();
+  }
+
+  @Roles('SUPER_ADMIN', 'HR_ADMIN')
   @Get('allowance/preview/:userId')
   @ApiOperation({
     summary: "One person's effective allowance, and which tier decided it",

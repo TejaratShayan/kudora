@@ -20,7 +20,7 @@ type View = 'table' | 'timeline' | 'graph';
  * Recognition explorer.
  *
  * Table and timeline are implemented here. The GRAPH is deliberately not — it
- * is the payoff of this screen (plum canvas, marigold edges, node size = earned,
+ * is the payoff of this screen (slate canvas, marigold edges, node size = earned,
  * hover dims everything else to 15%) and it needs a force layout and the real
  * dataset to be anything other than a decoration. Shipping a fake graph would
  * be worse than shipping an honest "not yet": see the empty state, which says
@@ -39,11 +39,11 @@ export default function ExplorerPage() {
   const items = feed.data?.pages.flatMap((page) => page.items) ?? [];
 
   return (
-    <div className="mx-auto max-w-5xl px-4 py-8">
+    <div className="page-shell max-w-5xl">
       <header className="mb-6 flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-xl font-semibold text-text">{t('explorer.title')}</h1>
+        <h1 className="text-xl font-semibold text-ink">{t('explorer.title')}</h1>
 
-        <div role="tablist" className="inline-flex rounded-chip border border-border p-0.5">
+        <div role="tablist" className="inline-flex rounded-pill border border-line p-0.5">
           {(['table', 'timeline', 'graph'] as const).map((value) => (
             <button
               key={value}
@@ -51,8 +51,8 @@ export default function ExplorerPage() {
               aria-selected={view === value}
               onClick={() => setView(value)}
               className={cn(
-                'rounded-chip px-3 py-1.5 text-sm transition-colors',
-                view === value ? 'bg-sunken font-medium text-text' : 'text-text-muted hover:text-text',
+                'rounded-pill px-3 py-1.5 text-sm transition-colors',
+                view === value ? 'bg-surface-alt font-medium text-ink' : 'text-muted hover:text-ink',
               )}
             >
               {t(`explorer.${value}`)}
@@ -68,24 +68,24 @@ export default function ExplorerPage() {
         <Card className="overflow-x-auto p-0">
           <table className="w-full min-w-[560px] border-collapse text-sm">
             <thead>
-              <tr className="border-b border-border text-xs text-text-faint">
-                <th className="px-4 py-3 text-start font-medium">{t('composer.to')}</th>
-                <th className="px-4 py-3 text-start font-medium">{t('composer.message')}</th>
-                <th className="px-4 py-3 text-start font-medium">{t('feed.tags')}</th>
-                <th className="px-4 py-3 text-end font-medium">{t('composer.amount')}</th>
+              <tr className="border-b border-line text-xs text-muted-3">
+                <th className="px-4 py-3 text-start font-medium">{t('explorer.colTo')}</th>
+                <th className="px-4 py-3 text-start font-medium">{t('explorer.colMessage')}</th>
+                <th className="px-4 py-3 text-start font-medium">{t('explorer.colTags')}</th>
+                <th className="px-4 py-3 text-end font-medium">{t('explorer.colAmount')}</th>
               </tr>
             </thead>
             <tbody>
               {items.map((item) => (
-                <tr key={item.id} className="border-b border-border last:border-b-0">
+                <tr key={item.id} className="border-b border-line last:border-b-0">
                   <td className="px-4 py-3">
                     <Link to={`/people/${item.receiver.id}`} className="flex items-center gap-2">
-                      <Avatar user={item.receiver} size={24} decorative />
+                      <Avatar user={item.receiver} size={26} decorative />
                       <span className="truncate">{item.receiver.displayName}</span>
                     </Link>
                   </td>
                   <td className="max-w-sm px-4 py-3">
-                    <span className="line-clamp-2 text-text-muted">{item.message}</span>
+                    <span className="line-clamp-2 text-muted">{item.message}</span>
                   </td>
                   <td className="px-4 py-3">
                     <span className="flex flex-wrap gap-1">
@@ -113,26 +113,26 @@ export default function ExplorerPage() {
             <li key={item.id} className="relative">
               <span
                 aria-hidden="true"
-                className="absolute -start-[18px] top-2 h-2 w-2 rounded-coin bg-marigold"
+                className="absolute -start-[18px] top-2 h-2 w-2 rounded-full bg-warn"
               />
               <Card className="p-4">
                 <p className="flex flex-wrap items-center gap-2 text-sm">
-                  <Avatar user={item.sender} size={20} decorative />
+                  <Avatar user={item.sender} size={22} decorative />
                   <span className="font-medium">{item.sender.displayName}</span>
-                  <span aria-hidden="true" className="text-text-faint">
+                  <span aria-hidden="true" className="text-muted-3">
                     →
                   </span>
-                  <Avatar user={item.receiver} size={20} decorative />
+                  <Avatar user={item.receiver} size={22} decorative />
                   <span className="font-medium">{item.receiver.displayName}</span>
                   <time
                     dateTime={item.createdAt}
                     title={formatDateTime(item.createdAt, locale)}
-                    className="ms-auto text-xs text-text-faint"
+                    className="ms-auto text-xs text-muted-3"
                   >
                     {formatRelativeTime(item.createdAt, locale)}
                   </time>
                 </p>
-                <p className="mt-2 text-sm text-text-muted">{item.message}</p>
+                <p className="mt-2 text-sm text-muted">{item.message}</p>
               </Card>
             </li>
           ))}

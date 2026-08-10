@@ -1,0 +1,1382 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="" />
+<link href="https://fonts.googleapis.com/css2?family=Figtree:ital,wght@0,300..900;1,300..900&family=JetBrains+Mono:wght@400;500;600&family=Vazirmatn:wght@300..800&display=swap" rel="stylesheet" />
+<style>
+  html, body { margin:0; padding:0; background:#efeae3; }
+  * { box-sizing: border-box; }
+  a { color:#2f8f6b; text-decoration:none; }
+  a:hover { color:#237055; text-decoration:underline; }
+  button { font-family: inherit; }
+  ::-webkit-scrollbar { width:10px; height:10px; }
+  ::-webkit-scrollbar-thumb { background:#ddd5cb; border-radius:8px; border:3px solid transparent; background-clip:content-box; }
+  @keyframes kfIn { from { opacity:0; transform: translateY(6px); } to { opacity:1; transform:none; } }
+  @keyframes kfSpin { to { transform: rotate(360deg); } }
+  @keyframes kfToast { 0% { opacity:0; transform: translateY(10px);} 12%,88% { opacity:1; transform:none;} 100% { opacity:0; transform: translateY(-6px);} }
+</style>
+</helmet>
+
+<div style="min-height:100vh;background:#efeae3;padding:20px 20px 48px;font-family:{{ fontStack }};color:#1f1c19">
+
+  <div style="max-width:1360px;margin:0 auto 14px;display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap">
+    <div style="display:flex;align-items:baseline;gap:10px">
+      <span style="font-size:15px;font-weight:700;letter-spacing:-0.01em">Kudora</span>
+      <span style="font-size:12px;color:#8b8178">interactive prototype</span>
+    </div>
+    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+      <div style="display:flex;background:#e3ddd4;border-radius:9px;padding:3px;gap:2px">
+        <sc-for list="{{ roleOpts }}" as="r" hint-placeholder-count="4">
+          <button onClick="{{ r.go }}" style="{{ r.style }}">{{ r.label }}</button>
+        </sc-for>
+      </div>
+      <div style="width:1px;height:22px;background:#ddd5cb"></div>
+      <div style="display:flex;background:#e3ddd4;border-radius:9px;padding:3px;gap:2px">
+        <button onClick="{{ setEn }}" style="{{ tabEn }}">English</button>
+        <button onClick="{{ setFa }}" style="{{ tabFa }}">فارسی</button>
+      </div>
+      <div style="display:flex;background:#e3ddd4;border-radius:9px;padding:3px;gap:2px">
+        <button onClick="{{ setDesktop }}" style="{{ tabDesktop }}">Desktop</button>
+        <button onClick="{{ setMobile }}" style="{{ tabMobile }}">Mobile</button>
+      </div>
+    </div>
+  </div>
+
+  <div dir="{{ dir }}" style="{{ frameStyle }}">
+
+    <sc-if value="{{ isDesktop }}" hint-placeholder-val="{{ true }}">
+      <aside style="width:236px;flex:none;background:#f4f0ea;border-inline-end:1px solid #e6dfd6;padding:20px 14px;display:flex;flex-direction:column;gap:18px">
+        <div style="display:flex;align-items:center;gap:9px;padding:0 8px 2px">
+          <div style="width:26px;height:26px;border-radius:8px;background:#2f8f6b;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:800;font-size:14px">K</div>
+          <div style="line-height:1.15">
+            <div style="font-weight:700;font-size:16px;letter-spacing:-0.02em">{{ t.brand }}</div>
+            <div style="font-size:10.5px;color:#a79d92;font-weight:600;letter-spacing:0.04em">{{ roleLabel }}</div>
+          </div>
+        </div>
+
+        <sc-if value="{{ notCafeRole }}" hint-placeholder-val="{{ true }}">
+          <div style="background:linear-gradient(#ffffff,#fdfbf8);border:1px solid #e8e1d8;border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:13px;box-shadow:0 1px 2px rgba(31,28,25,.05)">
+            <div>
+              <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:8px">
+                <div style="font-size:10.5px;letter-spacing:0.08em;text-transform:uppercase;color:#8b8178;font-weight:700">{{ t.toGive }}</div>
+                <div style="font-size:10px;color:#8a6420;background:#fbf3e2;border:1px solid #f2e5ca;border-radius:6px;padding:2px 6px;font-weight:650;white-space:nowrap">{{ t.expiresIn }}</div>
+              </div>
+              <div style="font-family:'JetBrains Mono',monospace;font-size:26px;font-weight:600;color:#1f1c19;margin:4px 0 8px;letter-spacing:-0.02em">{{ allowanceStr }}</div>
+              <div style="height:6px;background:#eee8e0;border-radius:6px;overflow:hidden">
+                <div style="{{ givenBarStyle }}"></div>
+              </div>
+              <div style="font-size:10.5px;color:#a79d92;margin-top:6px">{{ givenLabel }}</div>
+            </div>
+            <div style="height:1px;background:#efe9e1"></div>
+            <div>
+              <div style="font-size:10.5px;letter-spacing:0.08em;text-transform:uppercase;color:#8b8178;font-weight:700">{{ t.earned }}</div>
+              <div style="display:flex;align-items:baseline;gap:8px;margin-top:3px">
+                <div style="font-family:'JetBrains Mono',monospace;font-size:26px;font-weight:600;color:#2f8f6b;letter-spacing:-0.02em">{{ spendableStr }}</div>
+                <sc-if value="{{ hasReserved }}" hint-placeholder-val="{{ false }}">
+                  <span style="font-size:11px;color:#8b8178">{{ reservedNote }}</span>
+                </sc-if>
+              </div>
+            </div>
+          </div>
+        </sc-if>
+
+        <sc-for list="{{ navGroups }}" as="g" hint-placeholder-count="4">
+          <nav style="display:flex;flex-direction:column;gap:2px">
+            <div style="font-size:10px;letter-spacing:0.09em;text-transform:uppercase;color:#a79d92;font-weight:700;padding:6px 8px 4px">{{ g.label }}</div>
+            <sc-for list="{{ g.items }}" as="it" hint-placeholder-count="3">
+              <button onClick="{{ it.go }}" style="{{ it.style }}">
+                <span>{{ it.label }}</span>
+                <sc-if value="{{ it.badge }}" hint-placeholder-val="{{ false }}">
+                  <span style="margin-inline-start:auto;font-size:10px;font-family:'JetBrains Mono',monospace;background:#2f8f6b;color:#fff;border-radius:20px;padding:1px 6px;font-weight:600">{{ it.badge }}</span>
+                </sc-if>
+              </button>
+            </sc-for>
+          </nav>
+        </sc-for>
+
+        <div style="margin-top:auto;display:flex;align-items:center;gap:9px;padding:8px;border-top:1px solid #e6dfd6">
+          <div style="width:28px;height:28px;border-radius:50%;background:#e7eee9;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;color:#2f8f6b">{{ meInitials }}</div>
+          <div style="line-height:1.25">
+            <div style="font-size:13px;font-weight:600">{{ sidebarName }}</div>
+            <div style="font-size:11px;color:#8b8178">{{ sidebarRole }}</div>
+          </div>
+        </div>
+      </aside>
+    </sc-if>
+
+    <div style="{{ mainStyle }}">
+
+      <sc-if value="{{ isMobile }}" hint-placeholder-val="{{ false }}">
+        <div style="flex:none;background:#f4f0ea;border-bottom:1px solid #e6dfd6;padding:14px 16px;display:flex;align-items:center;justify-content:space-between;gap:10px">
+          <div style="display:flex;align-items:center;gap:8px">
+            <div style="width:22px;height:22px;border-radius:7px;background:#2f8f6b;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:800;font-size:12px">K</div>
+            <div style="font-weight:700;font-size:15px;letter-spacing:-0.02em">{{ screenTitle }}</div>
+          </div>
+          <sc-if value="{{ notCafeRole }}" hint-placeholder-val="{{ true }}">
+            <div style="display:flex;gap:10px;align-items:center;font-family:'JetBrains Mono',monospace;font-size:12px">
+              <span style="color:#8b8178">{{ allowanceStr }}</span>
+              <span style="color:#2f8f6b;font-weight:600">{{ spendableStr }}</span>
+            </div>
+          </sc-if>
+        </div>
+      </sc-if>
+
+      <div style="{{ scrollStyle }}">
+
+        <!-- ============ WALL ============ -->
+        <sc-if value="{{ isWall }}" hint-placeholder-val="{{ true }}">
+          <div style="animation:kfIn .28s ease both">
+            <sc-if value="{{ showNudge }}" hint-placeholder-val="{{ true }}">
+              <div style="display:flex;align-items:center;gap:14px;background:#fbf3e2;border:1px solid #f2e5ca;border-radius:14px;padding:14px 18px;margin-bottom:20px">
+                <div style="font-family:'JetBrains Mono',monospace;font-size:19px;font-weight:600;color:#8a6420;flex:none">{{ allowanceStr }}</div>
+                <div style="flex:1;min-width:0;font-size:13.5px;color:#8a6420;line-height:1.5;text-wrap:pretty">{{ t.nudge }}</div>
+                <button onClick="{{ goGive }}" style="flex:none;background:#8a6420;color:#fff;border:none;border-radius:9px;padding:8px 14px;font-size:13px;font-weight:650;cursor:pointer" style-hover="background:#6f4f16">{{ t.giveKudos }}</button>
+              </div>
+            </sc-if>
+            <div style="display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:18px">
+              <div>
+                <h1 style="margin:0;font-size:30px;font-weight:750;letter-spacing:-0.03em">{{ t.wall }}</h1>
+                <p style="margin:5px 0 0;font-size:14px;color:#7d746b;max-width:46ch;text-wrap:pretty">{{ t.wallSub }}</p>
+              </div>
+              <button onClick="{{ goGive }}" style="background:#2f8f6b;color:#fff;border:none;border-radius:10px;padding:10px 16px;font-size:14px;font-weight:600;cursor:pointer;box-shadow:0 1px 2px rgba(31,28,25,.12)" style-hover="background:#26775a">{{ t.giveKudos }}</button>
+            </div>
+
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:16px;padding-bottom:14px;border-bottom:1px solid #ece5dc">
+              <div style="display:flex;gap:6px;flex-wrap:wrap">
+                <sc-for list="{{ wallFilters }}" as="f" hint-placeholder-count="3">
+                  <button onClick="{{ f.go }}" style="{{ f.style }}">{{ f.label }}</button>
+                </sc-for>
+              </div>
+              <div style="display:flex;align-items:center;gap:7px">
+                <span style="font-size:11px;color:#a79d92;font-weight:600;letter-spacing:0.04em;text-transform:uppercase">{{ t.direction }}</span>
+                <div style="display:flex;background:#efe9e1;border-radius:8px;padding:3px;gap:2px">
+                  <sc-for list="{{ wallStyles }}" as="w" hint-placeholder-count="3">
+                    <button onClick="{{ w.go }}" style="{{ w.style }}">{{ w.label }}</button>
+                  </sc-for>
+                </div>
+              </div>
+            </div>
+
+            <!-- direction A: notes -->
+            <sc-if value="{{ isStyleA }}" hint-placeholder-val="{{ true }}">
+              <div style="display:flex;flex-direction:column;gap:12px">
+                <sc-for list="{{ shownFeed }}" as="k" hint-placeholder-count="4">
+                  <article style="background:#fff;border:1px solid #ebe4db;border-radius:16px;padding:22px 24px;box-shadow:0 1px 2px rgba(31,28,25,.04);transition:box-shadow .18s ease,border-color .18s ease" style-hover="box-shadow:0 6px 18px rgba(31,28,25,.07);border-color:#e0d7cb">
+                    <div style="display:flex;align-items:center;gap:11px;margin-bottom:14px">
+                      <div style="{{ k.avatarStyle }}">{{ k.fromInitials }}</div>
+                      <div style="line-height:1.3;flex:1;min-width:0">
+                        <div style="font-size:13.5px"><strong style="font-weight:650">{{ k.from }}</strong> <span style="color:#9c9289">{{ t.thanked }}</span> <strong style="font-weight:650">{{ k.to }}</strong></div>
+                        <div style="font-size:11.5px;color:#a79d92">{{ k.time }}</div>
+                      </div>
+                      <div style="font-family:'JetBrains Mono',monospace;font-size:12px;color:#a79d92;font-weight:500">{{ k.amount }}</div>
+                    </div>
+                    <p style="margin:0;font-size:18px;line-height:1.55;letter-spacing:-0.012em;text-wrap:pretty;color:#241f1b">{{ k.msg }}</p>
+                    <div style="display:flex;align-items:center;gap:8px;margin-top:16px;flex-wrap:wrap">
+                      <sc-for list="{{ k.tags }}" as="tg" hint-placeholder-count="2">
+                        <span style="{{ tg.style }}">{{ tg.label }}</span>
+                      </sc-for>
+                      <button onClick="{{ k.cheer }}" style="{{ k.cheerStyle }}">{{ k.cheerLabel }}</button>
+                    </div>
+                  </article>
+                </sc-for>
+              </div>
+            </sc-if>
+
+            <!-- direction B: ledger -->
+            <sc-if value="{{ isStyleB }}" hint-placeholder-val="{{ false }}">
+              <div style="background:#fff;border:1px solid #ebe4db;border-radius:12px;overflow:hidden">
+                <sc-for list="{{ shownFeed }}" as="k" hint-placeholder-count="4">
+                  <div style="display:flex;gap:14px;padding:14px 18px;border-bottom:1px solid #f2ece4;align-items:flex-start">
+                    <div style="font-family:'JetBrains Mono',monospace;font-size:11px;color:#b3a99e;width:44px;flex:none;padding-top:3px">{{ k.time }}</div>
+                    <div style="flex:1;min-width:0">
+                      <div style="font-size:12.5px;color:#8b8178;margin-bottom:4px"><strong style="color:#1f1c19;font-weight:650">{{ k.from }}</strong> → <strong style="color:#1f1c19;font-weight:650">{{ k.to }}</strong> · {{ k.tagLine }}</div>
+                      <div style="font-size:14.5px;line-height:1.5;text-wrap:pretty">{{ k.msg }}</div>
+                    </div>
+                    <div style="font-family:'JetBrains Mono',monospace;font-size:13px;font-weight:600;color:#2f8f6b;flex:none;padding-top:1px">{{ k.amount }}</div>
+                  </div>
+                </sc-for>
+              </div>
+            </sc-if>
+
+            <!-- direction C: board -->
+            <sc-if value="{{ isStyleC }}" hint-placeholder-val="{{ false }}">
+              <div style="columns:2;column-gap:12px">
+                <sc-for list="{{ shownFeed }}" as="k" hint-placeholder-count="4">
+                  <article style="{{ k.boardStyle }}">
+                    <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px">
+                      <sc-for list="{{ k.tags }}" as="tg" hint-placeholder-count="1">
+                        <span style="{{ tg.capStyle }}">{{ tg.label }}</span>
+                      </sc-for>
+                    </div>
+                    <p style="margin:0 0 14px;font-size:16px;line-height:1.5;text-wrap:pretty">{{ k.msg }}</p>
+                    <div style="display:flex;align-items:center;gap:8px;font-size:12px;color:#7d746b">
+                      <div style="{{ k.avatarStyleSm }}">{{ k.fromInitials }}</div>
+                      <span>{{ k.from }} → {{ k.to }}</span>
+                      <span style="margin-inline-start:auto;font-family:'JetBrains Mono',monospace">{{ k.amount }}</span>
+                    </div>
+                  </article>
+                </sc-for>
+              </div>
+            </sc-if>
+          </div>
+        </sc-if>
+
+        <!-- ============ GIVE ============ -->
+        <sc-if value="{{ isGive }}" hint-placeholder-val="{{ false }}">
+          <div style="max-width:660px;animation:kfIn .28s ease both">
+            <h1 style="margin:0;font-size:26px;font-weight:700;letter-spacing:-0.025em">{{ t.give }}</h1>
+            <p style="margin:5px 0 26px;font-size:14px;color:#7d746b;max-width:52ch;text-wrap:pretty">{{ t.giveSub }}</p>
+
+            <div style="display:flex;flex-direction:column;gap:26px">
+              <section>
+                <div style="font-size:12px;font-weight:700;letter-spacing:0.05em;text-transform:uppercase;color:#8b8178;margin-bottom:10px">{{ t.step1 }}</div>
+                <div style="display:flex;gap:8px;flex-wrap:wrap">
+                  <sc-for list="{{ peopleOpts }}" as="p" hint-placeholder-count="8">
+                    <button onClick="{{ p.pick }}" style="{{ p.style }}">
+                      <span style="{{ p.avatarStyle }}">{{ p.initials }}</span>
+                      <span>{{ p.name }}</span>
+                    </button>
+                  </sc-for>
+                </div>
+              </section>
+
+              <section>
+                <div style="font-size:12px;font-weight:700;letter-spacing:0.05em;text-transform:uppercase;color:#8b8178;margin-bottom:10px">{{ t.step2 }}</div>
+                <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+                  <sc-for list="{{ amountOpts }}" as="a" hint-placeholder-count="4">
+                    <button onClick="{{ a.pick }}" style="{{ a.style }}">{{ a.label }}</button>
+                  </sc-for>
+                  <span style="font-size:12px;color:#a79d92;margin-inline-start:4px">{{ t.maxPer }}</span>
+                </div>
+              </section>
+
+              <section>
+                <div style="font-size:12px;font-weight:700;letter-spacing:0.05em;text-transform:uppercase;color:#8b8178;margin-bottom:10px">{{ t.step3 }}</div>
+                <div style="display:flex;gap:8px;flex-wrap:wrap">
+                  <sc-for list="{{ tagOpts }}" as="tg" hint-placeholder-count="5">
+                    <button onClick="{{ tg.toggle }}" style="{{ tg.style }}">
+                      <span>{{ tg.label }}</span>
+                      <sc-if value="{{ tg.mult }}" hint-placeholder-val="{{ false }}">
+                        <span style="font-family:'JetBrains Mono',monospace;font-size:11px;opacity:.7">{{ tg.mult }}</span>
+                      </sc-if>
+                    </button>
+                  </sc-for>
+                </div>
+              </section>
+
+              <section>
+                <div style="display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin-bottom:10px">
+                  <div style="font-size:12px;font-weight:700;letter-spacing:0.05em;text-transform:uppercase;color:#8b8178">{{ t.step4 }}</div>
+                  <div style="font-size:11.5px;color:#b5852f;font-weight:600">{{ t.required }}</div>
+                </div>
+                <textarea onChange="{{ onMsg }}" value="{{ gMsg }}" placeholder="{{ t.msgPh }}" rows="4" style="width:100%;border:1px solid #ded6cb;border-radius:12px;padding:14px 16px;font-family:inherit;font-size:16px;line-height:1.55;resize:vertical;background:#fff;color:#1f1c19;outline:none" style-focus="border-color:#2f8f6b;box-shadow:0 0 0 3px rgba(47,143,107,.12)"></textarea>
+              </section>
+
+              <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding-top:4px;border-top:1px solid #ece5dc">
+                <button onClick="{{ submitGive }}" disabled="{{ giveDisabled }}" style="{{ sendStyle }}">{{ t.send }}</button>
+                <div style="font-size:13px;color:#8b8178">{{ giveHint }}</div>
+              </div>
+            </div>
+          </div>
+        </sc-if>
+
+        <!-- ============ LEADERBOARDS ============ -->
+        <sc-if value="{{ isLeaders }}" hint-placeholder-val="{{ false }}">
+          <div style="animation:kfIn .28s ease both">
+            <h1 style="margin:0;font-size:26px;font-weight:700;letter-spacing:-0.025em">{{ t.leaders }}</h1>
+            <p style="margin:5px 0 24px;font-size:14px;color:#7d746b">{{ t.season }}</p>
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px">
+              <sc-for list="{{ boards }}" as="b" hint-placeholder-count="2">
+                <div style="background:#fff;border:1px solid #ebe4db;border-radius:14px;overflow:hidden">
+                  <div style="padding:16px 18px;border-bottom:1px solid #f2ece4">
+                    <div style="font-size:15px;font-weight:650">{{ b.title }}</div>
+                    <div style="font-size:12px;color:#8b8178;margin-top:2px">{{ b.sub }}</div>
+                  </div>
+                  <sc-for list="{{ b.rows }}" as="r" hint-placeholder-count="5">
+                    <div style="{{ r.style }}">
+                      <div style="font-family:'JetBrains Mono',monospace;font-size:12px;color:#b3a99e;width:20px">{{ r.rank }}</div>
+                      <div style="{{ r.avatarStyle }}">{{ r.initials }}</div>
+                      <div style="flex:1;min-width:0;font-size:13.5px;font-weight:550">{{ r.name }}</div>
+                      <div style="font-family:'JetBrains Mono',monospace;font-size:13px;font-weight:600;color:#2f8f6b">{{ r.value }}</div>
+                    </div>
+                  </sc-for>
+                </div>
+              </sc-for>
+            </div>
+          </div>
+        </sc-if>
+
+        <!-- ============ PROFILE ============ -->
+        <sc-if value="{{ isProfile }}" hint-placeholder-val="{{ false }}">
+          <div style="max-width:760px;animation:kfIn .28s ease both">
+            <div style="background:#fff;border:1px solid #ebe4db;border-radius:18px;overflow:hidden;margin-bottom:26px">
+              <div style="height:76px;background:linear-gradient(120deg,#eef4f1,#f6efe6)"></div>
+              <div style="padding:0 24px 22px;margin-top:-32px">
+                <div style="width:72px;height:72px;border-radius:50%;background:#e7eee9;border:4px solid #fff;display:flex;align-items:center;justify-content:center;font-size:24px;font-weight:700;color:#2f8f6b">{{ meInitials }}</div>
+                <h1 style="margin:12px 0 0;font-size:26px;font-weight:750;letter-spacing:-0.03em">{{ t.meName }}</h1>
+                <div style="font-size:14px;color:#7d746b;margin-top:3px">{{ t.meRole }}</div>
+                <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:14px;margin-top:22px;padding-top:20px;border-top:1px solid #f2ece4">
+                  <sc-for list="{{ profileStats }}" as="st" hint-placeholder-count="4">
+                    <div>
+                      <div style="font-family:'JetBrains Mono',monospace;font-size:22px;font-weight:600;letter-spacing:-0.02em">{{ st.value }}</div>
+                      <div style="font-size:11.5px;color:#8b8178;margin-top:3px;line-height:1.35">{{ st.label }}</div>
+                    </div>
+                  </sc-for>
+                </div>
+              </div>
+            </div>
+
+            <div style="font-size:12px;font-weight:700;letter-spacing:0.05em;text-transform:uppercase;color:#8b8178;margin-bottom:12px">{{ t.pDetails }}</div>
+            <div style="background:#fff;border:1px solid #ebe4db;border-radius:12px;overflow:hidden;margin-bottom:30px">
+              <sc-for list="{{ profileDetails }}" as="d" hint-placeholder-count="4">
+                <div style="display:flex;align-items:center;gap:12px;padding:12px 18px;border-bottom:1px solid #f2ece4">
+                  <div style="width:110px;flex:none;font-size:13px;color:#8b8178">{{ d.label }}</div>
+                  <div style="font-size:14px;font-weight:550">{{ d.value }}</div>
+                </div>
+              </sc-for>
+            </div>
+
+            <div style="font-size:12px;font-weight:700;letter-spacing:0.05em;text-transform:uppercase;color:#8b8178;margin-bottom:12px">{{ t.recognisedFor }}</div>
+            <div style="display:flex;flex-direction:column;gap:10px;margin-bottom:30px">
+              <sc-for list="{{ tagMix }}" as="m" hint-placeholder-count="5">
+                <div style="display:flex;align-items:center;gap:12px">
+                  <div style="width:130px;flex:none;font-size:13.5px">{{ m.label }}</div>
+                  <div style="flex:1;height:8px;background:#eee8e0;border-radius:6px;overflow:hidden">
+                    <div style="{{ m.barStyle }}"></div>
+                  </div>
+                  <div style="width:42px;text-align:end;font-family:'JetBrains Mono',monospace;font-size:12px;color:#8b8178">{{ m.pct }}</div>
+                </div>
+              </sc-for>
+            </div>
+
+            <div style="font-size:12px;font-weight:700;letter-spacing:0.05em;text-transform:uppercase;color:#8b8178;margin-bottom:12px">{{ t.badges }}</div>
+            <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:30px">
+              <sc-for list="{{ badges }}" as="b" hint-placeholder-count="3">
+                <div style="background:#fff;border:1px solid #ebe4db;border-radius:12px;padding:12px 16px;min-width:150px">
+                  <div style="font-size:13.5px;font-weight:650">{{ b.name }}</div>
+                  <div style="font-size:11.5px;color:#8b8178;margin-top:3px">{{ b.note }}</div>
+                </div>
+              </sc-for>
+            </div>
+
+            <div style="background:#fbf3e2;border:1px solid #f0e2c4;border-radius:12px;padding:14px 16px;margin-bottom:30px">
+              <div style="font-size:13px;font-weight:650;color:#8a6420">{{ t.capTitle }}</div>
+              <div style="font-size:13px;color:#8a6420;opacity:.85;margin-top:4px;line-height:1.5;text-wrap:pretty">{{ capBody }}</div>
+            </div>
+
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px">
+              <div style="font-size:12px;font-weight:700;letter-spacing:0.05em;text-transform:uppercase;color:#8b8178">{{ t.history }}</div>
+              <div style="display:flex;background:#efe9e1;border-radius:8px;padding:3px;gap:2px">
+                <sc-for list="{{ profileTabs }}" as="p" hint-placeholder-count="2">
+                  <button onClick="{{ p.go }}" style="{{ p.style }}">{{ p.label }}</button>
+                </sc-for>
+              </div>
+            </div>
+            <sc-if value="{{ hasHistory }}" hint-placeholder-val="{{ true }}">
+            <div style="background:#fff;border:1px solid #ebe4db;border-radius:12px;overflow:hidden">
+              <sc-for list="{{ myHistory }}" as="h" hint-placeholder-count="3">
+                <div style="padding:14px 18px;border-bottom:1px solid #f2ece4;display:flex;gap:12px;align-items:flex-start">
+                  <div style="flex:1;min-width:0">
+                    <div style="font-size:12.5px;color:#8b8178;margin-bottom:3px">{{ h.from }} · {{ h.time }}</div>
+                    <div style="font-size:14.5px;line-height:1.5;text-wrap:pretty">{{ h.msg }}</div>
+                  </div>
+                  <div style="font-family:'JetBrains Mono',monospace;font-size:13px;font-weight:600;color:#2f8f6b">{{ h.amount }}</div>
+                </div>
+              </sc-for>
+            </div>
+            </sc-if>
+            <sc-if value="{{ noHistory }}" hint-placeholder-val="{{ false }}">
+              <div style="background:#fff;border:1px solid #ebe4db;border-radius:12px;padding:34px;text-align:center;font-size:13.5px;color:#a79d92">{{ t.noneYet }}</div>
+            </sc-if>
+          </div>
+        </sc-if>
+
+        <!-- ============ CELEBRATIONS ============ -->
+        <sc-if value="{{ isCeleb }}" hint-placeholder-val="{{ false }}">
+          <div style="max-width:660px;animation:kfIn .28s ease both">
+            <h1 style="margin:0;font-size:26px;font-weight:700;letter-spacing:-0.025em">{{ t.celeb }}</h1>
+            <p style="margin:5px 0 24px;font-size:14px;color:#7d746b">{{ t.celebSub }}</p>
+            <div style="display:flex;flex-direction:column;gap:10px">
+              <sc-for list="{{ celebrations }}" as="c" hint-placeholder-count="4">
+                <div style="{{ c.cardStyle }}">
+                  <div style="{{ c.avatarStyle }}">{{ c.initials }}</div>
+                  <div style="flex:1;min-width:0">
+                    <div style="font-size:14.5px;font-weight:650">{{ c.name }}</div>
+                    <div style="font-size:12.5px;color:#7d746b;margin-top:2px">{{ c.what }}</div>
+                  </div>
+                  <div style="font-size:12px;color:#a79d92;font-family:'JetBrains Mono',monospace">{{ c.when }}</div>
+                  <button onClick="{{ c.go }}" style="background:#fff;border:1px solid #ded6cb;border-radius:9px;padding:7px 12px;font-size:13px;font-weight:600;cursor:pointer;color:#2f8f6b" style-hover="border-color:#2f8f6b">{{ t.sayIt }}</button>
+                </div>
+              </sc-for>
+            </div>
+          </div>
+        </sc-if>
+
+        <!-- ============ REWARDS ============ -->
+        <sc-if value="{{ isRewards }}" hint-placeholder-val="{{ false }}">
+          <div style="animation:kfIn .28s ease both">
+            <div style="display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:24px">
+              <div>
+                <h1 style="margin:0;font-size:26px;font-weight:700;letter-spacing:-0.025em">{{ t.rewards }}</h1>
+                <p style="margin:5px 0 0;font-size:14px;color:#7d746b">{{ t.rewardsSub }}</p>
+              </div>
+              <div style="text-align:end">
+                <div style="font-size:11px;letter-spacing:0.06em;text-transform:uppercase;color:#8b8178;font-weight:600">{{ t.spendable }}</div>
+                <div style="font-family:'JetBrains Mono',monospace;font-size:22px;font-weight:600;color:#2f8f6b">{{ spendableStr }}</div>
+              </div>
+            </div>
+            <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px">
+              <sc-for list="{{ catalog }}" as="r" hint-placeholder-count="6">
+                <div style="background:#fff;border:1px solid #ebe4db;border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:10px">
+                  <div style="height:96px;border-radius:10px;background:{{ r.tint }};display:flex;align-items:center;justify-content:center">
+                    <span style="font-family:'JetBrains Mono',monospace;font-size:10.5px;color:#8b8178;letter-spacing:0.04em">{{ r.slot }}</span>
+                  </div>
+                  <div style="font-size:14.5px;font-weight:650;line-height:1.35">{{ r.name }}</div>
+                  <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:auto">
+                    <div style="font-family:'JetBrains Mono',monospace;font-size:14px;font-weight:600">{{ r.cost }}</div>
+                    <button onClick="{{ r.act }}" disabled="{{ r.disabled }}" style="{{ r.btnStyle }}">{{ r.btnLabel }}</button>
+                  </div>
+                  <sc-if value="{{ r.note }}" hint-placeholder-val="{{ false }}">
+                    <div style="font-size:11.5px;color:#8b8178;border-top:1px solid #f2ece4;padding-top:8px">{{ r.note }}</div>
+                  </sc-if>
+                </div>
+              </sc-for>
+            </div>
+
+            <sc-if value="{{ showRewardHistory }}" hint-placeholder-val="{{ true }}">
+              <div style="margin-top:44px">
+                <div style="display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:14px;padding-bottom:12px;border-bottom:1px solid #ece5dc">
+                  <div>
+                    <h2 style="margin:0;font-size:19px;font-weight:700;letter-spacing:-0.02em">{{ t.yourRewards }}</h2>
+                    <p style="margin:4px 0 0;font-size:13px;color:#8b8178">{{ t.yourRewardsSub }}</p>
+                  </div>
+                  <div style="text-align:end">
+                    <div style="font-size:10.5px;letter-spacing:0.08em;text-transform:uppercase;color:#a79d92;font-weight:700">{{ t.totalSpent }}</div>
+                    <div style="font-family:'JetBrains Mono',monospace;font-size:17px;font-weight:600;margin-top:2px">{{ spentTotalStr }}</div>
+                  </div>
+                </div>
+                <sc-if value="{{ hasRewards }}" hint-placeholder-val="{{ true }}">
+                  <div style="background:#fff;border:1px solid #ebe4db;border-radius:14px;overflow:hidden">
+                    <sc-for list="{{ myRewards }}" as="h" hint-placeholder-count="4">
+                      <div style="{{ h.rowStyle }}">
+                        <div style="flex:1;min-width:0">
+                          <div style="font-size:14.5px;font-weight:600">{{ h.name }}</div>
+                          <div style="font-size:12px;color:#a79d92;margin-top:2px">{{ h.when }}</div>
+                        </div>
+                        <span style="{{ h.statusStyle }}">{{ h.status }}</span>
+                        <div style="font-family:'JetBrains Mono',monospace;font-size:13.5px;font-weight:600;width:62px;text-align:end">{{ h.cost }}</div>
+                      </div>
+                    </sc-for>
+                  </div>
+                </sc-if>
+              </div>
+            </sc-if>
+          </div>
+        </sc-if>
+
+        <!-- ============ CAFÉ ============ -->
+        <sc-if value="{{ isCafe }}" hint-placeholder-val="{{ false }}">
+          <div style="max-width:620px;animation:kfIn .28s ease both">
+            <h1 style="margin:0;font-size:26px;font-weight:700;letter-spacing:-0.025em">{{ t.cafe }}</h1>
+            <p style="margin:5px 0 24px;font-size:14px;color:#7d746b;max-width:48ch;text-wrap:pretty">{{ t.cafeSub }}</p>
+
+            <sc-if value="{{ noCode }}" hint-placeholder-val="{{ true }}">
+              <div style="display:flex;flex-direction:column;gap:10px">
+                <sc-for list="{{ cafeMenu }}" as="c" hint-placeholder-count="4">
+                  <div style="background:#fff;border:1px solid #ebe4db;border-radius:12px;padding:14px 18px;display:flex;align-items:center;gap:14px">
+                    <div style="flex:1;min-width:0;font-size:15px;font-weight:600">{{ c.name }}</div>
+                    <div style="font-family:'JetBrains Mono',monospace;font-size:13.5px;color:#7d746b">{{ c.cost }}</div>
+                    <button onClick="{{ c.buy }}" disabled="{{ c.disabled }}" style="{{ c.btnStyle }}">{{ t.buy }}</button>
+                  </div>
+                </sc-for>
+              </div>
+            </sc-if>
+
+            <sc-if value="{{ hasCode }}" hint-placeholder-val="{{ false }}">
+              <div style="background:#fff;border:1px solid #ebe4db;border-radius:16px;padding:28px;text-align:center;animation:kfIn .3s ease both">
+                <div style="font-size:12px;font-weight:700;letter-spacing:0.05em;text-transform:uppercase;color:#8b8178">{{ t.showCounter }}</div>
+                <div style="font-size:20px;font-weight:650;margin:8px 0 20px">{{ codeItem }}</div>
+                <div style="display:flex;justify-content:center">{{ qrGraphic }}</div>
+                <div style="font-family:'JetBrains Mono',monospace;font-size:15px;letter-spacing:0.16em;margin-top:18px">{{ codeText }}</div>
+                <div style="font-size:12.5px;color:#b5852f;margin-top:10px;font-weight:600">{{ codeExpiry }}</div>
+                <div style="font-size:12.5px;color:#8b8178;margin-top:14px;line-height:1.5;max-width:40ch;margin-inline:auto;text-wrap:pretty">{{ t.cafeRefund }}</div>
+                <button onClick="{{ clearCode }}" style="margin-top:20px;background:none;border:1px solid #ded6cb;border-radius:9px;padding:8px 16px;font-size:13px;font-weight:600;cursor:pointer;color:#1f1c19" style-hover="border-color:#a79d92">{{ t.done }}</button>
+              </div>
+            </sc-if>
+          </div>
+        </sc-if>
+
+        <!-- ============ CAFÉ COUNTER (café staff panel) ============ -->
+        <sc-if value="{{ isScan }}" hint-placeholder-val="{{ false }}">
+          <div style="max-width:520px;margin:0 auto;animation:kfIn .28s ease both">
+            <div style="text-align:center;margin-bottom:26px">
+              <h1 style="margin:0;font-size:28px;font-weight:750;letter-spacing:-0.03em">{{ t.scan }}</h1>
+              <p style="margin:6px 0 0;font-size:14px;color:#7d746b;text-wrap:pretty">{{ t.scanSub }}</p>
+            </div>
+
+            <sc-if value="{{ scanIdle }}" hint-placeholder-val="{{ true }}">
+              <div style="background:#fff;border:1px solid #ebe4db;border-radius:18px;padding:28px;text-align:center">
+                <div style="height:210px;border-radius:14px;border:2px dashed #ded6cb;background:#faf7f3;display:flex;align-items:center;justify-content:center;margin-bottom:20px">
+                  <span style="font-family:'JetBrains Mono',monospace;font-size:11px;color:#a79d92;letter-spacing:0.06em">{{ t.scanHint }}</span>
+                </div>
+                <button onClick="{{ startScan }}" style="width:100%;background:#2f8f6b;color:#fff;border:none;border-radius:12px;padding:16px;font-size:16px;font-weight:700;cursor:pointer" style-hover="background:#26775a">{{ t.scanCta }}</button>
+                <div style="display:flex;align-items:center;gap:10px;margin:20px 0 12px">
+                  <div style="flex:1;height:1px;background:#efe9e1"></div>
+                  <span style="font-size:11.5px;color:#a79d92">{{ t.scanManual }}</span>
+                  <div style="flex:1;height:1px;background:#efe9e1"></div>
+                </div>
+                <div style="display:flex;gap:8px">
+                  <input onChange="{{ onScanInput }}" value="{{ scanInput }}" placeholder="KD-4928-71" style="flex:1;border:1px solid #ded6cb;border-radius:10px;padding:12px 14px;font-family:'JetBrains Mono',monospace;font-size:15px;letter-spacing:0.1em;text-align:center;background:#fff;color:#1f1c19;outline:none" style-focus="border-color:#2f8f6b;box-shadow:0 0 0 3px rgba(47,143,107,.12)" />
+                  <button onClick="{{ checkCode }}" style="background:#fff;border:1px solid #ded6cb;border-radius:10px;padding:12px 18px;font-size:14px;font-weight:650;cursor:pointer;color:#1f1c19" style-hover="border-color:#2f8f6b;color:#2f8f6b">{{ t.scanCheck }}</button>
+                </div>
+              </div>
+            </sc-if>
+
+            <sc-if value="{{ scanBusy }}" hint-placeholder-val="{{ false }}">
+              <div style="background:#fff;border:1px solid #ebe4db;border-radius:18px;padding:60px 28px;text-align:center">
+                <div style="width:52px;height:52px;margin:0 auto 18px;border-radius:50%;border:3px solid #eee8e0;border-top-color:#2f8f6b;animation:kfSpin .8s linear infinite"></div>
+                <div style="font-size:15px;font-weight:600;color:#7d746b">{{ t.scanning }}</div>
+              </div>
+            </sc-if>
+
+            <sc-if value="{{ scanOk }}" hint-placeholder-val="{{ false }}">
+              <div style="background:#fff;border:1px solid #cfe3d9;border-radius:18px;padding:34px 28px;text-align:center;animation:kfIn .25s ease both">
+                <div style="display:inline-flex;align-items:center;gap:8px;background:#eef4f1;color:#2f8f6b;border-radius:20px;padding:6px 14px;font-size:12px;font-weight:700;letter-spacing:0.05em;text-transform:uppercase">{{ t.scanValid }}</div>
+                <div style="font-size:34px;font-weight:750;letter-spacing:-0.03em;margin:20px 0 6px">{{ servedItem }}</div>
+                <div style="font-size:14px;color:#7d746b">{{ servedFor }}</div>
+                <button onClick="{{ resetScan }}" style="width:100%;margin-top:28px;background:#2f8f6b;color:#fff;border:none;border-radius:12px;padding:15px;font-size:15px;font-weight:700;cursor:pointer" style-hover="background:#26775a">{{ t.scanNext }}</button>
+              </div>
+            </sc-if>
+
+            <sc-if value="{{ scanBad }}" hint-placeholder-val="{{ false }}">
+              <div style="background:#fff;border:1px solid #ecd9d3;border-radius:18px;padding:34px 28px;text-align:center;animation:kfIn .25s ease both">
+                <div style="font-size:20px;font-weight:700;color:#a8503c">{{ t.scanInvalid }}</div>
+                <button onClick="{{ resetScan }}" style="margin-top:22px;background:#fff;border:1px solid #ded6cb;border-radius:10px;padding:11px 20px;font-size:14px;font-weight:650;cursor:pointer;color:#1f1c19" style-hover="border-color:#a79d92">{{ t.scanCta }}</button>
+              </div>
+            </sc-if>
+          </div>
+        </sc-if>
+
+        <!-- ============ SURVEYS ============ -->
+        <sc-if value="{{ isSurvey }}" hint-placeholder-val="{{ false }}">
+          <div style="max-width:620px;animation:kfIn .28s ease both">
+            <h1 style="margin:0;font-size:26px;font-weight:700;letter-spacing:-0.025em">{{ t.survey }}</h1>
+            <p style="margin:5px 0 24px;font-size:14px;color:#7d746b;max-width:50ch;text-wrap:pretty">{{ t.surveySub }}</p>
+
+            <sc-if value="{{ surveyOpen }}" hint-placeholder-val="{{ true }}">
+              <div style="background:#fff;border:1px solid #ebe4db;border-radius:14px;padding:24px">
+                <div style="font-size:18px;font-weight:600;line-height:1.45;margin-bottom:20px;text-wrap:pretty">{{ t.surveyQ }}</div>
+                <div style="display:flex;gap:8px;flex-wrap:wrap">
+                  <sc-for list="{{ scale }}" as="s" hint-placeholder-count="5">
+                    <button onClick="{{ s.pick }}" style="{{ s.style }}">{{ s.label }}</button>
+                  </sc-for>
+                </div>
+              </div>
+            </sc-if>
+
+            <sc-if value="{{ surveyDone }}" hint-placeholder-val="{{ false }}">
+              <div style="background:#fff;border:1px solid #ebe4db;border-radius:14px;padding:28px;animation:kfIn .3s ease both">
+                <div style="font-size:18px;font-weight:650;margin-bottom:10px">{{ t.surveyThanks }}</div>
+                <p style="margin:0 0 20px;font-size:14px;color:#7d746b;line-height:1.6;text-wrap:pretty">{{ t.surveyPseudo }}</p>
+                <div style="border-top:1px solid #f2ece4;padding-top:18px">
+                  <div style="display:flex;align-items:center;justify-content:space-between;font-size:13px;margin-bottom:8px">
+                    <span style="font-weight:600">{{ t.resultsWithheld }}</span>
+                    <span style="font-family:'JetBrains Mono',monospace;color:#8b8178">{{ surveyCount }}</span>
+                  </div>
+                  <div style="height:8px;background:#eee8e0;border-radius:6px;overflow:hidden">
+                    <div style="{{ surveyBar }}"></div>
+                  </div>
+                  <p style="margin:12px 0 0;font-size:12.5px;color:#8b8178;line-height:1.55;text-wrap:pretty">{{ t.surveyThreshold }}</p>
+                </div>
+              </div>
+            </sc-if>
+          </div>
+        </sc-if>
+
+        <!-- ============ HR QUEUE ============ -->
+        <sc-if value="{{ isHR }}" hint-placeholder-val="{{ false }}">
+          <div style="animation:kfIn .28s ease both">
+            <h1 style="margin:0;font-size:26px;font-weight:700;letter-spacing:-0.025em">{{ t.hr }}</h1>
+            <p style="margin:5px 0 24px;font-size:14px;color:#7d746b">{{ t.hrSub }}</p>
+            <div style="background:#fff;border:1px solid #ebe4db;border-radius:14px;overflow:hidden">
+              <div style="display:flex;gap:12px;padding:11px 18px;background:#f7f3ee;border-bottom:1px solid #ece5dc;font-size:11px;letter-spacing:0.06em;text-transform:uppercase;color:#8b8178;font-weight:700">
+                <div style="flex:1.4">{{ t.colWho }}</div>
+                <div style="flex:1.6">{{ t.colItem }}</div>
+                <div style="width:80px;text-align:end">{{ t.colCost }}</div>
+                <div style="width:190px;text-align:end">{{ t.colStatus }}</div>
+              </div>
+              <sc-for list="{{ queue }}" as="q" hint-placeholder-count="4">
+                <div style="display:flex;gap:12px;padding:14px 18px;border-bottom:1px solid #f2ece4;align-items:center">
+                  <div style="flex:1.4;display:flex;align-items:center;gap:9px;min-width:0">
+                    <div style="{{ q.avatarStyle }}">{{ q.initials }}</div>
+                    <span style="font-size:13.5px;font-weight:550">{{ q.who }}</span>
+                  </div>
+                  <div style="flex:1.6;font-size:13.5px;min-width:0">{{ q.item }}</div>
+                  <div style="width:80px;text-align:end;font-family:'JetBrains Mono',monospace;font-size:13px">{{ q.cost }}</div>
+                  <div style="width:190px;display:flex;justify-content:flex-end;gap:7px;align-items:center">
+                    <sc-if value="{{ q.pending }}" hint-placeholder-val="{{ true }}">
+                      <button onClick="{{ q.decline }}" style="background:none;border:1px solid #ded6cb;border-radius:8px;padding:6px 11px;font-size:12.5px;font-weight:600;cursor:pointer;color:#7d746b" style-hover="border-color:#c07a6a;color:#a8503c">{{ t.decline }}</button>
+                      <button onClick="{{ q.approve }}" style="background:#2f8f6b;border:none;border-radius:8px;padding:7px 12px;font-size:12.5px;font-weight:600;cursor:pointer;color:#fff" style-hover="background:#26775a">{{ t.approve }}</button>
+                    </sc-if>
+                    <sc-if value="{{ q.settled }}" hint-placeholder-val="{{ false }}">
+                      <span style="{{ q.statusStyle }}">{{ q.statusLabel }}</span>
+                    </sc-if>
+                  </div>
+                </div>
+              </sc-for>
+            </div>
+          </div>
+        </sc-if>
+
+        <!-- ============ ADMIN ============ -->
+        <sc-if value="{{ isAdmin }}" hint-placeholder-val="{{ false }}">
+          <div style="max-width:720px;animation:kfIn .28s ease both">
+            <h1 style="margin:0;font-size:26px;font-weight:700;letter-spacing:-0.025em">{{ t.admin }}</h1>
+            <p style="margin:5px 0 24px;font-size:14px;color:#7d746b;max-width:50ch;text-wrap:pretty">{{ t.adminSub }}</p>
+
+            <div style="display:flex;flex-direction:column;gap:12px;margin-bottom:30px">
+              <sc-for list="{{ settings }}" as="s" hint-placeholder-count="4">
+                <div style="background:#fff;border:1px solid #ebe4db;border-radius:12px;padding:16px 18px;display:flex;align-items:center;gap:16px;flex-wrap:wrap">
+                  <div style="flex:1;min-width:200px">
+                    <div style="display:flex;align-items:center;gap:8px">
+                      <span style="font-size:14.5px;font-weight:650">{{ s.label }}</span>
+                      <sc-if value="{{ s.money }}" hint-placeholder-val="{{ false }}">
+                        <span style="font-size:10px;font-weight:700;letter-spacing:0.06em;text-transform:uppercase;color:#8a6420;background:#fbf3e2;border:1px solid #f0e2c4;border-radius:5px;padding:2px 6px">{{ t.affectsMoney }}</span>
+                      </sc-if>
+                    </div>
+                    <div style="font-size:12.5px;color:#8b8178;margin-top:4px;line-height:1.5;text-wrap:pretty">{{ s.note }}</div>
+                  </div>
+                  <div style="display:flex;align-items:center;gap:6px">
+                    <button onClick="{{ s.dec }}" style="width:32px;height:32px;border:1px solid #ded6cb;background:#fff;border-radius:8px;cursor:pointer;font-size:16px;color:#7d746b" style-hover="border-color:#a79d92">−</button>
+                    <div style="min-width:74px;text-align:center;font-family:'JetBrains Mono',monospace;font-size:15px;font-weight:600">{{ s.value }}</div>
+                    <button onClick="{{ s.inc }}" style="width:32px;height:32px;border:1px solid #ded6cb;background:#fff;border-radius:8px;cursor:pointer;font-size:16px;color:#7d746b" style-hover="border-color:#a79d92">+</button>
+                  </div>
+                </div>
+              </sc-for>
+            </div>
+
+            <div style="font-size:12px;font-weight:700;letter-spacing:0.05em;text-transform:uppercase;color:#8b8178;margin-bottom:12px">{{ t.tagsCfg }}</div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:30px">
+              <sc-for list="{{ adminTags }}" as="tg" hint-placeholder-count="5">
+                <div style="{{ tg.style }}">
+                  <span>{{ tg.label }}</span>
+                  <span style="font-family:'JetBrains Mono',monospace;font-size:11px;opacity:.65">{{ tg.mult }}</span>
+                  <button onClick="{{ tg.retire }}" style="background:none;border:none;cursor:pointer;color:#a79d92;font-size:14px;padding:0 0 0 4px;line-height:1" style-hover="color:#a8503c">×</button>
+                </div>
+              </sc-for>
+            </div>
+
+            <div style="font-size:12px;font-weight:700;letter-spacing:0.05em;text-transform:uppercase;color:#8b8178;margin-bottom:12px">{{ t.audit }}</div>
+            <div style="background:#fff;border:1px solid #ebe4db;border-radius:12px;overflow:hidden">
+              <sc-for list="{{ audit }}" as="a" hint-placeholder-count="3">
+                <div style="padding:12px 18px;border-bottom:1px solid #f2ece4;display:flex;gap:12px;align-items:baseline">
+                  <div style="font-family:'JetBrains Mono',monospace;font-size:11.5px;color:#b3a99e;width:96px;flex:none">{{ a.when }}</div>
+                  <div style="flex:1;font-size:13.5px;line-height:1.45">{{ a.what }}</div>
+                  <div style="font-size:12.5px;color:#8b8178">{{ a.who }}</div>
+                </div>
+              </sc-for>
+            </div>
+          </div>
+        </sc-if>
+
+      </div>
+
+      <sc-if value="{{ isMobile }}" hint-placeholder-val="{{ false }}">
+        <div style="flex:none;background:#f4f0ea;border-top:1px solid #e6dfd6;padding:8px 6px 10px;display:flex;gap:2px">
+          <sc-for list="{{ mobileNav }}" as="m" hint-placeholder-count="5">
+            <button onClick="{{ m.go }}" style="{{ m.style }}">{{ m.label }}</button>
+          </sc-for>
+        </div>
+      </sc-if>
+    </div>
+
+    <sc-if value="{{ toast }}" hint-placeholder-val="{{ false }}">
+      <div style="position:absolute;bottom:22px;left:50%;transform:translateX(-50%);background:#1f1c19;color:#faf8f5;border-radius:10px;padding:11px 18px;font-size:13.5px;font-weight:550;box-shadow:0 6px 20px rgba(31,28,25,.22);animation:kfToast 2.6s ease both;z-index:20;white-space:nowrap">{{ toast }}</div>
+    </sc-if>
+  </div>
+</div>
+
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props="{&quot;$preview&quot;:{&quot;width&quot;:1400,&quot;height&quot;:900},&quot;initialLocale&quot;:{&quot;editor&quot;:&quot;enum&quot;,&quot;options&quot;:[&quot;en&quot;,&quot;fa&quot;],&quot;default&quot;:&quot;en&quot;,&quot;tsType&quot;:&quot;'en' | 'fa'&quot;,&quot;section&quot;:&quot;Prototype&quot;},&quot;initialScreen&quot;:{&quot;editor&quot;:&quot;enum&quot;,&quot;options&quot;:[&quot;wall&quot;,&quot;give&quot;,&quot;leaders&quot;,&quot;profile&quot;,&quot;celeb&quot;,&quot;rewards&quot;,&quot;cafe&quot;,&quot;survey&quot;,&quot;hr&quot;,&quot;admin&quot;],&quot;default&quot;:&quot;wall&quot;,&quot;tsType&quot;:&quot;string&quot;,&quot;section&quot;:&quot;Prototype&quot;},&quot;wallStyle&quot;:{&quot;editor&quot;:&quot;enum&quot;,&quot;options&quot;:[&quot;a&quot;,&quot;b&quot;,&quot;c&quot;],&quot;default&quot;:&quot;a&quot;,&quot;tsType&quot;:&quot;'a' | 'b' | 'c'&quot;,&quot;section&quot;:&quot;Prototype&quot;},&quot;capPerColleague&quot;:{&quot;editor&quot;:&quot;int&quot;,&quot;default&quot;:150,&quot;min&quot;:25,&quot;max&quot;:500,&quot;step&quot;:25,&quot;tsType&quot;:&quot;number&quot;,&quot;section&quot;:&quot;Rules&quot;}}">
+const PEOPLE = [
+  { en: 'Amir Rezaei', fa: 'امیر رضایی', team: 'Platform', teamFa: 'پلتفرم', tint: '#e7eee9', ink: '#2f8f6b' },
+  { en: 'Sara Neal', fa: 'سارا نیل', team: 'Design', teamFa: 'دیزاین', tint: '#f3ebe2', ink: '#9a6f3c' },
+  { en: 'Dmitri Volkov', fa: 'دیمیتری ولکوف', team: 'Platform', teamFa: 'پلتفرم', tint: '#eae7f0', ink: '#6a5f92' },
+  { en: 'Leila Karimi', fa: 'لیلا کریمی', team: 'Support', teamFa: 'پشتیبانی', tint: '#f2e6e4', ink: '#a8604f' },
+  { en: 'Tom Wu', fa: 'تام وو', team: 'Data', teamFa: 'داده', tint: '#e5edf3', ink: '#4a708f' },
+  { en: 'Nadia Haddad', fa: 'نادیا حداد', team: 'Design', teamFa: 'دیزاین', tint: '#f2eee0', ink: '#8a7a34' },
+  { en: 'Marcus Lee', fa: 'مارکوس لی', team: 'Sales', teamFa: 'فروش', tint: '#e9efe6', ink: '#5c7a45' },
+  { en: 'Yasmin Farhadi', fa: 'یاسمین فرهادی', team: 'Support', teamFa: 'پشتیبانی', tint: '#f1e6ee', ink: '#8f5779' }
+];
+PEOPLE[4].ink = '#4a708f';
+
+const TAGS = [
+  { k: 'ownership', en: 'Ownership', fa: 'مسئولیت‌پذیری', m: 1 },
+  { k: 'mentoring', en: 'Mentoring', fa: 'راهنمایی', m: 1.25 },
+  { k: 'craft', en: 'Craftsmanship', fa: 'استادکاری', m: 1 },
+  { k: 'customer', en: 'Customer Obsession', fa: 'تمرکز بر مشتری', m: 1.5 },
+  { k: 'teamwork', en: 'Teamwork', fa: 'کار تیمی', m: 1 }
+];
+
+const SEED = [
+  { id: 1, f: 3, to: 0, amt: 40, tags: ['customer'], mins: 12, cheers: 6,
+    en: 'Stayed on the call until the customer was actually unblocked, not until the ticket was closed.',
+    fa: 'تا وقتی مشکل مشتری واقعاً حل نشد روی تماس ماند، نه تا وقتی تیکت بسته شود.' },
+  { id: 2, f: 0, to: -1, amt: 25, tags: ['mentoring'], mins: 95, cheers: 3,
+    en: 'Sat with me for an hour on the migration script and never once made me feel slow.',
+    fa: 'یک ساعت پای اسکریپت مهاجرت کنارم نشست و حتی یک بار هم حس کندی به من نداد.' },
+  { id: 3, f: 1, to: 4, amt: 15, tags: ['craft'], mins: 180, cheers: 2,
+    en: 'Redrew the empty states three times because the second version was only fine.',
+    fa: 'حالت‌های خالی را سه بار از نو کشید، چون نسخهٔ دوم فقط خوب بود.' },
+  { id: 4, f: 6, to: 5, amt: 50, tags: ['ownership', 'teamwork'], mins: 320, cheers: 9,
+    en: 'Took the launch checklist off my hands the day I got sick and nothing slipped.',
+    fa: 'روزی که مریض شدم چک‌لیست انتشار را از دستم گرفت و هیچ چیز عقب نیفتاد.' },
+  { id: 5, f: 7, to: -1, amt: 20, tags: ['teamwork'], mins: 640, cheers: 4,
+    en: "Covered my on-call shift with two hours' notice and didn't mention it once.",
+    fa: 'شیفت آنکال من را با دو ساعت اطلاع قبلی پوشش داد و حتی یک بار هم به رویم نیاورد.' },
+  { id: 6, f: 2, to: 3, amt: 30, tags: ['customer', 'craft'], mins: 1400, cheers: 5,
+    en: 'Wrote the incident summary the customer could actually read.',
+    fa: 'خلاصهٔ حادثه را طوری نوشت که مشتری واقعاً بتواند بخواند.' }
+];
+
+const CATALOG = [
+  { id: 'lunch', en: 'Lunch voucher', fa: 'کوپن ناهار', cost: 120, tint: '#f3ece2', slot: 'photo' },
+  { id: 'dayoff', en: 'An extra day off', fa: 'یک روز مرخصی اضافه', cost: 900, tint: '#e7eee9', slot: 'photo' },
+  { id: 'charity', en: 'Charity donation', fa: 'کمک به خیریه', cost: 100, tint: '#eae7f0', slot: 'photo' },
+  { id: 'hoodie', en: 'Kudora hoodie', fa: 'هودی کودورا', cost: 350, tint: '#e5edf3', slot: 'product shot' },
+  { id: 'book', en: 'A book of your choice', fa: 'کتاب به انتخاب خودت', cost: 180, tint: '#f2eee0', slot: 'photo' },
+  { id: 'coffee', en: 'Café coffee', fa: 'قهوهٔ کافه', cost: 15, tint: '#f2e6e4', slot: 'photo', instant: true }
+];
+
+const CAFE = [
+  { id: 'esp', en: 'Espresso', fa: 'اسپرسو', cost: 10 },
+  { id: 'flat', en: 'Flat white', fa: 'فلت وایت', cost: 15 },
+  { id: 'tea', en: 'Pot of tea', fa: 'قوری چای', cost: 8 },
+  { id: 'cake', en: 'Slice of cake', fa: 'یک برش کیک', cost: 20 }
+];
+
+const EN = {
+  brand: 'Kudora', meName: 'You', meRole: 'Platform · Team lead',
+  toGive: 'To give', earned: 'Earned', expiresIn: '9 days left', spendable: 'Spendable',
+  gYou: 'You', gExplore: 'Explore', gSpend: 'Spend', gManage: 'Manage',
+  wall: 'The Wall', give: 'Give kudos', profile: 'Profile', celeb: 'Celebrations',
+  leaders: 'Leaderboards', survey: 'Surveys', rewards: 'Rewards', cafe: 'Café', hr: 'Reward queue', admin: 'Settings',
+  wallSub: 'Everything being appreciated across the company right now.',
+  giveKudos: 'Give kudos', direction: 'Direction',
+  fAll: 'Everyone', fTeam: 'My team', fMe: 'Mentions of me',
+  thanked: 'thanked', cheer: 'Cheer', cheered: 'Cheered',
+  giveSub: 'Pick someone, choose an amount, tag it, and say what they actually did.',
+  step1: '1 · Who', step2: '2 · How much', step3: '3 · What for', step4: '4 · Why',
+  maxPer: 'max 100ᵏ per recognition', required: 'Required',
+  msgPh: 'What did they do? Be specific — the sentence is the point.',
+  send: 'Send recognition',
+  hintNoOne: 'Pick a colleague to continue.', hintNoTag: 'Add at least one tag.',
+  hintNoMsg: 'Kudora will not send a recognition without a message.', hintReady: 'Ready to send.',
+  season: 'Summer season · resets 30 September',
+  bMostApp: 'Most appreciated', bMostAppSub: 'Kudos received this season',
+  bMostGen: 'Most generous', bMostGenSub: 'Kudos given away this season',
+  recognisedFor: 'Recognised for', badges: 'Badges', history: 'Recent recognition',
+  capTitle: 'Spending cap from one colleague',
+  celebSub: 'Birthdays and work anniversaries, so they stop being the thing everyone forgets.',
+  sayIt: 'Say something', bday: 'Birthday', anniv: 'Work anniversary',
+  rewardsSub: 'Earned kudos, spent. Most items need a quick approval.',
+  request: 'Request', requested: 'Requested', approvedS: 'Approved', declinedS: 'Declined', notEnough: 'Not enough',
+  reservedNote: 'reserved',
+  noteReserved: 'Reserved while HR approves. Your balance already reflects it.',
+  cafeSub: 'No approval step. A coffee that needs sign-off is not a coffee.',
+  buy: 'Buy', showCounter: 'Show this at the counter', done: 'Done',
+  cafeRefund: 'If you never use the code it expires and the kudos come straight back to you.',
+  surveySub: 'Periodic pulse questions. Answers are pseudonymous.',
+  surveyQ: 'Over the past two weeks, how often did recognition you received feel specific rather than generic?',
+  surveyThanks: 'Recorded.',
+  surveyPseudo: 'Your answer is stored pseudonymously. Nobody, including HR, can trace it back to you.',
+  resultsWithheld: 'Results withheld', surveyThreshold: 'Results unlock once at least 12 people have replied, so no individual answer can be identified from them.',
+  hrSub: 'Reward requests waiting on approval. Kudos are already set aside.',
+  colWho: 'Who', colItem: 'Item', colCost: 'Cost', colStatus: 'Status',
+  approve: 'Approve', decline: 'Decline',
+  adminSub: 'The rules themselves. Anything touching money is marked before you change it.',
+  affectsMoney: 'Affects money',
+  sAllowance: 'Monthly allowance', sAllowanceNote: 'Kudos everyone gets to give away each month. Can differ by department.',
+  sMax: 'Max per recognition', sMaxNote: 'The largest single amount anyone can send.',
+  sCap: 'Anti-trading cap', sCapNote: 'Only this much received from any one colleague per season can be spent. Past it, recognition still posts — it just stops buying anything.',
+  sThreshold: 'Survey result threshold', sThresholdNote: 'Minimum replies before pulse results are shown to anyone.',
+  tagsCfg: 'Tags', audit: 'Recent changes',
+  toastSent: 'Recognition sent.', toastRequested: 'Requested — kudos set aside.',
+  toastApproved: 'Approved.', toastDeclined: 'Declined — kudos returned.', toastRetired: 'Tag retired.',
+  more: 'More',
+  yourRewards: 'Your rewards', yourRewardsSub: 'Everything you have spent earned kudos on.',
+  stCollected: 'Collected', stExpired: 'Expired · refunded', stPending: 'Awaiting approval',
+  stApproved: 'Approved', stDeclined: 'Declined · refunded', stToday: 'today',
+  totalSpent: 'Spent this year', noRewards: 'Nothing yet. Earned kudos never expire — there is no rush.',
+  pReceived: 'Received this season', pGiven: 'Given this season', pSpent: 'Spent all time', pStreak: 'Months without expiry',
+  pDetails: 'Details', pTeam: 'Team', pRole: 'Role', pJoined: 'Joined', pManager: 'Manager',
+  pTeamV: 'Platform', pRoleV: 'Team lead', pJoinedV: 'March 2023',
+  tabReceived: 'Received', tabGiven: 'Given', noneYet: 'Nothing here yet.',
+  scan: 'Counter', scanSub: 'Scan a customer code. No balances, no details — just the order.',
+  scanCta: 'Scan code', scanning: 'Scanning…', scanManual: 'Or type the code',
+  scanCheck: 'Check', scanValid: 'Valid', scanServe: 'Serve this', scanNext: 'Next customer',
+  scanHint: 'Point the reader at the phone.', scanInvalid: 'Not a valid code.',
+  panelEmployee: 'Employee', panelHR: 'HR', panelAdmin: 'Administrator', panelCafe: 'Café staff',
+  allowanceUsed: 'given this month', signedInAs: 'Signed in as',
+  nudge: 'You still have kudos to give this month. Unspent allowance expires — it cannot be kept.',
+  catalogue: 'Catalogue', gStore: 'Store'
+};
+
+const FA = {
+  brand: 'کودورا', meName: 'شما', meRole: 'پلتفرم · سرپرست تیم',
+  toGive: 'برای بخشیدن', earned: 'کسب‌شده', expiresIn: '۹ روز مانده', spendable: 'قابل خرج',
+  gYou: 'شما', gExplore: 'کاوش', gSpend: 'خرج', gManage: 'مدیریت',
+  wall: 'دیوار', give: 'کودو بده', profile: 'نمایه', celeb: 'مناسبت‌ها',
+  leaders: 'جدول‌ها', survey: 'نظرسنجی', rewards: 'جوایز', cafe: 'کافه', hr: 'صف جوایز', admin: 'تنظیمات',
+  wallSub: 'هر چیزی که همین حالا در شرکت قدرش دانسته می‌شود.',
+  giveKudos: 'کودو بده', direction: 'سبک',
+  fAll: 'همه', fTeam: 'تیم من', fMe: 'مربوط به من',
+  thanked: 'از', cheer: 'تشویق', cheered: 'تشویق شد',
+  giveSub: 'کسی را انتخاب کن، مقدارش را بگذار، برچسب بزن و بنویس دقیقاً چه کرد.',
+  step1: '۱ · چه کسی', step2: '۲ · چقدر', step3: '۳ · برای چه', step4: '۴ · چرا',
+  maxPer: 'حداکثر ۱۰۰ᵏ برای هر قدردانی', required: 'الزامی',
+  msgPh: 'چه کاری کرد؟ دقیق بنویس — همین جمله اصل ماجراست.',
+  send: 'ارسال قدردانی',
+  hintNoOne: 'برای ادامه یک همکار انتخاب کن.', hintNoTag: 'حداقل یک برچسب اضافه کن.',
+  hintNoMsg: 'کودورا قدردانی بدون پیام ارسال نمی‌کند.', hintReady: 'آمادهٔ ارسال.',
+  season: 'فصل تابستان · بازنشانی ۸ مهر',
+  bMostApp: 'بیشترین قدردانی', bMostAppSub: 'کودوهای دریافتی این فصل',
+  bMostGen: 'سخاوتمندترین‌ها', bMostGenSub: 'کودوهای بخشیده‌شده این فصل',
+  recognisedFor: 'قدردانی برای', badges: 'نشان‌ها', history: 'قدردانی‌های اخیر',
+  capTitle: 'سقف خرج از یک همکار',
+  celebSub: 'تولدها و سالگردهای کاری، تا دیگر آن چیزی نباشند که همه فراموش می‌کنند.',
+  sayIt: 'چیزی بگو', bday: 'تولد', anniv: 'سالگرد کاری',
+  rewardsSub: 'کودوهای کسب‌شده، خرج می‌شوند. بیشتر موارد یک تأیید کوتاه لازم دارند.',
+  request: 'درخواست', requested: 'درخواست شد', approvedS: 'تأیید شد', declinedS: 'رد شد', notEnough: 'کافی نیست',
+  reservedNote: 'کنار گذاشته‌شده',
+  noteReserved: 'تا تأیید منابع انسانی کنار گذاشته شده. موجودی‌ات همین حالا آن را نشان می‌دهد.',
+  cafeSub: 'بدون مرحلهٔ تأیید. قهوه‌ای که امضا لازم دارد، قهوه نیست.',
+  buy: 'خرید', showCounter: 'این را در صندوق نشان بده', done: 'تمام',
+  cafeRefund: 'اگر از کد استفاده نکنی منقضی می‌شود و کودوها مستقیم به تو برمی‌گردند.',
+  surveySub: 'پرسش‌های دوره‌ای. پاسخ‌ها با نام مستعار ثبت می‌شوند.',
+  surveyQ: 'در دو هفتهٔ گذشته، قدردانی‌هایی که دریافت کردی چقدر مشخص و دقیق بودند، نه کلی و تکراری؟',
+  surveyThanks: 'ثبت شد.',
+  surveyPseudo: 'پاسخ تو با نام مستعار ذخیره می‌شود. هیچ‌کس، حتی منابع انسانی، نمی‌تواند آن را به تو برساند.',
+  resultsWithheld: 'نتایج نگه داشته شده', surveyThreshold: 'نتایج وقتی باز می‌شود که دست‌کم ۱۲ نفر پاسخ داده باشند، تا پاسخ هیچ‌کس قابل شناسایی نباشد.',
+  hrSub: 'درخواست‌های جایزه در انتظار تأیید. کودوها از پیش کنار گذاشته شده‌اند.',
+  colWho: 'چه کسی', colItem: 'مورد', colCost: 'هزینه', colStatus: 'وضعیت',
+  approve: 'تأیید', decline: 'رد',
+  adminSub: 'خود قواعد. هر چیزی که به پول مربوط است پیش از تغییر علامت خورده.',
+  affectsMoney: 'مربوط به پول',
+  sAllowance: 'سهمیهٔ ماهانه', sAllowanceNote: 'کودویی که هر کس ماهانه برای بخشیدن می‌گیرد. می‌تواند بین دپارتمان‌ها فرق کند.',
+  sMax: 'حداکثر هر قدردانی', sMaxNote: 'بزرگ‌ترین مبلغی که یک نفر می‌تواند یک‌جا بفرستد.',
+  sCap: 'سقف ضدمعامله', sCapNote: 'از هر همکار در هر فصل فقط تا این اندازه قابل خرج است. بعد از آن قدردانی همچنان ثبت می‌شود، فقط دیگر چیزی نمی‌خرد.',
+  sThreshold: 'آستانهٔ نتایج نظرسنجی', sThresholdNote: 'حداقل تعداد پاسخ پیش از نمایش نتایج به هر کسی.',
+  tagsCfg: 'برچسب‌ها', audit: 'تغییرات اخیر',
+  toastSent: 'قدردانی ارسال شد.', toastRequested: 'درخواست شد — کودوها کنار گذاشته شد.',
+  toastApproved: 'تأیید شد.', toastDeclined: 'رد شد — کودوها برگشت.', toastRetired: 'برچسب بازنشسته شد.',
+  more: 'بیشتر',
+  yourRewards: 'جوایز تو', yourRewardsSub: 'هر چیزی که کودوهای کسب‌شده را خرجش کرده‌ای.',
+  stCollected: 'دریافت شد', stExpired: 'منقضی · بازگشت داده شد', stPending: 'در انتظار تأیید',
+  stApproved: 'تأیید شد', stDeclined: 'رد شد · بازگشت داده شد', stToday: 'امروز',
+  totalSpent: 'خرج‌شده امسال', noRewards: 'هنوز چیزی نیست. کودوهای کسب‌شده منقضی نمی‌شوند — عجله‌ای نیست.',
+  pReceived: 'دریافتی این فصل', pGiven: 'بخشیده این فصل', pSpent: 'خرج‌شده در کل', pStreak: 'ماه بدون انقضا',
+  pDetails: 'مشخصات', pTeam: 'تیم', pRole: 'نقش', pJoined: 'شروع همکاری', pManager: 'مدیر',
+  pTeamV: 'پلتفرم', pRoleV: 'سرپرست تیم', pJoinedV: 'اسفند ۱۴۰۱',
+  tabReceived: 'دریافتی', tabGiven: 'بخشیده', noneYet: 'هنوز چیزی اینجا نیست.',
+  scan: 'صندوق', scanSub: 'کد مشتری را اسکن کن. نه موجودی، نه جزئیات — فقط سفارش.',
+  scanCta: 'اسکن کد', scanning: 'در حال اسکن…', scanManual: 'یا کد را تایپ کن',
+  scanCheck: 'بررسی', scanValid: 'معتبر', scanServe: 'این را بده', scanNext: 'مشتری بعدی',
+  scanHint: 'دستگاه را روی گوشی بگیر.', scanInvalid: 'کد معتبر نیست.',
+  panelEmployee: 'کارمند', panelHR: 'منابع انسانی', panelAdmin: 'مدیر سامانه', panelCafe: 'کارکنان کافه',
+  allowanceUsed: 'بخشیده‌شده این ماه', signedInAs: 'ورود به عنوان',
+  nudge: 'هنوز کودو برای بخشیدن داری. سهمیهٔ خرج‌نشده منقضی می‌شود — نگه‌داشتنی نیست.',
+  catalogue: 'کاتالوگ', gStore: 'فروشگاه'
+};
+
+const FADIGITS = '۰۱۲۳۴۵۶۷۸۹';
+
+const TAGCOLOR = {
+  ownership: ['#eef2e9', '#55703f'], mentoring: ['#efedf5', '#615693'],
+  craft: ['#f7efe5', '#8d6432'], customer: ['#eaf3ef', '#2f8f6b'], teamwork: ['#eaf0f5', '#42688a']
+};
+
+const ROLES = [
+  { k: 'employee', en: 'Employee', fa: 'کارمند', home: 'wall' },
+  { k: 'hr', en: 'HR', fa: 'منابع انسانی', home: 'hr' },
+  { k: 'admin', en: 'Administrator', fa: 'مدیر سامانه', home: 'admin' },
+  { k: 'cafe', en: 'Café staff', fa: 'کارکنان کافه', home: 'scan' }
+];
+
+class Component extends DCLogic {
+  state = {
+    locale: 'en', device: 'desktop', role: 'employee', screen: 'wall', wallStyle: 'a', wallFilter: 'all',
+    scanState: 'idle', scanInput: '',
+    allowance: 500, earned: 1240, reserved: 0,
+    feed: SEED.slice(),
+    gTo: null, gAmount: 25, gTags: [], gMsg: '',
+    reqs: [
+      { id: 'r1', who: 1, item: 'hoodie', cost: 350, status: 'pending' },
+      { id: 'r2', who: 4, item: 'dayoff', cost: 900, status: 'pending' }
+    ],
+    code: null, surveyPick: null,
+    cafeLog: [], profileTab: 'received',
+    pastRewards: [
+      { item: 'book', cost: 180, status: 'approved', en: '14 Jul', fa: '۲۳ تیر' },
+      { item: 'lunch', cost: 120, status: 'approved', en: '2 Jul', fa: '۱۱ تیر' },
+      { item: 'coffee', cost: 15, status: 'expired', en: '28 Jun', fa: '۷ تیر' },
+      { item: 'charity', cost: 100, status: 'declined', en: '11 Jun', fa: '۲۱ خرداد' }
+    ],
+    cfgAllowance: 500, cfgMax: 100, cfgCap: 150, cfgThreshold: 12,
+    retired: [], cheered: [], toast: null,
+    audit: [
+      { when: '2 Aug 09:14', whoIdx: 3, en: 'Anti-trading cap changed 200ᵏ → 150ᵏ', fa: 'سقف ضدمعامله از ۲۰۰ᵏ به ۱۵۰ᵏ تغییر کرد', whenFa: '۱۱ مرداد ۰۹:۱۴' },
+      { when: '28 Jul 16:02', whoIdx: 5, en: 'Added reward: A book of your choice (180ᵏ)', fa: 'جایزه اضافه شد: کتاب به انتخاب خودت (۱۸۰ᵏ)', whenFa: '۶ مرداد ۱۶:۰۲' },
+      { when: '21 Jul 11:40', whoIdx: 3, en: 'Support allowance raised 400ᵏ → 500ᵏ', fa: 'سهمیهٔ پشتیبانی از ۴۰۰ᵏ به ۵۰۰ᵏ افزایش یافت', whenFa: '۳۰ تیر ۱۱:۴۰' }
+    ]
+  };
+
+  componentDidMount() {
+    const p = this.props;
+    const next = {};
+    if (p.initialLocale === 'fa') next.locale = 'fa';
+    if (p.initialScreen) next.screen = p.initialScreen;
+    if (p.wallStyle) next.wallStyle = p.wallStyle;
+    if (typeof p.capPerColleague === 'number') next.cfgCap = p.capPerColleague;
+    if (Object.keys(next).length) this.setState(next);
+  }
+
+  fa() { return this.state.locale === 'fa'; }
+  num(v) {
+    const s = String(v);
+    return this.fa() ? s.replace(/[0-9]/g, d => FADIGITS[+d]) : s;
+  }
+  k(v) { return this.num(v) + 'ᵏ'; }
+  name(i) { return i < 0 ? (this.fa() ? FA.meName : EN.meName) : (this.fa() ? PEOPLE[i].fa : PEOPLE[i].en); }
+  initials(i) {
+    if (i < 0) return this.fa() ? 'ش' : 'Y';
+    const n = this.fa() ? PEOPLE[i].fa : PEOPLE[i].en;
+    return n.split(' ').slice(0, 2).map(w => w[0]).join('');
+  }
+  tint(i) { return i < 0 ? '#e7eee9' : PEOPLE[i].tint; }
+  ink(i) { return i < 0 ? '#2f8f6b' : PEOPLE[i].ink; }
+  av(i, size) {
+    const s = size || 34;
+    return 'width:' + s + 'px;height:' + s + 'px;flex:none;border-radius:50%;background:' + this.tint(i) +
+      ';color:' + this.ink(i) + ';display:flex;align-items:center;justify-content:center;font-size:' +
+      Math.round(s * 0.36) + 'px;font-weight:700';
+  }
+  time(m) {
+    if (m < 60) return this.num(m) + (this.fa() ? 'د' : 'm');
+    if (m < 1440) return this.num(Math.round(m / 60)) + (this.fa() ? 'س' : 'h');
+    return this.num(Math.round(m / 1440)) + (this.fa() ? 'ر' : 'd');
+  }
+  toast(msg) {
+    this.setState({ toast: msg });
+    clearTimeout(this._tt);
+    this._tt = setTimeout(() => this.setState({ toast: null }), 2600);
+  }
+  go(s) { return () => this.setState({ screen: s }); }
+
+  activeTags() { return TAGS.filter(t => this.state.retired.indexOf(t.k) < 0); }
+  tagLabel(k) { const t = TAGS.find(x => x.k === k); return t ? (this.fa() ? t.fa : t.en) : k; }
+
+  submitGive = () => {
+    const s = this.state;
+    if (s.gTo === null || !s.gTags.length || !s.gMsg.trim()) return;
+    const item = { id: Date.now(), f: -1, to: s.gTo, amt: s.gAmount, tags: s.gTags.slice(), mins: 0, cheers: 0, en: s.gMsg.trim(), fa: s.gMsg.trim(), mine: true };
+    this.setState({
+      feed: [item].concat(s.feed), allowance: s.allowance - s.gAmount,
+      gTo: null, gTags: [], gMsg: '', gAmount: 25, screen: 'wall'
+    });
+    this.toast(this.fa() ? FA.toastSent : EN.toastSent);
+  };
+
+  request = (r) => () => {
+    const s = this.state;
+    if (s.earned - s.reserved < r.cost) return;
+    this.setState({
+      reserved: s.reserved + r.cost,
+      reqs: s.reqs.concat([{ id: 'u' + Date.now(), who: -1, item: r.id, cost: r.cost, status: 'pending' }])
+    });
+    this.toast(this.fa() ? FA.toastRequested : EN.toastRequested);
+  };
+
+  settle = (id, status) => () => {
+    const s = this.state;
+    const q = s.reqs.find(x => x.id === id);
+    const mine = q && q.who === -1;
+    this.setState({
+      reqs: s.reqs.map(x => x.id === id ? Object.assign({}, x, { status }) : x),
+      reserved: mine ? Math.max(0, s.reserved - q.cost) : s.reserved,
+      earned: mine && status === 'approved' ? s.earned - q.cost : s.earned
+    });
+    this.toast(this.fa() ? (status === 'approved' ? FA.toastApproved : FA.toastDeclined)
+      : (status === 'approved' ? EN.toastApproved : EN.toastDeclined));
+  };
+
+  buyCafe = (c) => () => {
+    const s = this.state;
+    if (s.earned - s.reserved < c.cost) return;
+    this.setState({
+      earned: s.earned - c.cost, code: c.id,
+      cafeLog: [{ item: c.id, cost: c.cost, status: 'collected', now: true }].concat(s.cafeLog)
+    });
+  };
+
+  qr() {
+    const seed = String(this.state.code || 'x');
+    let h = 7;
+    for (let i = 0; i < seed.length; i++) h = (h * 31 + seed.charCodeAt(i)) % 100003;
+    const N = 21, cells = [];
+    const finder = (r, c) => (r < 7 && c < 7) || (r < 7 && c > 13) || (r > 13 && c < 7);
+    for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) {
+      let on;
+      if (finder(r, c)) {
+        const rr = r > 13 ? r - 14 : r, cc = c > 13 ? c - 14 : c;
+        const d = Math.max(Math.abs(rr - 3), Math.abs(cc - 3));
+        on = d !== 2 && d <= 3;
+      } else {
+        h = (h * 1103515245 + 12345) % 2147483648;
+        on = (h >> 8) % 100 < 46;
+      }
+      if (on) cells.push(React.createElement('rect', { key: r + '-' + c, x: c, y: r, width: 1, height: 1, fill: '#1f1c19' }));
+    }
+    return React.createElement('svg', {
+      viewBox: '-1 -1 23 23', width: 192, height: 192,
+      style: { background: '#fff', border: '1px solid #ebe4db', borderRadius: 10, padding: 8 }
+    }, cells);
+  }
+
+  renderVals() {
+    const s = this.state, fa = this.fa(), t = fa ? FA : EN;
+    const isM = s.device === 'mobile';
+    const chip = (on) => 'border-radius:8px;padding:6px 12px;font-size:12.5px;font-weight:600;cursor:pointer;border:1px solid ' +
+      (on ? '#2f8f6b' : '#ded6cb') + ';background:' + (on ? '#2f8f6b' : '#fff') + ';color:' + (on ? '#fff' : '#5c554e');
+    const seg = (on) => 'border:none;border-radius:7px;padding:5px 11px;font-size:12.5px;font-weight:600;cursor:pointer;background:' +
+      (on ? '#fff' : 'transparent') + ';color:' + (on ? '#1f1c19' : '#7d746b') + (on ? ';box-shadow:0 1px 2px rgba(31,28,25,.08)' : '');
+
+    // nav
+    const mk = (key, label) => ({
+      key, label, go: this.go(key),
+      badge: key === 'hr' ? (s.reqs.filter(r => r.status === 'pending').length ? this.num(s.reqs.filter(r => r.status === 'pending').length) : null) : null,
+      style: 'display:flex;align-items:center;gap:8px;width:100%;text-align:start;border:none;cursor:pointer;border-radius:9px;padding:8px 10px;font-size:13.5px;font-weight:' +
+        (s.screen === key ? '650' : '500') + ';background:' + (s.screen === key ? '#fff' : 'transparent') +
+        ';color:' + (s.screen === key ? '#1f1c19' : '#6f675f') + (s.screen === key ? ';box-shadow:0 1px 2px rgba(31,28,25,.06)' : '')
+    });
+    const NAVBYROLE = {
+      employee: [
+        { label: t.gYou, items: [mk('wall', t.wall), mk('give', t.give), mk('profile', t.profile), mk('celeb', t.celeb)] },
+        { label: t.gExplore, items: [mk('leaders', t.leaders), mk('survey', t.survey)] },
+        { label: t.gStore, items: [mk('rewards', t.rewards), mk('cafe', t.cafe)] }
+      ],
+      hr: [
+        { label: t.gManage, items: [mk('hr', t.hr), mk('catalogue', t.catalogue), mk('celeb', t.celeb)] },
+        { label: t.gExplore, items: [mk('leaders', t.leaders), mk('wall', t.wall)] }
+      ],
+      admin: [
+        { label: t.gManage, items: [mk('admin', t.admin), mk('hr', t.hr)] },
+        { label: t.gExplore, items: [mk('leaders', t.leaders), mk('survey', t.survey)] }
+      ],
+      cafe: [{ label: t.gManage, items: [mk('scan', t.scan)] }]
+    };
+    const navGroups = NAVBYROLE[s.role] || NAVBYROLE.employee;
+    const MOBBYROLE = {
+      employee: [['wall', t.wall], ['give', t.give], ['rewards', t.rewards], ['cafe', t.cafe], ['profile', t.profile]],
+      hr: [['hr', t.hr], ['catalogue', t.catalogue], ['celeb', t.celeb], ['wall', t.wall]],
+      admin: [['admin', t.admin], ['hr', t.hr], ['leaders', t.leaders], ['survey', t.survey]],
+      cafe: [['scan', t.scan]]
+    };
+    const mobKeys = MOBBYROLE[s.role] || MOBBYROLE.employee;
+    const mobileNav = mobKeys.map(([k, l]) => ({
+      key: k, label: l, go: this.go(k),
+      style: 'flex:1;border:none;cursor:pointer;border-radius:9px;padding:9px 4px;font-size:11.5px;font-weight:600;background:' +
+        (s.screen === k ? '#fff' : 'transparent') + ';color:' + (s.screen === k ? '#2f8f6b' : '#7d746b')
+    }));
+
+    // wall feed
+    const filtered = s.feed.filter(f => {
+      if (s.wallFilter === 'me') return f.to === -1 || f.f === -1;
+      if (s.wallFilter === 'team') return f.to === -1 || f.f === -1 || (f.f >= 0 && PEOPLE[f.f].team === 'Platform') || (f.to >= 0 && PEOPLE[f.to].team === 'Platform');
+      return true;
+    });
+    const boardTints = ['#fffdf9', '#fdfaf5', '#fbfaf6', '#fdf8f3'];
+    const shownFeed = filtered.map((f, i) => {
+      const on = s.cheered.indexOf(f.id) >= 0;
+      return {
+        id: f.id, from: this.name(f.f), to: this.name(f.to), amount: this.k(f.amt),
+        msg: fa ? f.fa : f.en, time: this.time(f.mins), fromInitials: this.initials(f.f),
+        avatarStyle: this.av(f.f, 34), avatarStyleSm: this.av(f.f, 22),
+        tags: f.tags.map(k => {
+          const c = TAGCOLOR[k] || ['#f0eae2', '#7d746b'];
+          return {
+            label: this.tagLabel(k),
+            style: 'font-size:11.5px;font-weight:650;letter-spacing:.01em;color:' + c[1] + ';background:' + c[0] + ';border-radius:20px;padding:4px 11px',
+            capStyle: 'font-size:10.5px;font-weight:700;letter-spacing:0.06em;text-transform:uppercase;color:' + c[1]
+          };
+        }),
+        tagLine: f.tags.map(k => this.tagLabel(k)).join(' · '),
+        boardStyle: 'break-inside:avoid;margin-bottom:12px;background:' + boardTints[i % 4] +
+          ';border:1px solid #ebe4db;border-radius:14px;padding:18px 20px;display:block',
+        cheer: () => this.setState({ cheered: on ? s.cheered.filter(x => x !== f.id) : s.cheered.concat([f.id]) }),
+        cheerLabel: (on ? t.cheered : t.cheer) + ' · ' + this.num(f.cheers + (on ? 1 : 0)),
+        cheerStyle: 'margin-inline-start:auto;border-radius:20px;padding:4px 12px;font-size:11.5px;font-weight:600;cursor:pointer;border:1px solid ' +
+          (on ? '#2f8f6b' : '#e8e1d8') + ';background:' + (on ? '#eef4f1' : '#fff') + ';color:' + (on ? '#2f8f6b' : '#9c9289')
+      };
+    });
+
+    // give
+    const peopleOpts = PEOPLE.map((p, i) => ({
+      name: fa ? p.fa : p.en, initials: this.initials(i), pick: () => this.setState({ gTo: i }),
+      avatarStyle: this.av(i, 22),
+      style: 'display:flex;align-items:center;gap:8px;border-radius:24px;padding:5px 14px 5px 5px;font-size:13.5px;font-weight:550;cursor:pointer;border:1px solid ' +
+        (s.gTo === i ? '#2f8f6b' : '#e2dbd1') + ';background:' + (s.gTo === i ? '#eef4f1' : '#fff') + ';color:#1f1c19'
+    }));
+    const amountOpts = [10, 25, 50, 100].filter(a => a <= s.cfgMax).map(a => ({
+      label: this.k(a), pick: () => this.setState({ gAmount: a }),
+      style: 'font-family:JetBrains Mono,monospace;' + chip(s.gAmount === a) + ';padding:8px 16px;font-size:14px'
+    }));
+    const tagOpts = this.activeTags().map(tg => ({
+      label: fa ? tg.fa : tg.en, mult: tg.m > 1 ? '×' + this.num(tg.m) : null,
+      toggle: () => this.setState({ gTags: s.gTags.indexOf(tg.k) >= 0 ? s.gTags.filter(x => x !== tg.k) : s.gTags.concat([tg.k]) }),
+      style: 'display:flex;align-items:center;gap:7px;' + chip(s.gTags.indexOf(tg.k) >= 0) + ';padding:7px 14px;font-size:13px'
+    }));
+    const ready = s.gTo !== null && s.gTags.length > 0 && s.gMsg.trim().length > 0;
+    const giveHint = s.gTo === null ? t.hintNoOne : !s.gTags.length ? t.hintNoTag : !s.gMsg.trim() ? t.hintNoMsg : t.hintReady;
+
+    // leaderboards
+    const recv = [[3, 620], [0, 540], [5, 495], [4, 410], [6, 380]];
+    const given = [[7, 480], [1, 455], [2, 430], [3, 400], [6, 355]];
+    const rows = (arr) => arr.map(([i, v], n) => ({
+      rank: this.num(n + 1), name: this.name(i), initials: this.initials(i), avatarStyle: this.av(i, 26), value: this.k(v),
+      style: 'display:flex;align-items:center;gap:11px;padding:11px 18px;' + (n < 4 ? 'border-bottom:1px solid #f2ece4' : '')
+    }));
+    const boards = [
+      { title: t.bMostApp, sub: t.bMostAppSub, rows: rows(recv) },
+      { title: t.bMostGen, sub: t.bMostGenSub, rows: rows(given) }
+    ];
+
+    // profile
+    const mixRaw = [['mentoring', 34], ['teamwork', 26], ['craft', 18], ['ownership', 14], ['customer', 8]];
+    const tagMix = mixRaw.map(([k, p]) => ({
+      label: this.tagLabel(k), pct: this.num(p) + '%',
+      barStyle: 'height:100%;width:' + p + '%;background:#2f8f6b;border-radius:6px'
+    }));
+    const badges = [
+      { name: fa ? 'همیشه دقیق' : 'Always specific', note: fa ? '۲۰ قدردانی با پیام بیش از ۱۵ کلمه' : '20 messages over 15 words' },
+      { name: fa ? 'سخاوت پیوسته' : 'Consistently generous', note: fa ? '۶ ماه بدون سهمیهٔ منقضی' : '6 months, nothing expired' },
+      { name: fa ? 'پشتیبان آنکال' : 'On-call backup', note: fa ? '۴ شیفت پوشش‌داده‌شده' : '4 shifts covered' }
+    ];
+    const fromLeila = 120;
+    const capBody = fa
+      ? 'لیلا کریمی این فصل ' + this.num(fromLeila) + 'ᵏ به تو داده. سقف قابل خرج از هر همکار ' + this.num(s.cfgCap) +
+        'ᵏ است. بعد از آن قدردانی او همچنان روی دیوار می‌آید و همچنان قدردانی حساب می‌شود — فقط دیگر چیزی نمی‌خرد.'
+      : 'Leila Karimi has given you ' + fromLeila + 'ᵏ this season. Only the first ' + s.cfgCap +
+        'ᵏ from any one colleague each season can be spent. Past that her recognition still posts, still appears on the wall, and still counts as appreciation. It simply stops buying anything.';
+    const histTab = s.profileTab === 'given' ? 'given' : 'received';
+    const myHistory = s.feed.filter(f => histTab === 'given' ? f.f === -1 : f.to === -1).map(f => ({
+      from: histTab === 'given' ? this.name(f.to) : this.name(f.f),
+      time: this.time(f.mins), msg: fa ? f.fa : f.en, amount: this.k(f.amt)
+    }));
+    const profileTabs = [['received', t.tabReceived], ['given', t.tabGiven]].map(([k, l]) => ({
+      label: l, go: () => this.setState({ profileTab: k }), style: seg(histTab === k) + ';padding:5px 13px'
+    }));
+    const profileStats = [
+      [t.pReceived, this.k(485)], [t.pGiven, this.k(s.cfgAllowance - s.allowance)],
+      [t.pSpent, this.k(415)], [t.pStreak, this.num(6)]
+    ].map(([l, v]) => ({ label: l, value: v }));
+    const profileDetails = [
+      [t.pTeam, t.pTeamV], [t.pRole, t.pRoleV], [t.pJoined, t.pJoinedV], [t.pManager, this.name(3)]
+    ].map(([l, v]) => ({ label: l, value: v }));
+
+    // celebrations
+    const celebRaw = [[5, 'bday', 0], [2, 'anniv', 1], [7, 'bday', 3], [4, 'anniv', 6]];
+    const celebrations = celebRaw.map(([i, kind, days]) => ({
+      name: this.name(i), initials: this.initials(i), avatarStyle: this.av(i, 38),
+      what: kind === 'bday' ? t.bday : (fa ? this.num(3) + ' سال · ' + t.anniv : '3 years · ' + t.anniv),
+      when: days === 0 ? (fa ? 'امروز' : 'today') : (fa ? this.num(days) + ' روز دیگر' : 'in ' + days + 'd'),
+      go: () => this.setState({ screen: 'give', gTo: i }),
+      cardStyle: 'background:' + (days === 0 ? '#eef4f1' : '#fff') + ';border:1px solid ' + (days === 0 ? '#cfe3d9' : '#ebe4db') +
+        ';border-radius:12px;padding:14px 18px;display:flex;align-items:center;gap:14px'
+    }));
+
+    // rewards
+    const spendable = s.earned - s.reserved;
+    const catalog = CATALOG.map(r => {
+      const mine = s.reqs.filter(q => q.who === -1 && q.item === r.id);
+      const last = mine[mine.length - 1];
+      const st = last ? last.status : null;
+      const afford = spendable >= r.cost;
+      const disabled = r.instant ? false : (!!st && st === 'pending') || !afford;
+      const label = r.instant ? t.buy : st === 'pending' ? t.requested : st === 'approved' ? t.approvedS : st === 'declined' ? t.declinedS : afford ? t.request : t.notEnough;
+      return {
+        name: fa ? r.fa : r.en, cost: this.k(r.cost), tint: r.tint, slot: r.slot,
+        act: r.instant ? this.go('cafe') : this.request(r), disabled, btnLabel: label,
+        note: st === 'pending' ? t.noteReserved : null,
+        btnStyle: 'border-radius:9px;padding:7px 14px;font-size:13px;font-weight:600;cursor:' + (disabled ? 'default' : 'pointer') +
+          ';border:1px solid ' + (disabled ? '#e8e1d8' : '#2f8f6b') + ';background:' + (disabled ? '#f6f2ec' : '#2f8f6b') +
+          ';color:' + (disabled ? '#a79d92' : '#fff')
+      };
+    });
+
+    // reward history (employee)
+    const itemName = (id) => {
+      const c = CATALOG.find(x => x.id === id) || CAFE.find(x => x.id === id);
+      return c ? (fa ? c.fa : c.en) : id;
+    };
+    const stColor = { collected: ['#eef4f1', '#2f8f6b'], approved: ['#eef4f1', '#2f8f6b'], pending: ['#fbf3e2', '#8a6420'], expired: ['#f2efe9', '#7d746b'], declined: ['#f6f0ee', '#a8604f'] };
+    const stLabel = { collected: t.stCollected, approved: t.stApproved, pending: t.stPending, expired: t.stExpired, declined: t.stDeclined };
+    const histRows = []
+      .concat(s.cafeLog.map(c => ({ item: c.item, cost: c.cost, status: c.status, when: t.stToday })))
+      .concat(s.reqs.filter(q => q.who === -1).slice().reverse().map(q => ({ item: q.item, cost: q.cost, status: q.status, when: t.stToday })))
+      .concat(s.pastRewards.map(p => ({ item: p.item, cost: p.cost, status: p.status, when: fa ? p.fa : p.en })));
+    const myRewards = histRows.map((r, i) => {
+      const c = stColor[r.status] || stColor.expired;
+      return {
+        name: itemName(r.item), cost: this.k(r.cost), when: r.when, status: stLabel[r.status] || r.status,
+        statusStyle: 'font-size:11.5px;font-weight:650;border-radius:20px;padding:4px 11px;white-space:nowrap;background:' + c[0] + ';color:' + c[1],
+        rowStyle: 'display:flex;align-items:center;gap:14px;padding:14px 18px;' + (i < histRows.length - 1 ? 'border-bottom:1px solid #f2ece4' : '')
+      };
+    });
+    const spentTotal = histRows.filter(r => r.status === 'approved' || r.status === 'collected').reduce((a, r) => a + r.cost, 0);
+
+    // cafe
+    const cafeMenu = CAFE.map(c => {
+      const d = spendable < c.cost;
+      return {
+        name: fa ? c.fa : c.en, cost: this.k(c.cost), buy: this.buyCafe(c), disabled: d,
+        btnStyle: 'border-radius:9px;padding:7px 16px;font-size:13px;font-weight:600;cursor:' + (d ? 'default' : 'pointer') +
+          ';border:1px solid ' + (d ? '#e8e1d8' : '#2f8f6b') + ';background:' + (d ? '#f6f2ec' : '#2f8f6b') + ';color:' + (d ? '#a79d92' : '#fff')
+      };
+    });
+    const codeObj = CAFE.find(c => c.id === s.code);
+
+    // surveys
+    const scale = [
+      [1, fa ? 'هرگز' : 'Never'], [2, fa ? 'به‌ندرت' : 'Rarely'], [3, fa ? 'گاهی' : 'Sometimes'],
+      [4, fa ? 'اغلب' : 'Often'], [5, fa ? 'همیشه' : 'Always']
+    ].map(([v, l]) => ({
+      label: l, pick: () => this.setState({ surveyPick: v }),
+      style: chip(s.surveyPick === v) + ';padding:9px 15px;font-size:13.5px'
+    }));
+
+    // hr queue
+    const queue = s.reqs.map(q => {
+      const item = CATALOG.find(c => c.id === q.item);
+      return {
+        who: this.name(q.who), initials: this.initials(q.who), avatarStyle: this.av(q.who, 26),
+        item: item ? (fa ? item.fa : item.en) : q.item, cost: this.k(q.cost),
+        pending: q.status === 'pending', settled: q.status !== 'pending',
+        approve: this.settle(q.id, 'approved'), decline: this.settle(q.id, 'declined'),
+        statusLabel: q.status === 'approved' ? t.approvedS : t.declinedS,
+        statusStyle: 'font-size:12px;font-weight:650;border-radius:20px;padding:4px 12px;background:' +
+          (q.status === 'approved' ? '#eef4f1' : '#f6f0ee') + ';color:' + (q.status === 'approved' ? '#2f8f6b' : '#a8604f')
+      };
+    });
+
+    // admin
+    const step = (key, d, min) => () => this.setState({ [key]: Math.max(min, s[key] + d) });
+    const settings = [
+      { label: t.sAllowance, note: t.sAllowanceNote, money: true, value: this.k(s.cfgAllowance), inc: step('cfgAllowance', 50, 0), dec: step('cfgAllowance', -50, 0) },
+      { label: t.sMax, note: t.sMaxNote, money: true, value: this.k(s.cfgMax), inc: step('cfgMax', 25, 25), dec: step('cfgMax', -25, 25) },
+      { label: t.sCap, note: t.sCapNote, money: true, value: this.k(s.cfgCap), inc: step('cfgCap', 25, 25), dec: step('cfgCap', -25, 25) },
+      { label: t.sThreshold, note: t.sThresholdNote, money: false, value: this.num(s.cfgThreshold), inc: step('cfgThreshold', 1, 3), dec: step('cfgThreshold', -1, 3) }
+    ];
+    const adminTags = this.activeTags().map(tg => ({
+      label: fa ? tg.fa : tg.en, mult: '×' + this.num(tg.m),
+      retire: () => { this.setState({ retired: s.retired.concat([tg.k]) }); this.toast(t.toastRetired); },
+      style: 'display:flex;align-items:center;gap:8px;background:#fff;border:1px solid #e8e1d8;border-radius:24px;padding:6px 12px;font-size:13px;font-weight:550'
+    }));
+    const audit = s.audit.map(a => ({ when: fa ? a.whenFa : a.when, what: fa ? a.fa : a.en, who: this.name(a.whoIdx) }));
+
+    const screenTitles = { wall: t.wall, give: t.give, profile: t.profile, celeb: t.celeb, leaders: t.leaders, survey: t.survey, rewards: t.rewards, catalogue: t.catalogue, cafe: t.cafe, hr: t.hr, admin: t.admin, scan: t.scan };
+    const roleLabels = { employee: t.panelEmployee, hr: t.panelHR, admin: t.panelAdmin, cafe: t.panelCafe };
+    const roleOpts = ROLES.map(r => ({
+      label: fa ? r.fa : r.en,
+      go: () => this.setState({ role: r.k, screen: r.home, scanState: 'idle', scanInput: '' }),
+      style: seg(s.role === r.k)
+    }));
+    const givenPct = Math.min(100, Math.round(((s.cfgAllowance - s.allowance) / s.cfgAllowance) * 100));
+
+    return {
+      roleOpts, roleLabel: roleLabels[s.role], isCafeRole: s.role === 'cafe', notCafeRole: s.role !== 'cafe',
+      isScan: s.screen === 'scan',
+      scanIdle: s.scanState === 'idle', scanBusy: s.scanState === 'busy',
+      scanOk: s.scanState === 'ok', scanBad: s.scanState === 'bad',
+      scanInput: s.scanInput,
+      onScanInput: (e) => this.setState({ scanInput: e.target.value }),
+      startScan: () => {
+        this.setState({ scanState: 'busy' });
+        clearTimeout(this._st);
+        this._st = setTimeout(() => this.setState({ scanState: 'ok' }), 1100);
+      },
+      checkCode: () => this.setState({ scanState: /^kd-?\d{4}-?\d{2}$/i.test(s.scanInput.trim()) ? 'ok' : 'bad' }),
+      resetScan: () => this.setState({ scanState: 'idle', scanInput: '' }),
+      servedItem: fa ? 'فلت وایت' : 'Flat white',
+      servedFor: this.name(3),
+      givenLabel: this.k(s.cfgAllowance - s.allowance) + ' ' + t.allowanceUsed,
+      givenBarStyle: 'height:100%;width:' + givenPct + '%;background:#2f8f6b;border-radius:6px;transition:width .3s ease',
+      showNudge: s.allowance > 0 && s.role === 'employee',
+      t, dir: fa ? 'rtl' : 'ltr',
+      fontStack: fa ? "'Vazirmatn',system-ui,sans-serif" : "'Figtree',system-ui,sans-serif",
+      setEn: () => this.setState({ locale: 'en' }), setFa: () => this.setState({ locale: 'fa' }),
+      setDesktop: () => this.setState({ device: 'desktop' }), setMobile: () => this.setState({ device: 'mobile' }),
+      tabEn: seg(!fa), tabFa: seg(fa), tabDesktop: seg(!isM), tabMobile: seg(isM),
+      isDesktop: !isM, isMobile: isM,
+      frameStyle: 'position:relative;margin:0 auto;background:#faf8f5;border:1px solid #e0d9d0;border-radius:' +
+        (isM ? '30px' : '16px') + ';overflow:hidden;box-shadow:0 8px 30px rgba(31,28,25,.09);display:flex;' +
+        (isM ? 'width:390px;height:800px' : 'max-width:1360px;min-height:820px'),
+      mainStyle: 'flex:1;min-width:0;display:flex;flex-direction:column',
+      scrollStyle: 'flex:1;overflow-y:auto;padding:' + (isM ? '22px 18px 24px' : '32px 40px 48px'),
+      screenTitle: screenTitles[s.screen],
+      allowanceStr: this.k(s.allowance), spendableStr: this.k(spendable),
+      hasReserved: s.reserved > 0, reservedNote: this.k(s.reserved) + ' ' + t.reservedNote,
+      meInitials: s.role === 'cafe' ? (fa ? 'ک' : 'C') : this.initials(-1),
+      sidebarName: s.role === 'cafe' ? (fa ? 'میز کافه' : 'Café counter') : t.meName,
+      sidebarRole: s.role === 'cafe' ? (fa ? 'فقط اسکن' : 'Scan only') : t.meRole,
+      navGroups, mobileNav,
+      isWall: s.screen === 'wall', isGive: s.screen === 'give', isLeaders: s.screen === 'leaders',
+      isProfile: s.screen === 'profile', isCeleb: s.screen === 'celeb',
+      isRewards: s.screen === 'rewards' || s.screen === 'catalogue',
+      isCafe: s.screen === 'cafe', isSurvey: s.screen === 'survey', isHR: s.screen === 'hr', isAdmin: s.screen === 'admin',
+      goGive: this.go('give'),
+      wallFilters: [['all', t.fAll], ['team', t.fTeam], ['me', t.fMe]].map(([k, l]) => ({
+        label: l, go: () => this.setState({ wallFilter: k }), style: chip(s.wallFilter === k)
+      })),
+      wallStyles: [['a', fa ? 'یادداشت' : 'Notes'], ['b', fa ? 'دفتر' : 'Ledger'], ['c', fa ? 'تخته' : 'Board']].map(([k, l]) => ({
+        label: l, go: () => this.setState({ wallStyle: k }), style: seg(s.wallStyle === k) + ';padding:4px 10px;font-size:12px'
+      })),
+      isStyleA: s.wallStyle === 'a', isStyleB: s.wallStyle === 'b', isStyleC: s.wallStyle === 'c',
+      shownFeed,
+      peopleOpts, amountOpts, tagOpts, gMsg: s.gMsg,
+      onMsg: (e) => this.setState({ gMsg: e.target.value }),
+      giveDisabled: !ready, giveHint,
+      sendStyle: 'border:none;border-radius:10px;padding:12px 22px;font-size:15px;font-weight:650;cursor:' +
+        (ready ? 'pointer' : 'default') + ';background:' + (ready ? '#2f8f6b' : '#e6e0d8') + ';color:' + (ready ? '#fff' : '#a79d92'),
+      submitGive: this.submitGive,
+      boards, tagMix, badges, capBody, myHistory, celebrations, catalog, cafeMenu,
+      profileTabs, profileStats, profileDetails,
+      hasHistory: myHistory.length > 0, noHistory: myHistory.length === 0,
+      myRewards, hasRewards: myRewards.length > 0, spentTotalStr: this.k(spentTotal),
+      showRewardHistory: s.role === 'employee',
+      noCode: !s.code, hasCode: !!s.code,
+      codeItem: codeObj ? (fa ? codeObj.fa : codeObj.en) : '',
+      codeText: fa ? 'ک‌د-۴۹۲۸-۷۱' : 'KD-4928-71',
+      codeExpiry: fa ? 'تا ۲۰ دقیقهٔ دیگر منقضی می‌شود' : 'Expires in 20 minutes',
+      qrGraphic: s.code ? this.qr() : null,
+      clearCode: () => this.setState({ code: null }),
+      surveyOpen: !s.surveyPick, surveyDone: !!s.surveyPick,
+      surveyCount: this.num(7) + ' / ' + this.num(s.cfgThreshold),
+      surveyBar: 'height:100%;width:' + Math.round(700 / s.cfgThreshold) + '%;background:#b5852f;border-radius:6px',
+      scale, queue, settings, adminTags, audit,
+      toast: s.toast
+    };
+  }
+}
+
+</script>
+</body>
+</html>

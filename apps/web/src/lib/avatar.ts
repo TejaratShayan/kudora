@@ -5,7 +5,7 @@
  * `User.hasDirectoryPhoto`), so a generated avatar is what the product looks
  * like — not a fallback state. That changes the requirements: the colour has to
  * be stable across sessions and devices, distinct enough to identify someone at
- * 24px in a feed, and it must never borrow marigold or jade, which are wallet
+ * 24px in a feed, and it must never borrow marigold or sky, which are wallet
  * semantics (DESIGN.md §1).
  */
 

@@ -1,0 +1,444 @@
+import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
+
+import { cn } from '@/lib/cn';
+import { useLocale } from '@/stores/ui';
+import { formatDate, formatNumber, numericFontClass } from '@/lib/format';
+import { Button } from '@/components/primitives/Button';
+import { PageHeader } from '@/components/primitives/PageHeader';
+import { FeedSkeleton } from '@/components/primitives/Skeleton';
+import { toast } from '@/components/primitives/Toast';
+import {
+  ConfigRow,
+  EditorSheet,
+  Field,
+  I18nInput,
+  NumberInput,
+  Pill,
+  Select,
+  TextInput,
+} from '@/components/primitives/form';
+import {
+  useAdminSurveys,
+  useCreateSurvey,
+  useSetSurveyStatus,
+  useSurveyResults,
+} from '@/data/queries';
+import type { AdminSurveyDto, SurveyCadence, SurveyStatus } from '@/data/types';
+
+interface QuestionDraft {
+  prompt: { en: string; fa: string };
+}
+
+interface Draft {
+  slug: string;
+  title: { en: string; fa: string };
+  description: { en: string; fa: string };
+  cadence: SurveyCadence;
+  opensAt: string;
+  closesAt: string;
+  minResponsesToReveal: number;
+  questions: QuestionDraft[];
+}
+
+const CADENCES: SurveyCadence[] = ['ONE_OFF', 'MONTHLY', 'QUARTERLY', 'ANNUAL'];
+
+const STATUS_TONE: Record<SurveyStatus, 'neutral' | 'accent' | 'warn'> = {
+  DRAFT: 'neutral',
+  OPEN: 'accent',
+  CLOSED: 'warn',
+  SCORED: 'warn',
+};
+
+function isoDay(offsetDays: number): string {
+  const d = new Date(Date.now() + offsetDays * 86_400_000);
+  return d.toISOString().slice(0, 10);
+}
+
+/**
+ * Surveys, from the seat that writes them.
+ *
+ * Two decisions on this screen are irreversible in practice and are treated as
+ * such: the WORDING of a question, which cannot be un-asked once people have
+ * answered it, and the REVEAL FLOOR, which is snapshotted at creation so that
+ * lowering the company default later cannot retroactively expose a survey that
+ * was promised more privacy than that.
+ *
+ * Everything is therefore created as a DRAFT and opened deliberately, and the
+ * floor is set here rather than inherited silently.
+ */
+export default function SurveysAdminPage() {
+  const { t } = useTranslation();
+  const locale = useLocale();
+
+  const surveys = useAdminSurveys();
+  const create = useCreateSurvey();
+  const setStatus = useSetSurveyStatus();
+
+  const [draft, setDraft] = useState<Draft | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [resultsFor, setResultsFor] = useState<string | null>(null);
+
+  const rows = surveys.data ?? [];
+
+  function openNew(): void {
+    setDraft({
+      slug: '',
+      title: { en: '', fa: '' },
+      description: { en: '', fa: '' },
+      cadence: 'ONE_OFF',
+      opensAt: isoDay(0),
+      closesAt: isoDay(14),
+      minResponsesToReveal: 12,
+      questions: [{ prompt: { en: '', fa: '' } }],
+    });
+    setError(null);
+  }
+
+  async function save(): Promise<void> {
+    if (!draft) return;
+    setError(null);
+    try {
+      await create.mutateAsync({
+        slug: draft.slug.trim(),
+        title: draft.title,
+        description: draft.description,
+        cadence: draft.cadence,
+        opensAt: new Date(`${draft.opensAt}T00:00:00Z`).toISOString(),
+        closesAt: new Date(`${draft.closesAt}T23:59:59Z`).toISOString(),
+        minResponsesToReveal: draft.minResponsesToReveal,
+        questions: draft.questions.map((q, i) => ({
+          // Every question is a 1–5 frequency scale. The employee screen renders
+          // exactly that, and offering kinds it cannot draw would let an admin
+          // create a survey nobody can answer.
+          kind: 'SCALE' as const,
+          prompt: q.prompt,
+          options: { min: 1, max: 5 },
+          required: true,
+          sortOrder: i,
+        })),
+      });
+      toast(t('surveysAdmin.created'), { tone: 'accent' });
+      setDraft(null);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : t('errors.loadFailed'));
+    }
+  }
+
+  const valid =
+    draft !== null &&
+    /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(draft.slug.trim()) &&
+    draft.title.en.trim().length > 0 &&
+    draft.title.fa.trim().length > 0 &&
+    draft.questions.every((q) => q.prompt.en.trim().length > 0 && q.prompt.fa.trim().length > 0) &&
+    draft.closesAt > draft.opensAt &&
+    draft.minResponsesToReveal >= 2;
+
+  return (
+    <div className="page-shell screen-enter max-w-[820px]">
+      <PageHeader
+        title={t('surveysAdmin.title')}
+        subtitle={t('surveysAdmin.subtitle')}
+        action={
+          <Button variant="primary" onClick={openNew}>
+            {t('surveysAdmin.new')}
+          </Button>
+        }
+      />
+
+      <div className="mt-6">
+        {surveys.isPending ? (
+          <FeedSkeleton count={2} />
+        ) : (
+          <ul className="flex flex-col gap-2.5">
+            {rows.map((survey) => (
+              <SurveyRow
+                key={survey.id}
+                survey={survey}
+                busy={setStatus.isPending}
+                showingResults={resultsFor === survey.id}
+                onToggleResults={() =>
+                  setResultsFor((current) => (current === survey.id ? null : survey.id))
+                }
+                onStatus={(status) => {
+                  setStatus.mutate({ id: survey.id, status });
+                  toast(t(`surveysAdmin.moved.${status}`), { tone: 'accent' });
+                }}
+              />
+            ))}
+          </ul>
+        )}
+      </div>
+
+      {resultsFor && <Results surveyId={resultsFor} />}
+
+      <EditorSheet
+        open={draft !== null}
+        title={t('surveysAdmin.newTitle')}
+        subtitle={t('surveysAdmin.editorSubtitle')}
+        onClose={() => setDraft(null)}
+        onSave={() => void save()}
+        saving={create.isPending}
+        saveLabel={t('surveysAdmin.saveDraft')}
+        error={error}
+      >
+        {draft && (
+          <>
+            <Field label={t('catalogue.field.slug')} hint={t('labels.slugHint')}>
+              <TextInput
+                value={draft.slug}
+                mono
+                dir="ltr"
+                placeholder="recognition-specificity"
+                onChange={(slug) => setDraft({ ...draft, slug })}
+              />
+            </Field>
+
+            <Field label={t('surveysAdmin.field.title')}>
+              <I18nInput value={draft.title} onChange={(title) => setDraft({ ...draft, title })} />
+            </Field>
+
+            <Field label={t('surveysAdmin.field.description')}>
+              <I18nInput
+                multiline
+                value={draft.description}
+                onChange={(description) => setDraft({ ...draft, description })}
+              />
+            </Field>
+
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field label={t('surveysAdmin.field.opens')}>
+                <input
+                  type="date"
+                  value={draft.opensAt}
+                  onChange={(e) => setDraft({ ...draft, opensAt: e.target.value })}
+                  className={cn('field px-3 py-2.5 text-lg', numericFontClass(locale))}
+                />
+              </Field>
+              <Field label={t('surveysAdmin.field.closes')}>
+                <input
+                  type="date"
+                  value={draft.closesAt}
+                  onChange={(e) => setDraft({ ...draft, closesAt: e.target.value })}
+                  className={cn('field px-3 py-2.5 text-lg', numericFontClass(locale))}
+                />
+              </Field>
+            </div>
+
+            <Field label={t('surveysAdmin.field.cadence')}>
+              <Select
+                value={draft.cadence}
+                onChange={(cadence) => setDraft({ ...draft, cadence })}
+                options={CADENCES.map((value) => ({
+                  value,
+                  label: t(`surveysAdmin.cadence.${value}`),
+                }))}
+              />
+            </Field>
+
+            <Field label={t('surveysAdmin.field.floor')} hint={t('surveysAdmin.floorHint')}>
+              <NumberInput
+                value={draft.minResponsesToReveal}
+                min={2}
+                max={1000}
+                onChange={(minResponsesToReveal) =>
+                  setDraft({ ...draft, minResponsesToReveal: minResponsesToReveal ?? 2 })
+                }
+                suffix={t('surveysAdmin.replies')}
+              />
+            </Field>
+
+            <div>
+              <p className="label-section mb-2">{t('surveysAdmin.questions')}</p>
+              <p className="mb-3 max-w-[54ch] text-sm text-muted-2">
+                {t('surveysAdmin.questionsHint')}
+              </p>
+
+              <div className="flex flex-col gap-4">
+                {draft.questions.map((question, index) => (
+                  <div key={index} className="rounded-card border border-line bg-surface p-4">
+                    <div className="mb-2 flex items-center justify-between gap-3">
+                      <span className="label-caps">
+                        {t('surveysAdmin.question', { n: formatNumber(index + 1, locale) })}
+                      </span>
+                      {draft.questions.length > 1 && (
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          onClick={() =>
+                            setDraft({
+                              ...draft,
+                              questions: draft.questions.filter((_, i) => i !== index),
+                            })
+                          }
+                        >
+                          {t('surveysAdmin.removeQuestion')}
+                        </Button>
+                      )}
+                    </div>
+                    <I18nInput
+                      multiline
+                      value={question.prompt}
+                      onChange={(prompt) =>
+                        setDraft({
+                          ...draft,
+                          questions: draft.questions.map((q, i) =>
+                            i === index ? { prompt } : q,
+                          ),
+                        })
+                      }
+                    />
+                  </div>
+                ))}
+              </div>
+
+              <Button
+                className="mt-3"
+                size="sm"
+                onClick={() =>
+                  setDraft({
+                    ...draft,
+                    questions: [...draft.questions, { prompt: { en: '', fa: '' } }],
+                  })
+                }
+              >
+                {t('surveysAdmin.addQuestion')}
+              </Button>
+            </div>
+
+            {!valid && <p className="text-sm text-muted-2">{t('labels.incomplete')}</p>}
+          </>
+        )}
+      </EditorSheet>
+    </div>
+  );
+}
+
+function SurveyRow({
+  survey,
+  busy,
+  showingResults,
+  onToggleResults,
+  onStatus,
+}: {
+  survey: AdminSurveyDto;
+  busy: boolean;
+  showingResults: boolean;
+  onToggleResults: () => void;
+  onStatus: (status: SurveyStatus) => void;
+}) {
+  const { t } = useTranslation();
+  const locale = useLocale();
+
+  return (
+    <ConfigRow
+      title={survey.title[locale] || survey.title.en}
+      badges={<Pill tone={STATUS_TONE[survey.status]}>{t(`surveysAdmin.status.${survey.status}`)}</Pill>}
+      meta={
+        <span className={numericFontClass(locale)}>
+          {t('surveysAdmin.replyCount', {
+            count: survey.responseCount,
+            floor: formatNumber(survey.minResponsesToReveal, locale),
+          })}
+          <span aria-hidden="true"> · </span>
+          {t('surveysAdmin.closesOn', { date: formatDate(survey.closesAt, locale) })}
+        </span>
+      }
+      actions={
+        <>
+          {survey.status === 'DRAFT' && (
+            <Button size="sm" variant="primary" disabled={busy} onClick={() => onStatus('OPEN')}>
+              {t('surveysAdmin.open')}
+            </Button>
+          )}
+          {survey.status === 'OPEN' && (
+            <Button size="sm" variant="danger" disabled={busy} onClick={() => onStatus('CLOSED')}>
+              {t('surveysAdmin.close')}
+            </Button>
+          )}
+          <Button size="sm" onClick={onToggleResults} aria-expanded={showingResults}>
+            {t('surveysAdmin.results')}
+          </Button>
+        </>
+      }
+    />
+  );
+}
+
+/**
+ * Results, or a stated refusal.
+ *
+ * The withheld branch is the one that matters. It reports how many more replies
+ * are needed rather than showing an empty chart, because an admin looking at
+ * blank bars assumes the feature is broken and asks somebody to "just check the
+ * database" — which is exactly the thing the floor exists to prevent.
+ */
+function Results({ surveyId }: { surveyId: string }) {
+  const { t } = useTranslation();
+  const locale = useLocale();
+  const mono = numericFontClass(locale);
+  const { data, isPending } = useSurveyResults(surveyId);
+
+  if (isPending || !data) {
+    return (
+      <div className="mt-4">
+        <FeedSkeleton count={1} />
+      </div>
+    );
+  }
+
+  if (!data.revealed) {
+    return (
+      <div className="mt-4 rounded-card border border-warn-line bg-warn-soft px-5 py-4">
+        <p className="text-md font-semibold text-warn">{t('surveys.withheld')}</p>
+        <p className="mt-1 max-w-[58ch] text-base text-warn">
+          {t('surveysAdmin.needMore', {
+            count: data.required - data.responses,
+            required: formatNumber(data.required, locale),
+          })}
+        </p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="mt-4 card px-5 py-4">
+      <p className="label-section mb-3">{t('surveysAdmin.results')}</p>
+      <div className="flex flex-col gap-5">
+        {data.questions.map((question) => {
+          const total = question.distribution.reduce((sum, d) => sum + d.count, 0) || 1;
+          return (
+            <div key={question.questionId}>
+              <p className="text-md text-ink">{question.prompt[locale] || question.prompt.en}</p>
+              {question.meanBps !== null && (
+                <p className={cn('mt-0.5 text-sm text-muted-2', mono)}>
+                  {t('surveysAdmin.mean', {
+                    value: formatNumber(question.meanBps / 100, locale),
+                  })}
+                </p>
+              )}
+              <div className="mt-2 flex flex-col gap-1.5">
+                {question.distribution.map((bucket) => (
+                  <div key={bucket.value} className="flex items-center gap-2">
+                    <span className={cn('w-16 shrink-0 text-xs text-muted-2', mono)}>
+                      {t(`surveys.scale.${bucket.value}`)}
+                    </span>
+                    <span className="h-2 min-w-0 flex-1 overflow-hidden rounded-[6px] bg-[#eee8e0]">
+                      <span
+                        className="block h-full rounded-[6px] bg-accent"
+                        style={{ inlineSize: `${Math.round((bucket.count / total) * 100)}%` }}
+                      />
+                    </span>
+                    <span className={cn('w-8 shrink-0 text-end text-xs text-muted-2', mono)}>
+                      {formatNumber(bucket.count, locale)}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}

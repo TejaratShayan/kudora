@@ -38,15 +38,15 @@ export function EmptyState({
     <div
       className={cn(
         'flex flex-col items-center gap-4 px-6 py-12 text-center',
-        'rounded-card border border-dashed border-border',
+        'rounded-card border border-dashed border-line',
         className,
       )}
     >
       {visual && <div aria-hidden="true">{visual}</div>}
 
       <div className="flex max-w-[46ch] flex-col gap-2">
-        <h2 className="text-lg font-semibold text-text">{title}</h2>
-        <p className="text-sm leading-relaxed text-text-muted">{body}</p>
+        <h2 className="text-lg font-semibold text-ink">{title}</h2>
+        <p className="text-sm leading-relaxed text-muted">{body}</p>
       </div>
 
       {(actionLabel || secondaryLabel) && (

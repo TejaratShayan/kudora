@@ -1,184 +1,220 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { AnimatePresence } from 'motion/react';
+import { useEffect, useRef, useState } from 'react';
+import { Link, useLocation } from 'react-router';
 import { useTranslation } from 'react-i18next';
 
 import { cn } from '@/lib/cn';
-import { Button } from '@/components/primitives/Button';
+import { useLocale } from '@/stores/ui';
+import { formatKudos, numericFontClass } from '@/lib/format';
+import { Button, linkButtonClass } from '@/components/primitives/Button';
+import { PageHeader } from '@/components/primitives/PageHeader';
 import { EmptyState } from '@/components/primitives/EmptyState';
 import { FeedSkeleton } from '@/components/primitives/Skeleton';
-import { FeedCard } from '@/components/feed/FeedCard';
-import { LoadFailed } from '@/app/ErrorBoundary';
-import { useFeed, useMe, useTags, useToggleReaction } from '@/data/queries';
-import { useLocale, useUiStore } from '@/stores/ui';
-import { formatKudos } from '@/lib/format';
-import { useOnScreen } from '@/lib/hooks';
+import {
+  BoardDirection,
+  LedgerDirection,
+  NotesDirection,
+  type WallDirection,
+} from '@/components/feed/directions';
+import { useFeed, useMe, useModeration, useToggleReaction } from '@/data/queries';
+import { EmojiRain } from '@/components/EmojiRain';
+import { api } from '@/data/client';
+import type { EmojiBurstDto } from '@/data/types';
 import type { FeedQuery } from '@/data/types';
 
-import { LeftRail } from './LeftRail';
-import { NudgesRail } from './NudgesRail';
+const FILTERS = [
+  { key: 'all', scope: 'company' },
+  { key: 'team', scope: 'team' },
+  { key: 'me', scope: 'mentions' },
+] as const satisfies readonly { key: string; scope: FeedQuery['scope'] }[];
 
-type Density = 'feed' | 'mosaic';
+const DIRECTIONS: WallDirection[] = ['notes', 'ledger', 'board'];
 
 /**
- * Wall of Gratitude (`/`) — the app's home and the only screen most employees
- * will ever open.
+ * The Wall — the shared feed of everything being appreciated across the company.
  *
- * Three columns at desktop width (DESIGN.md §4): a persistent left rail with the
- * ambient Coin Column and the filters, the feed centre-right, and nudges on the
- * far side. Below `lg` the rails collapse and the feed becomes the page, which
- * is the correct priority on a phone: the wallet is one tap away in the header,
- * the messages are why you came.
- *
- * "Feed" and "Mosaic" are the same data at two densities, not two components —
- * the mosaic is the feed card in a narrower column, so nothing about the
- * message's typography changes between them.
+ * It serves two panels. In the employee panel it is the landing screen and
+ * carries the nudge banner, the give button and the cheer control; in the HR
+ * panel it is read-only, because HR reads the wall to understand the company and
+ * has no business cheering from a moderation seat. The difference is decided
+ * once, here, from the URL — not by a prop threaded through five components.
  */
 export default function WallPage() {
   const { t } = useTranslation();
-  const locale = useLocale();
-  const openComposer = useUiStore((s) => s.openComposer);
+  const location = useLocation();
 
-  const [scope, setScope] = useState<FeedQuery['scope']>('company');
-  const [tagSlugs, setTagSlugs] = useState<string[]>([]);
-  const [density, setDensity] = useState<Density>('feed');
+  const readOnly = location.pathname.startsWith('/hr');
 
-  const query = useMemo<FeedQuery>(() => ({ scope, tagSlugs }), [scope, tagSlugs]);
+  const [filter, setFilter] = useState<(typeof FILTERS)[number]['key']>('all');
+  const [direction, setDirection] = useState<WallDirection>('notes');
 
-  const { data: me } = useMe();
-  const { data: tags } = useTags();
-  const feed = useFeed(query);
-  const toggleReaction = useToggleReaction();
-
-  // Infinite scroll. In an effect, never during render — fetching in render is
-  // how you get two pages appended for one intersection under StrictMode.
-  const sentinelRef = useRef<HTMLDivElement>(null);
-  const sentinelVisible = useOnScreen(sentinelRef, '400px');
-  useEffect(() => {
-    if (sentinelVisible && feed.hasNextPage && !feed.isFetchingNextPage) {
-      void feed.fetchNextPage();
-    }
-  }, [sentinelVisible, feed]);
+  const scope = FILTERS.find((f) => f.key === filter)?.scope ?? 'company';
+  const feed = useFeed({ scope });
+  const me = useMe();
+  const cheer = useToggleReaction();
 
   const items = feed.data?.pages.flatMap((page) => page.items) ?? [];
-  const filtered = tagSlugs.length > 0 || scope !== 'company';
+
+  /**
+   * Servatjoo mode: whatever people threw at you since you last looked, claimed
+   * once and rained once.
+   *
+   * Claimed HERE rather than in the shell because the wall is where the design
+   * says it lands, and because a burst that fires over the café counter or the
+   * settings screen is a burst somebody sees while doing something else.
+   */
+  const moderation = useModeration();
+  const [bursts, setBursts] = useState<EmojiBurstDto[]>([]);
+
+  /**
+   * Guarded by a ref, and the result is NEVER discarded. Both halves matter.
+   *
+   * Claiming is a DESTRUCTIVE READ: the server hands the bursts over and forgets
+   * them. The usual `let cancelled = false` cleanup pattern is therefore exactly
+   * wrong here — it throws away a result that no longer exists anywhere else.
+   *
+   * That is not theoretical. React's StrictMode double-invokes effects in
+   * DEVELOPMENT builds only: the first pass claimed the queue, its cleanup set
+   * `cancelled`, the result was dropped, and the second pass claimed an
+   * already-empty queue. The emoji were consumed and never shown — but only
+   * under `pnpm dev`. A production build has no double-invoke, so the same code
+   * worked when built and failed when developed, which is why testing the
+   * preview build missed it entirely.
+   *
+   * The ref makes the claim happen at most once per mount; dropping the
+   * cancellation flag makes a late resolve still land. Setting state after
+   * unmount is a no-op in React 18+, so there is nothing to guard against.
+   */
+  const claimed = useRef(false);
+
+  useEffect(() => {
+    if (readOnly || moderation.data?.servatjooEnabled !== true) return;
+    if (claimed.current) return;
+    claimed.current = true;
+
+    void api.claimEmojiBursts().then((incoming) => {
+      if (incoming.length > 0) setBursts(incoming);
+    });
+    // Runs once per mount of the wall, which is once per visit.
+  }, [readOnly, moderation.data?.servatjooEnabled]);
+  const profileBase = readOnly ? undefined : '/app/people';
+
+  const directionProps = {
+    items,
+    ...(profileBase !== undefined ? { profileBase } : {}),
+    ...(readOnly
+      ? {}
+      : {
+          onCheer: (item: { id: string }) =>
+            cheer.mutate({ recognitionId: item.id, emoji: '👏' }),
+        }),
+  };
 
   return (
-    <div className="mx-auto grid max-w-[1440px] grid-cols-1 gap-6 px-3 py-6 sm:px-5 lg:grid-cols-[220px_minmax(0,1fr)] xl:grid-cols-[220px_minmax(0,1fr)_260px]">
-      <LeftRail
-        scope={scope}
-        onScopeChange={setScope}
-        tags={tags ?? []}
-        selectedTagSlugs={tagSlugs}
-        onToggleTag={(slug) =>
-          setTagSlugs((current) =>
-            current.includes(slug) ? current.filter((s) => s !== slug) : [...current, slug],
+    <div className="page-shell screen-enter max-w-4xl">
+      <EmojiRain bursts={bursts} onDone={() => setBursts([])} />
+      {!readOnly && me.data && me.data.wallet.givingBalance > 0 && (
+        <NudgeBanner amount={me.data.wallet.givingBalance} />
+      )}
+
+      <PageHeader
+        size="lg"
+        title={t('wall.title')}
+        subtitle={t('wall.subtitle')}
+        action={
+          readOnly ? null : (
+            <Link to="/app/give" className={linkButtonClass('primary', 'md')}>
+              {t('wall.give')}
+            </Link>
           )
         }
       />
 
-      <section aria-label={t('a11y.feedRegion')} className="min-w-0">
-        <div className="mb-4 flex items-center justify-between gap-3">
-          <h1 className="text-xl font-semibold text-text">{t('feed.title')}</h1>
+      <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-b border-line-2 pb-3.5">
+        <div className="flex flex-wrap gap-2">
+          {FILTERS.map((option) => (
+            <button
+              key={option.key}
+              type="button"
+              aria-pressed={filter === option.key}
+              onClick={() => setFilter(option.key)}
+              className={cn(
+                'pressable rounded-bar border px-3 py-1.5 text-sm font-semibold',
+                filter === option.key
+                  ? 'border-accent-strong bg-accent-strong text-on-accent'
+                  : 'border-line-input bg-surface text-[#5c554e] hover:border-accent',
+              )}
+            >
+              {t(`wall.filter.${option.key}`)}
+            </button>
+          ))}
+        </div>
 
-          <div
-            role="tablist"
-            aria-label={t('feed.title')}
-            className="inline-flex rounded-chip border border-border p-0.5"
-          >
-            {(['feed', 'mosaic'] as const).map((value) => (
+        <div className="flex items-center gap-2.5">
+          <span className="hidden text-xs font-semibold tracking-[0.04em] text-muted-3 sm:inline">
+            {t('wall.direction')}
+          </span>
+          <div className="seg-track" role="group" aria-label={t('wall.direction')}>
+            {DIRECTIONS.map((value) => (
               <button
                 key={value}
-                role="tab"
-                aria-selected={density === value}
-                onClick={() => setDensity(value)}
-                className={cn(
-                  'rounded-chip px-3 py-1.5 text-sm transition-colors',
-                  density === value
-                    ? 'bg-sunken font-medium text-text'
-                    : 'text-text-muted hover:text-text',
-                )}
+                type="button"
+                aria-pressed={direction === value}
+                onClick={() => setDirection(value)}
+                className="seg-item"
               >
-                {t(value === 'feed' ? 'feed.tabFeed' : 'feed.tabMosaic')}
+                {t(`wall.directionName.${value}`)}
               </button>
             ))}
           </div>
         </div>
+      </div>
 
-        {feed.isPending && <FeedSkeleton count={4} />}
-
-        {feed.isError && <LoadFailed onRetry={() => void feed.refetch()} />}
-
-        {feed.isSuccess && items.length === 0 && (
-          <EmptyState
-            title={t(filtered ? 'feed.emptyFilteredTitle' : 'feed.emptyTitle')}
-            body={
-              filtered
-                ? t('feed.emptyFilteredBody')
-                : t('feed.emptyBody', {
-                    amount: formatKudos(me?.wallet.givingBalance ?? 0, locale),
-                  })
-            }
-            actionLabel={t(filtered ? 'feed.emptyFilteredAction' : 'feed.emptyAction')}
-            onAction={() => {
-              if (filtered) {
-                setTagSlugs([]);
-                setScope('company');
-              } else {
-                openComposer();
-              }
-            }}
-          />
+      <div className="mt-5">
+        {feed.isPending ? (
+          <FeedSkeleton count={4} />
+        ) : items.length === 0 ? (
+          <EmptyState title={t('wall.emptyTitle')} body={t('wall.emptyBody')} />
+        ) : direction === 'notes' ? (
+          <NotesDirection {...directionProps} />
+        ) : direction === 'ledger' ? (
+          <LedgerDirection {...directionProps} />
+        ) : (
+          <BoardDirection {...directionProps} />
         )}
+      </div>
 
-        {feed.isSuccess && items.length > 0 && (
-          <div
-            className={cn(
-              density === 'mosaic'
-                ? 'columns-1 gap-4 [&>*]:mb-4 md:columns-2 xl:columns-2'
-                : 'flex flex-col gap-4',
-            )}
-          >
-            <AnimatePresence initial={false} mode="popLayout">
-              {items.map((item, index) => (
-                <div key={item.id} className={density === 'mosaic' ? 'break-inside-avoid' : ''}>
-                  <FeedCard
-                    recognition={item}
-                    index={index}
-                    onReact={(recognitionId, emoji) =>
-                      toggleReaction.mutate({ recognitionId, emoji })
-                    }
-                  />
-                </div>
-              ))}
-            </AnimatePresence>
-          </div>
-        )}
+      {feed.hasNextPage && (
+        <div className="mt-5 flex justify-center">
+          <Button onClick={() => void feed.fetchNextPage()} busy={feed.isFetchingNextPage}>
+            {t('common.loadMore')}
+          </Button>
+        </div>
+      )}
+    </div>
+  );
+}
 
-        <div ref={sentinelRef} className="h-8" aria-hidden="true" />
+/**
+ * The nudge, shown only while there is allowance left to give.
+ *
+ * It says "expires — it cannot be kept" rather than "don't forget", because the
+ * fact people get wrong is not that they forgot: it is that they believe unspent
+ * allowance is theirs. This is the one banner in the app, and it disappears the
+ * moment the balance hits zero.
+ */
+function NudgeBanner({ amount }: { amount: number }) {
+  const { t } = useTranslation();
+  const locale = useLocale();
 
-        {feed.isFetchingNextPage && <FeedSkeleton count={1} />}
-
-        {feed.isSuccess && !feed.hasNextPage && items.length > 0 && (
-          <p className="py-6 text-center text-sm text-text-faint">{t('feed.endOfFeed')}</p>
-        )}
-
-        {/* The observer handles the common case; the button is the accessible
-            and no-JS-scroll path, not a decoration. */}
-        {feed.hasNextPage && (
-          <div className="flex justify-center py-2">
-            <Button
-              variant="ghost"
-              size="sm"
-              busy={feed.isFetchingNextPage}
-              onClick={() => void feed.fetchNextPage()}
-            >
-              {t('feed.loadMore')}
-            </Button>
-          </div>
-        )}
-      </section>
-
-      <NudgesRail />
+  return (
+    <div className="mb-5 flex flex-wrap items-center gap-3.5 rounded-panel border border-warn-line bg-warn-soft px-4.5 py-3.5">
+      <span className={cn('text-2xl font-semibold text-warn', numericFontClass(locale))}>
+        <bdi>{formatKudos(amount, locale)}</bdi>
+      </span>
+      <p className="min-w-0 flex-1 text-base leading-[1.5] text-warn">{t('wall.nudge')}</p>
+      <Link to="/app/give" className={linkButtonClass('warn', 'sm')}>
+        {t('wall.give')}
+      </Link>
     </div>
   );
 }

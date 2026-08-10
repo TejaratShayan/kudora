@@ -138,7 +138,7 @@ const slug = z
 const hexColour = z
   .string()
   .trim()
-  .regex(/^#[0-9A-Fa-f]{6}$/, 'A six-digit hex colour like #F2A93B');
+  .regex(/^#[0-9A-Fa-f]{6}$/, 'A six-digit hex colour like #F5A524');
 
 /**
  * Basis points, mirroring the CHECK constraint added with this migration.

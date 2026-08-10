@@ -75,7 +75,11 @@ export function Popover({ trigger, children, label, align = 'end', className }: 
             exit={reduced ? { opacity: 0 } : { opacity: 0, y: -4, scale: 0.98 }}
             transition={{ duration: reduced ? 0 : 0.18, ease: [0.16, 1, 0.3, 1] }}
             className={cn(
-              'bg-surface border-border elevated-sheet absolute top-[calc(100%+8px)] z-40 rounded-card border p-3',
+              // Glass, like every other surface that floats (§8). A popover is
+              // the smallest one, so it is also the one where the tint floor
+              // matters most: the panel is only ~200px wide and whatever it
+              // lands on is entirely out of its control.
+              'glass absolute top-[calc(100%+8px)] z-40 rounded-card p-3',
               align === 'end' ? 'end-0' : 'start-0',
               className,
             )}

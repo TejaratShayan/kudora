@@ -44,14 +44,20 @@ describe('resources', () => {
 describe('numerals follow the locale', () => {
   it('renders Persian digits for fa', () => {
     initI18n('fa');
-    expect(i18n.t('coins.remaining', { count: 14 })).toContain('۱۴');
     expect(i18n.t('wallet.daysLeft', { count: 6 })).toContain('۶');
-    expect(i18n.t('composer.messageCounter', { used: 124, max: 500 })).toBe('۱۲۴/۵۰۰');
+    expect(i18n.t('surveys.threshold', { count: 12 })).toContain('۱۲');
+    expect(i18n.t('catalogue.inStock', { count: 40 })).toContain('۴۰');
   });
 
-  it('renders Latin digits for en', async () => {
+  it('renders Latin digits for en, and pluralises', async () => {
     await i18n.changeLanguage('en');
-    expect(i18n.t('coins.remaining', { count: 14 })).toBe('14 coins left');
-    expect(i18n.t('coins.remaining', { count: 1 })).toBe('1 coin left');
+    expect(i18n.t('wallet.daysLeft', { count: 14 })).toBe('14 days left');
+    /**
+     * The singular form is the reason every countable string carries both `_one`
+     * and `_other`. Persian's CLDR plural rules differ from English's, so a
+     * hand-written "{{count}} days" would read wrong in exactly one language and
+     * nobody would notice which.
+     */
+    expect(i18n.t('wallet.daysLeft', { count: 1 })).toBe('1 day left');
   });
 });

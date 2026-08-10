@@ -1,10 +1,11 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { I18nextProvider } from 'react-i18next';
 import { MotionConfig } from 'motion/react';
 
-import { initI18n } from '@/i18n';
+import { initI18n, setPlayfulPersian } from '@/i18n';
 import { applyDocumentChrome, useUiStore } from '@/stores/ui';
+import { useSessionStore } from '@/stores/session';
 import { usePrefersReducedMotion } from '@/lib/hooks';
 
 function makeQueryClient(): QueryClient {
@@ -41,6 +42,37 @@ export function Providers({ children }: { children: ReactNode }) {
   useEffect(() => {
     applyDocumentChrome(theme, locale);
   }, [theme, locale]);
+
+  /**
+   * The playful Persian overlay, driven by the admin toggle.
+   *
+   * Read through the query client rather than a hook so this stays outside the
+   * render path of every screen — the tone is a property of the whole app, and
+   * it changes about once a quarter.
+   */
+  const playful = useUiStore((s) => s.playfulPersian);
+  useEffect(() => {
+    setPlayfulPersian(playful && locale === 'fa');
+  }, [playful, locale]);
+
+  /**
+   * The one session restore, fired before any route renders.
+   *
+   * It lives here rather than on `/` because most sessions do not start at `/` —
+   * people bookmark the wall and the reward queue — and every one of those has to
+   * get its refresh cookie exchanged too. Guarded on `restoring` so React 19's
+   * StrictMode double-invoke does not send two, which would rotate the refresh
+   * token twice and have the API revoke the family as replay.
+   */
+  const restore = useSessionStore((s) => s.restore);
+  const restoring = useSessionStore((s) => s.restoring);
+  const started = useRef(false);
+
+  useEffect(() => {
+    if (!restoring || started.current) return;
+    started.current = true;
+    void restore();
+  }, [restoring, restore]);
 
   return (
     <QueryClientProvider client={queryClient}>

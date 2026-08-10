@@ -6,7 +6,7 @@ import { create } from 'zustand';
 import { cn } from '@/lib/cn';
 import { usePrefersReducedMotion } from '@/lib/hooks';
 
-export type ToastTone = 'neutral' | 'earned' | 'giving' | 'people';
+export type ToastTone = 'neutral' | 'accent' | 'warn' | 'danger';
 
 export interface Toast {
   id: string;
@@ -47,10 +47,10 @@ export const toast = (
 ): string => useToastStore.getState().push({ message, ...options });
 
 const TONE_BAR: Record<ToastTone, string> = {
-  neutral: 'bg-plum-2',
-  earned: 'bg-jade',
-  giving: 'bg-marigold',
-  people: 'bg-blush',
+  neutral: 'bg-muted-3',
+  accent: 'bg-accent',
+  warn: 'bg-warn',
+  danger: 'bg-danger',
 };
 
 function ToastRow({ item }: { item: Toast }) {
@@ -71,10 +71,19 @@ function ToastRow({ item }: { item: Toast }) {
       animate={{ opacity: 1, y: 0, scale: 1 }}
       exit={reduced ? { opacity: 0 } : { opacity: 0, y: 8, scale: 0.98 }}
       transition={{ duration: reduced ? 0 : 0.24, ease: [0.16, 1, 0.3, 1] }}
-      className="bg-surface border-border elevated-sheet pointer-events-auto flex w-[min(92vw,26rem)] items-center gap-3 overflow-hidden rounded-card border ps-0 pe-3 py-3"
+      /**
+       * Ink on paper-white text, and the inverse of everything else on screen.
+       * A toast has to be findable the instant it appears without stealing focus
+       * — it never does — and inverting is the one move that reads as "this is
+       * not part of the page" without needing a shadow or an animation to say so.
+       */
+      className="pointer-events-auto flex w-[min(92vw,26rem)] items-center gap-3 overflow-hidden rounded-control bg-ink py-3 ps-0 pe-3 shadow-toast"
     >
-      <span className={cn('h-8 w-1 shrink-0 rounded-e-chip', TONE_BAR[item.tone])} aria-hidden="true" />
-      <p className="min-w-0 flex-1 text-sm text-text">{item.message}</p>
+      <span
+        className={cn('h-8 w-1 shrink-0 rounded-e-pill', TONE_BAR[item.tone])}
+        aria-hidden="true"
+      />
+      <p className="min-w-0 flex-1 text-md font-medium text-bg">{item.message}</p>
       {item.action && (
         <button
           type="button"
@@ -82,7 +91,7 @@ function ToastRow({ item }: { item: Toast }) {
             item.action?.onPress();
             dismiss(item.id);
           }}
-          className="shrink-0 rounded-chip px-2 py-1 text-sm font-medium text-giving hover:bg-sunken"
+          className="shrink-0 rounded-lg px-2 py-1 text-md font-semibold text-bg underline underline-offset-2 hover:bg-white/10"
         >
           {item.action.label}
         </button>

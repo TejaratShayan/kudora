@@ -49,11 +49,18 @@ export function formatPercent(value: number, locale: Locale): string {
 }
 
 /**
- * The numeric FACE. Latin -> IBM Plex Mono. Persian -> the body family with
- * tabular figures, because Plex Mono cannot render ۰-۹.
+ * The numeric FACE. Latin -> JetBrains Mono. Persian -> whatever the tree is
+ * already set in (Vazirmatn), with tabular figures.
+ *
+ * The Persian branch deliberately sets NO family. JetBrains Mono contains no
+ * Persian digits, so naming a family here would have to name Vazirmatn — and
+ * `--font-body` is Figtree, so `font-body` would silently render every Persian
+ * balance in the Latin face and fall back to the OS for the digits. Inheriting
+ * is the only correct answer, because `html[lang=fa]` has already made the whole
+ * tree Vazirmatn.
  */
 export function numericFontClass(locale: Locale): string {
-  return locale === 'fa' ? 'font-body tabular' : 'font-numeric tabular';
+  return locale === 'fa' ? 'tabular' : 'font-numeric tabular';
 }
 
 const rtfCache = new Map<Locale, Intl.RelativeTimeFormat>();

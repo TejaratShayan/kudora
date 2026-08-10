@@ -1,8 +1,8 @@
 /**
  * Generates `src/styles/theme.generated.css` from the design tokens.
  *
- * Why a generator instead of a hand-written `@theme` block: DESIGN.md says
- * nothing in the UI may hardcode a colour, radius, duration or font size, and
+ * Why a generator instead of a hand-written `@theme` block: nothing in the UI
+ * may hardcode a colour, radius, duration or font size, and
  * `packages/shared/src/design-tokens.ts` says the Tailwind theme is generated
  * from it so "a token added here becomes a utility class without further
  * wiring". A hand-copied CSS block would be a second source of truth that
@@ -21,21 +21,28 @@ import { dirname, resolve } from 'node:path';
 
 import {
   palette,
-  paletteInk,
+  onAccent,
   typography,
   typeScale,
   radii,
   spacing,
   motion,
-  coinColumn,
   messageLayout,
+  voucherCode,
+  avatarTints,
 } from '@kudora/shared';
 
-import { semantic, avatarHues, extraMotion } from '../src/theme/local-tokens.ts';
+import {
+  shadow,
+  focusRing,
+  semantic,
+  tagVars,
+  avatarVars,
+} from '../src/theme/local-tokens.ts';
 
 const OUT = resolve(dirname(fileURLToPath(import.meta.url)), '../src/styles/theme.generated.css');
 
-/** `plum2` -> `plum-2`, `marigoldInk` -> `marigold-ink`. */
+/** `surfaceAlt` -> `surface-alt`, `muted2` -> `muted-2`, `lineInput` -> `line-input`. */
 const kebab = (key: string): string =>
   key
     .replace(/([a-z])([A-Z])/g, '$1-$2')
@@ -58,49 +65,48 @@ push(
   ' * below. If a value is not here, it is not allowed in a component.',
   ' */',
   '',
-  '/*',
-  ' * Dark mode is an explicit attribute on <html>, not a media query alone, because',
-  ' * DESIGN.md §1 makes dark mode a designed scheme the user can choose (and TV mode',
-  ' * defaults to). The media query is the fallback when no choice has been made.',
-  ' */',
-  "@custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));",
-  '',
   '@theme {',
 );
 
-section('Palette — hue lives in @kudora/shared, nowhere else');
+section('Palette. The handoff names are already semantic, so there is no second layer.');
 for (const [key, hex] of Object.entries(palette)) push(`  --color-${kebab(key)}: ${hex};`);
 blank();
 
-section('Text-safe accent variants. On light surfaces, accents as TEXT use these.');
-for (const [key, hex] of Object.entries(paletteInk)) push(`  --color-${kebab(key)}: ${hex};`);
+section('HARD RULE: white on accent is 4.55 and passes; ink on accent is 3.2 and does not.');
+section('`text-on-accent` is the ONLY permitted text colour on an accent fill.');
+push(`  --color-on-accent: ${onAccent};`);
 blank();
 
-section('HARD RULE: white on marigold is 3.77 and fails AA. ink on marigold is 9.38.');
-section('`text-on-marigold` is the ONLY permitted text colour on a marigold fill.');
-push(`  --color-on-marigold: var(--color-ink);`);
+section('Non-hue semantics.');
+for (const [key, value] of Object.entries(semantic)) push(`  --color-${kebab(key)}: ${value};`);
+push(`  --color-focus: ${focusRing.color};`);
+push(`  --shadow-focus: ${focusRing.glow};`);
 blank();
 
-section('Typography. One body family for both scripts — see DESIGN.md §2.');
-push(`  --font-display: ${typography.display};`);
+section('Shadows. A paper design: the hairline does the work, these finish the job.');
+for (const [key, value] of Object.entries(shadow)) push(`  --shadow-${kebab(key)}: ${value};`);
+blank();
+
+section('Typography. Latin and Persian are separate faces, swapped on <html lang>.');
 push(`  --font-body: ${typography.body};`);
+push(`  --font-body-fa: ${typography.bodyFa};`);
 push(`  --font-numeric: ${typography.numeric};`);
 push(`  --default-font-family: var(--font-body);`);
 blank();
 
-section(`Type scale, base 16, ratio ~1.2. Display face starts at 2xl.`);
+section('Type scale — the sizes the design was actually drawn at. Nothing below 10.5px.');
 for (const [key, [size, leading]] of Object.entries(typeScale)) {
   push(`  --text-${key}: ${size}px;`);
   push(`  --text-${key}--line-height: ${leading}px;`);
 }
 blank();
 
-section('The message is the product: base/26, max 68ch, never below 4 lines.');
+section('The message is the product: 18/28, max 68ch, never fewer than 3 lines reserved.');
 push(`  --message-max-width: ${messageLayout.maxWidthCh}ch;`);
 push(`  --message-min-lines: ${messageLayout.minVisibleLines};`);
 blank();
 
-section('Radii');
+section('Radii, named for what they wrap.');
 for (const [key, value] of Object.entries(radii)) push(`  --radius-${kebab(key)}: ${value}px;`);
 blank();
 
@@ -108,85 +114,54 @@ section(`Spacing rhythm — Tailwind's spacing multiplier.`);
 push(`  --spacing: ${spacing.unit}px;`);
 blank();
 
-section('Motion. Springs are consumed from TS by `motion`; these are the CSS half.');
-push(`  --ease-kudora: ${motion.easeOut.curve};`);
-push(`  --duration-kudora: ${motion.easeOut.durationMs}ms;`);
+section('Motion. Short, and every entry is a state change made legible.');
+push(`  --ease-kudora: ${motion.ease};`);
+push(`  --duration-enter: ${motion.enterMs}ms;`);
+push(`  --duration-hover: ${motion.hoverMs}ms;`);
+push(`  --duration-progress: ${motion.progressMs}ms;`);
+push(`  --duration-toast: ${motion.toastMs}ms;`);
+push(`  --duration-spin: ${motion.spinMs}ms;`);
+push(`  --duration-press: ${motion.pressMs}ms;`);
 push(`  --duration-count-up: ${motion.countUpMs}ms;`);
-push(`  --duration-coin-flight: ${motion.coinFlightMs}ms;`);
-push(`  --duration-specular: ${coinColumn.specularLoopMs}ms;`);
-push(`  --duration-overdraft: ${extraMotion.overdraftShakeMs}ms;`);
-push(`  --duration-insert-marker: ${extraMotion.insertMarkerMs}ms;`);
-push(`  --duration-dissolve: ${extraMotion.dissolveMs}ms;`);
-push(`  --stagger-list: ${motion.staggerListMs}ms;`);
 blank();
 
-section('The signature element.');
-push(`  --coin-denomination: ${coinColumn.denomination};`);
-push(`  --coin-count-default: ${coinColumn.coinCount};`);
+section('The café voucher.');
+push(`  --qr-modules: ${voucherCode.qrModules};`);
+push(`  --qr-size: ${voucherCode.qrSizePx}px;`);
 push('}');
 blank();
 
-/* ── Runtime scheme layer ─────────────────────────────────────────────────── */
+/* ── Runtime layer ────────────────────────────────────────────────────────── */
 
-const schemeBlock = (which: 'light' | 'dark'): string[] =>
-  Object.entries(semantic[which]).map(([key, value]) => `  --k-${kebab(key)}: ${value};`);
-
-const hueBlock = (): string[] =>
-  avatarHues.map((value, i) => `  --k-avatar-hue-${i}: ${value};`);
-
+/**
+ * One scheme, declared explicitly.
+ *
+ * The handoff is a single light design and says its colours are final. There is
+ * no dark palette in it, so there is none here — inventing one would be shipping
+ * a scheme nobody approved. `color-scheme: light` is set so the browser stops
+ * darkening form controls and scrollbars under an OS preference this page cannot
+ * honour, which is the one visible way a light-only app gets that wrong.
+ */
 push(
   '/*',
-  ' * Two designed schemes, not one inverted. Light: paper canvas, white cards, warm',
-  ' * plum-tinted shadows, accents at *-ink strength for text. Dark: ink canvas, plum',
-  ' * cards, NO shadows at all — elevation is a 1px rgba(255,255,255,.06) inner top',
-  ' * border — and accents at full chroma.',
+  ' * Indexed colour SETS: looked up at runtime by tag slug and by avatar hash, so',
+  ' * no hex is ever carried through a prop.',
   ' */',
   ':root {',
   '  color-scheme: light;',
-  ...schemeBlock('light'),
-  '',
-  '  /* Initials avatars are the normal case (only 11% of the directory has a photo). */',
-  ...hueBlock(),
-  `  --k-avatar-hue-count: ${avatarHues.length};`,
+  ...tagVars(),
+  ...avatarVars(),
+  `  --k-avatar-count: ${avatarTints.length};`,
   '}',
   '',
-  "/* Explicit user choice wins over the OS. */",
-  ":root[data-theme='dark'] {",
-  '  color-scheme: dark;',
-  ...schemeBlock('dark'),
-  '}',
-  '',
-  '@media (prefers-color-scheme: dark) {',
-  "  :root:not([data-theme='light']):not([data-theme='dark']) {",
-  '    color-scheme: dark;',
-  ...schemeBlock('dark').map((l) => `  ${l}`),
-  '  }',
-  '}',
-  '',
-  '/*',
-  ' * `inline` so utilities emit `var(--k-*)` rather than the resolved value —',
-  ' * that is what lets one attribute flip on <html> restyle the whole app.',
-  ' */',
-  '@theme inline {',
 );
-
-for (const key of Object.keys(semantic.light)) {
-  const name = kebab(key);
-  if (name.startsWith('shadow-')) push(`  --${name}: var(--k-${name});`);
-  else if (name === 'elevation-border') push(`  --color-elevation-border: var(--k-${name});`);
-  else push(`  --color-${name}: var(--k-${name});`);
-}
-avatarHues.forEach((_, i) => push(`  --color-avatar-${i}: var(--k-avatar-hue-${i});`));
-push('}', '');
 
 const css = lines.join('\n');
 
 if (process.argv.includes('--check')) {
   const current = existsSync(OUT) ? readFileSync(OUT, 'utf8') : '';
   if (current !== css) {
-    console.error(
-      'theme.generated.css is stale. Run `pnpm --filter @kudora/web theme:gen`.',
-    );
+    console.error('theme.generated.css is stale. Run `pnpm --filter @kudora/web theme:gen`.');
     process.exit(1);
   }
   console.log('theme.generated.css is up to date.');

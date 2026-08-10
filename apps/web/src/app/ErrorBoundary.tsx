@@ -58,7 +58,7 @@ export function ErrorScreen({ error, onRetry }: ErrorScreenProps) {
   const navigate = useNavigate();
 
   return (
-    <div className="mx-auto max-w-2xl px-4 py-16">
+    <div className="page-shell max-w-2xl">
       <EmptyState
         title={t('errors.boundaryTitle')}
         body={t('errors.boundaryBody')}
@@ -71,11 +71,11 @@ export function ErrorScreen({ error, onRetry }: ErrorScreenProps) {
         }}
       />
 
-      <details className="mt-6 rounded-card border border-border bg-sunken p-4">
-        <summary className="cursor-pointer text-sm text-text-muted">
+      <details className="mt-6 rounded-card border border-line bg-surface-alt p-4">
+        <summary className="cursor-pointer text-sm text-muted">
           {t('errors.boundaryDetails')}
         </summary>
-        <pre className="mt-3 overflow-x-auto text-xs whitespace-pre-wrap text-text-faint">
+        <pre className="mt-3 overflow-x-auto text-xs whitespace-pre-wrap text-muted-3">
           {error.stack ?? error.message}
         </pre>
       </details>
@@ -95,7 +95,7 @@ export function RouteErrorElement() {
 
   if (isRouteErrorResponse(error) && error.status === 404) {
     return (
-      <div className="mx-auto max-w-2xl px-4 py-16">
+      <div className="page-shell max-w-2xl">
         <EmptyState
           title={t('errors.notFoundTitle')}
           body={t('errors.notFoundBody')}
@@ -118,9 +118,9 @@ export function RouteErrorElement() {
 export function LoadFailed({ onRetry }: { onRetry: () => void }) {
   const { t } = useTranslation();
   return (
-    <div className="rounded-card border border-dashed border-border p-8 text-center">
-      <p className="text-sm font-medium text-text">{t('errors.loadFailed')}</p>
-      <p className="mt-1 text-sm text-text-muted">{t('errors.loadFailedBody')}</p>
+    <div className="rounded-card border border-dashed border-line p-8 text-center">
+      <p className="text-sm font-medium text-ink">{t('errors.loadFailed')}</p>
+      <p className="mt-1 text-sm text-muted">{t('errors.loadFailedBody')}</p>
       <Button variant="secondary" size="sm" className="mt-4" onClick={onRetry}>
         {t('common.retry')}
       </Button>

@@ -8,10 +8,22 @@ import type {
   AllowanceBundle,
   AllowanceOverrideDto,
   AllowancePreview,
+  AllowanceRuleDto,
+  AdminSurveyDto,
+  AuthSession,
+  CreateAllowanceRuleInput,
+  CreateRewardInput,
+  CreateSurveyInput,
+  CreateTagInput,
+  CreateVendorInput,
+  DepartmentSummary,
+  EmojiBurstDto,
+  ModerationConfig,
   CelebrationsBundle,
   CreateRecognitionInput,
   FeedQuery,
   LeaderboardRow,
+  LoginInput,
   MeBundle,
   MyRedemptionDto,
   NotificationDto,
@@ -23,12 +35,18 @@ import type {
   RequestRedemptionResult,
   RewardDto,
   SettingsBundle,
+  SurveyAnswerInput,
+  SurveyDto,
+  SurveyResults,
+  SurveyStatus,
   TagDto,
+  UpdateAllowanceRuleInput,
   UpdateRewardInput,
   UpdateTagInput,
   UpdateVendorInput,
   UserSummary,
   VendorDto,
+  VoucherLookup,
 } from './types';
 import { mockClient } from './mock/client';
 import { httpClient } from './http/client';
@@ -45,6 +63,20 @@ import { httpClient } from './http/client';
  * HTTP.
  */
 export interface KudoraApi {
+  /**
+   * Sign in against the directory. Sets the refresh cookie server-side and
+   * returns the access token in the body; the caller stores it in memory only.
+   */
+  login(input: LoginInput): Promise<AuthSession>;
+  /** Revokes this device's session. Safe to call when already signed out. */
+  logout(): Promise<void>;
+  /**
+   * Restore a session after a reload, using the refresh cookie the page cannot
+   * read. Resolves to `null` when there is nothing to restore — which is the
+   * normal answer for a first visit, not an error.
+   */
+  restoreSession(): Promise<AuthSession | null>;
+
   /** Everything the shell needs on first paint. */
   getMe(): Promise<MeBundle>;
 
@@ -70,6 +102,20 @@ export interface KudoraApi {
   /** Suppliers the storefront can be filtered by. */
   getVendors(): Promise<VendorDto[]>;
 
+  /** Surveys I can answer now, with whether I already have. */
+  getOpenSurveys(): Promise<SurveyDto[]>;
+  /** Answering again REPLACES the previous answers; it is not refused. */
+  submitSurvey(surveyId: string, answers: SurveyAnswerInput[]): Promise<void>;
+
+  /**
+   * Look a café voucher up by its typed or scanned code, WITHOUT burning it.
+   * Café operators only. Returns the item and the customer's name — never a
+   * balance, never a profile.
+   */
+  lookupVoucher(code: string): Promise<VoucherLookup>;
+  /** Burn it. Records which operator did, so counter disputes are resolvable. */
+  burnVoucher(code: string): Promise<VoucherLookup>;
+
   /** Coins are held the moment this returns, not at approval. */
   requestRedemption(rewardId: string, notes?: string | null): Promise<RequestRedemptionResult>;
   getMyRedemptions(): Promise<MyRedemptionDto[]>;
@@ -83,6 +129,8 @@ export interface KudoraApi {
   getAdminSettings(): Promise<SettingsBundle>;
   updateAdminSettings(updates: Record<string, unknown>): Promise<SettingsBundle>;
 
+  /** Every department, so a rule can be written for one that has none yet. */
+  getDepartments(): Promise<DepartmentSummary[]>;
   getAllowanceAdmin(): Promise<AllowanceBundle>;
   previewAllowance(userId: string): Promise<AllowancePreview>;
   setAllowanceOverride(input: {
@@ -110,9 +158,52 @@ export interface KudoraApi {
   /** Retires when the vendor supplies anything; deletes only when it never has. */
   retireAdminVendor(id: string): Promise<{ deleted: boolean }>;
 
+  /**
+   * Moderation. Readable by anyone signed in — the give flow needs the word list
+   * to check a message before sending, and the wall needs to know whether
+   * Servatjoo mode is on. Writable by administrators only, which the server
+   * enforces.
+   */
+  getModeration(): Promise<ModerationConfig>;
+  updateModeration(input: Partial<ModerationConfig>): Promise<ModerationConfig>;
+
+  /** Throw one emoji at a colleague. It rains on their wall, once. */
+  sendEmoji(userId: string, emoji: string): Promise<void>;
+  /**
+   * Emoji waiting for ME, and consuming them.
+   *
+   * Reading CLEARS them, which is why this is a mutation-shaped call rather than
+   * a query: the rain plays once. Leaving them queued would mean a burst on
+   * every navigation for the rest of the day.
+   */
+  claimEmojiBursts(): Promise<EmojiBurstDto[]>;
+
   getAdminTags(): Promise<AdminTagDto[]>;
+  createAdminTag(input: CreateTagInput): Promise<AdminTagDto>;
   updateAdminTag(id: string, input: UpdateTagInput): Promise<AdminTagDto>;
   retireAdminTag(id: string): Promise<AdminTagDto>;
+
+  /**
+   * Configuration writes.
+   *
+   * Every one of these already existed on the API and had no way in from the
+   * web app, which is what made "admin-editable" true of the backend and false
+   * of the product. Creating is separated from updating because the API
+   * separates them: a slug is settable exactly once.
+   */
+  createAdminReward(input: CreateRewardInput): Promise<AdminRewardDto>;
+  createAdminVendor(input: CreateVendorInput): Promise<AdminVendorDto>;
+
+  /** Every survey in every state, not just the open ones an employee answers. */
+  getAdminSurveys(): Promise<AdminSurveyDto[]>;
+  createSurvey(input: CreateSurveyInput): Promise<AdminSurveyDto>;
+  setSurveyStatus(id: string, status: SurveyStatus): Promise<AdminSurveyDto>;
+  /** Withheld below the survey's own floor — the server decides, not the caller. */
+  getSurveyResults(id: string): Promise<SurveyResults>;
+
+  createAllowanceRule(input: CreateAllowanceRuleInput): Promise<AllowanceRuleDto>;
+  updateAllowanceRule(id: string, input: UpdateAllowanceRuleInput): Promise<AllowanceRuleDto>;
+  deleteAllowanceRule(id: string): Promise<void>;
   getProfile(userId: string): Promise<ProfileBundle>;
 
   /** Raw image bytes. The server decides the format from the magic bytes. */

@@ -197,6 +197,23 @@ export class SettingsAdminService {
 
   // ── allowance rules ───────────────────────────────────────────────────────
 
+  /**
+   * The department list, for the one screen that needs to name a department the
+   * database has no rule for yet.
+   *
+   * It exists because an allowance rule is created BY department id, and until
+   * now nothing exposed those ids: the admin screen could edit a rule for a
+   * department that already had one and could not create the first. Retired
+   * departments are included — a rule may outlive the team it was written for,
+   * and hiding them would make an existing rule unexplainable.
+   */
+  async listDepartments() {
+    return this.prisma.db.department.findMany({
+      orderBy: { sortOrder: 'asc' },
+      select: { id: true, slug: true, name: true },
+    });
+  }
+
   async listAllowanceRules() {
     const [rules, overrides] = await Promise.all([
       this.prisma.db.allowanceRule.findMany({

@@ -8,7 +8,7 @@ export default function NotFoundPage() {
   const navigate = useNavigate();
 
   return (
-    <div className="mx-auto max-w-2xl px-4 py-16">
+    <div className="page-shell max-w-2xl">
       <EmptyState
         title={t('errors.notFoundTitle')}
         body={t('errors.notFoundBody')}

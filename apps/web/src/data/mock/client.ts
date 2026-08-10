@@ -1,4 +1,4 @@
-import { applyPairCap, ANTI_TRADING_DEFAULTS } from '@kudora/shared';
+import { applyPairCap, ANTI_TRADING_DEFAULTS, type I18nText } from '@kudora/shared';
 
 import type { KudoraApi } from '../client';
 import type {
@@ -10,12 +10,24 @@ import type {
   AllowanceBundle,
   AllowanceOverrideDto,
   AllowancePreview,
+  AllowanceRuleDto,
+  AdminSurveyDto,
+  AuthSession,
+  CreateAllowanceRuleInput,
+  CreateRewardInput,
+  CreateSurveyInput,
+  CreateTagInput,
+  CreateVendorInput,
+  EmojiBurstDto,
+  ModerationConfig,
   Celebrant,
   CelebrationsBundle,
   CreateRecognitionInput,
   FeedQuery,
+  LoginInput,
   SettingDto,
   SettingsBundle,
+  UpdateAllowanceRuleInput,
   UpdateRewardInput,
   UpdateTagInput,
   UpdateVendorInput,
@@ -30,10 +42,13 @@ import type {
   RedemptionStatus,
   RequestRedemptionResult,
   RewardDto,
+  SurveyStatus,
   TagDto,
   UserSummary,
+  VoucherLookup,
 } from '../types';
 import * as fx from './fixtures';
+import { getMockSession, resolveDemoAccount, setMockSession } from './session';
 
 /**
  * In-memory implementation of `KudoraApi`.
@@ -78,7 +93,7 @@ let nextId = 1000;
  */
 const pairSpendable = new Map<string, number>();
 for (const r of fx.recognitions) {
-  if (r.receiver.id !== fx.CURRENT_USER_ID) continue;
+  if (r.receiver.id !== meId()) continue;
   pairSpendable.set(r.sender.id, (pairSpendable.get(r.sender.id) ?? 0) + r.spendableAmount);
 }
 
@@ -184,7 +199,7 @@ function settingsBundle(): SettingsBundle {
       ...d,
       value: settingValues.get(d.key),
       isDefault: !savedKeys.has(d.key),
-      updatedBy: savedKeys.has(d.key) ? fx.CURRENT_USER_ID : null,
+      updatedBy: savedKeys.has(d.key) ? meId() : null,
       updatedAt: savedKeys.has(d.key) ? new Date().toISOString() : null,
     })),
   };
@@ -248,31 +263,244 @@ const adminTags: AdminTagDto[] = fx.tags.map((t, i) => ({
 function visibleToMe(r: RecognitionDto): boolean {
   return (
     r.visibility === 'PUBLIC' ||
-    r.sender.id === fx.CURRENT_USER_ID ||
-    r.receiver.id === fx.CURRENT_USER_ID
+    r.sender.id === meId() ||
+    r.receiver.id === meId()
   );
 }
 
 function matchesScope(r: RecognitionDto, query: FeedQuery): boolean {
-  const me = fx.currentUser;
+  const viewer = me();
   switch (query.scope) {
     case 'company':
       return true;
     case 'mentions':
-      return r.sender.id === me.id || r.receiver.id === me.id;
+      return r.sender.id === viewer.id || r.receiver.id === viewer.id;
     case 'team':
     case 'department': {
-      const slug = me.department?.slug;
+      const slug = viewer.department?.slug;
       if (!slug) return false;
       return r.sender.department?.slug === slug || r.receiver.department?.slug === slug;
     }
   }
 }
 
+/**
+ * WHO IS SIGNED IN, resolved on every call rather than captured once.
+ *
+ * The mock used to answer this with a module constant, which made every
+ * two-person feature untestable: you were always the same person, so a
+ * per-colleague cap had one side, "mentions of me" was everything, and throwing
+ * an emoji meant throwing it at yourself. A demo account now names a seat in
+ * the fixture roster and this reads it.
+ */
+function me(): ReturnType<typeof fx.userDetail> {
+  const session = getMockSession();
+  if (session === null) return fx.currentUser;
+  return { ...fx.userDetail(session.seed), roles: session.roles };
+}
+
+function meId(): string {
+  return me().id;
+}
+
+function signedInUser(): ReturnType<typeof fx.userDetail> {
+  return me();
+}
+
+/**
+ * Moderation, and the emoji queue behind Servatjoo mode.
+ *
+ * The word list starts EMPTY rather than pre-filled with a guess. A blocklist
+ * somebody in another country wrote is not a policy, and shipping one invites
+ * "why is this word blocked?" before anybody has decided it should be.
+ */
+const MODERATION_KEY = 'kudora.mock.moderation';
+
+const MODERATION_DEFAULTS: ModerationConfig = {
+  forbiddenWords: [],
+  playfulPersian: false,
+  servatjooEnabled: false,
+  forbiddenEmojis: [],
+};
+
+/**
+ * Persisted in `localStorage`, for the same reason as the emoji queue: this is
+ * COMPANY configuration, and a company setting that resets per browser tab is a
+ * setting an admin turns on and a colleague cannot see. Local storage is the
+ * closest a mock gets to "one server everybody talks to".
+ */
+function readModeration(): ModerationConfig {
+  try {
+    const raw = localStorage.getItem(MODERATION_KEY);
+    if (raw === null) return { ...MODERATION_DEFAULTS };
+    const parsed: unknown = JSON.parse(raw);
+    // Spread over the defaults so a stored blob written before a field existed
+    // does not leave that field undefined.
+    return typeof parsed === 'object' && parsed !== null
+      ? { ...MODERATION_DEFAULTS, ...(parsed as Partial<ModerationConfig>) }
+      : { ...MODERATION_DEFAULTS };
+  } catch {
+    return { ...MODERATION_DEFAULTS };
+  }
+}
+
+function writeModeration(next: ModerationConfig): void {
+  try {
+    localStorage.setItem(MODERATION_KEY, JSON.stringify(next));
+  } catch {
+    /* private mode — the setting does not survive a reload */
+  }
+}
+
+/**
+ * Emoji waiting for each person, keyed by the id they were thrown AT.
+ *
+ * Kept in `localStorage` rather than in this module, and that is the one thing
+ * that makes Servatjoo mode genuinely testable. Each browser tab runs its own
+ * copy of this mock, so an in-memory queue means the throw and the rain happen
+ * in two different fake servers that cannot see each other. Local storage is
+ * shared across tabs of the same browser, so signing in as one person here and
+ * another there behaves like two people on two machines.
+ */
+const EMOJI_KEY = 'kudora.mock.emoji';
+
+function readEmojiQueue(): Record<string, EmojiBurstDto[]> {
+  try {
+    const raw = localStorage.getItem(EMOJI_KEY);
+    const parsed: unknown = raw === null ? {} : JSON.parse(raw);
+    return typeof parsed === 'object' && parsed !== null
+      ? (parsed as Record<string, EmojiBurstDto[]>)
+      : {};
+  } catch {
+    return {};
+  }
+}
+
+function writeEmojiQueue(queue: Record<string, EmojiBurstDto[]>): void {
+  try {
+    localStorage.setItem(EMOJI_KEY, JSON.stringify(queue));
+  } catch {
+    /* private mode — the throw simply does not survive */
+  }
+}
+
+/** Mutable copy, so answering a survey is visible for the rest of the session. */
+const surveys = structuredClone(fx.surveys);
+
+/**
+ * The admin's survey list, seeded from the one open question so the screen has
+ * something in it. `adminSurveys` and `surveys` are the same data from two
+ * seats: opening a draft pushes it into `surveys`, closing one withdraws it.
+ */
+const adminSurveys: AdminSurveyDto[] = fx.surveys.map((s) => ({
+  id: s.id,
+  slug: s.slug,
+  title: s.title,
+  description: s.description ?? { en: '', fa: '' },
+  status: 'OPEN' as const,
+  cadence: 'ONE_OFF' as const,
+  opensAt: new Date(Date.now() - 3 * 86_400_000).toISOString(),
+  closesAt: s.closesAt,
+  minResponsesToReveal: s.minResponsesToReveal,
+  responseCount: s.responseCount ?? 0,
+  questions: structuredClone(s.questions),
+}));
+
+/** Department names for a rule row, resolved from the shared directory list. */
+function departmentName(departmentId: string): I18nText {
+  const found = fx.departmentsById.get(departmentId);
+  return found ? found.name : { en: 'Unknown', fa: 'نامشخص' };
+}
+
+/**
+ * The counter's view of a voucher, resolved from the redemptions this session
+ * has issued.
+ *
+ * Every branch here returns the SAME shape with a different `status`, rather
+ * than throwing for the unhappy ones. A counter operator with a queue in front
+ * of them needs to be told which of "expired", "already served" and "never
+ * existed" they are looking at — three failures that mean three different things
+ * to the customer, and which a rejected promise would flatten into one red box.
+ */
+function resolveVoucher(code: string, burn: boolean): VoucherLookup {
+  const normalised = code.trim().toUpperCase();
+  const row = myRedemptions.find((r) => r.voucher?.code.toUpperCase() === normalised);
+  const voucher = row?.voucher;
+
+  if (!row || !voucher) {
+    return {
+      code: normalised,
+      item: { en: '', fa: '' },
+      customerName: '',
+      expiresAt: new Date().toISOString(),
+      status: 'UNKNOWN',
+    };
+  }
+
+  const base = {
+    code: voucher.code,
+    item: row.reward.title,
+    customerName: me().displayName,
+    expiresAt: voucher.expiresAt,
+  };
+
+  if (voucher.redeemedAt !== null) return { ...base, status: 'ALREADY_REDEEMED' };
+  if (new Date(voucher.expiresAt).getTime() <= Date.now()) return { ...base, status: 'EXPIRED' };
+
+  if (burn) {
+    voucher.redeemedAt = new Date().toISOString();
+    row.status = 'FULFILLED';
+    // The hold becomes a spend. The coins left at issue, so only the held
+    // figure moves here — subtracting from `earnedBalance` again would charge
+    // the same coffee twice.
+    wallet = { ...wallet, heldBalance: Math.max(0, wallet.heldBalance - row.cost) };
+  }
+
+  return { ...base, status: 'VALID' };
+}
+
 export const mockClient: KudoraApi = {
+  login({ username, password }: LoginInput): Promise<AuthSession> {
+    const session = resolveDemoAccount(username);
+    /**
+     * The password is checked for PRESENCE and then ignored, and the asymmetry
+     * is deliberate. Accepting an empty password would mean the login form's
+     * required-field handling never runs in development; pretending to verify
+     * one would mean writing a fake credential check, which is the kind of code
+     * that gets copied somewhere it matters.
+     */
+    if (session === null || password.length === 0) {
+      return Promise.reject(new Error('mock: unknown demo account'));
+    }
+    setMockSession(session);
+    return delay({
+      user: { ...fx.userDetail(session.seed), roles: session.roles },
+      accessToken: 'mock-access-token',
+      csrfToken: 'mock-csrf-token',
+      impersonatedBy: null,
+    });
+  },
+
+  logout(): Promise<void> {
+    setMockSession(null);
+    return delay(undefined, 80);
+  },
+
+  restoreSession(): Promise<AuthSession | null> {
+    const session = getMockSession();
+    if (session === null) return Promise.resolve(null);
+    return delay({
+      user: { ...fx.userDetail(session.seed), roles: session.roles },
+      accessToken: 'mock-access-token',
+      csrfToken: 'mock-csrf-token',
+      impersonatedBy: null,
+    });
+  },
+
   getMe(): Promise<MeBundle> {
     return delay({
       ...fx.meBundle,
+      user: signedInUser(),
       wallet,
       unreadNotifications: notifications.filter((n) => n.readAt === null).length,
     });
@@ -327,7 +555,7 @@ export const mockClient: KudoraApi = {
       return {
         id: `0192f3a1-reco-7000-8000-${String(nextId++).padStart(12, '0')}`,
         batchId: input.receiverIds.length > 1 ? `batch-${nextId}` : null,
-        sender: fx.currentUser,
+        sender: me(),
         receiver,
         amount: input.amount,
         bonusAmount: bonus,
@@ -384,12 +612,32 @@ export const mockClient: KudoraApi = {
   },
 
   getTags(): Promise<TagDto[]> {
-    return delay(fx.tags);
+    /**
+     * Derived from the ADMIN list, not from the fixtures.
+     *
+     * These used to be two arrays — `fx.tags` for the give flow and a `.map()`
+     * of it for the admin screen — so a label created or retired in
+     * configuration never reached the flow it configures. Against the real API
+     * both are one table, which means the mock was modelling a product that
+     * behaves differently from the one being shipped: the create button
+     * "worked", the list updated, and the change was invisible everywhere it
+     * mattered. Two sources of truth for one noun is the bug, not the wiring.
+     */
+    return delay(
+      structuredClone(adminTags)
+        .filter((tag) => tag.isActive)
+        .sort((a, b) => a.sortOrder - b.sortOrder)
+        .map(({ _count, suggestedAmount, ...tag }) => {
+          void _count;
+          void suggestedAmount;
+          return tag;
+        }),
+    );
   },
 
   searchUsers(query: string): Promise<UserSummary[]> {
     const q = query.trim().toLowerCase();
-    const pool = fx.users.filter((u) => u.id !== fx.CURRENT_USER_ID);
+    const pool = fx.users.filter((u) => u.id !== meId());
     if (!q) return delay(pool.slice(0, 8), 120);
     return delay(
       pool
@@ -407,12 +655,12 @@ export const mockClient: KudoraApi = {
   getRecentRecipients(): Promise<UserSummary[]> {
     const seen = new Map<string, UserSummary>();
     for (const r of feed) {
-      if (r.sender.id !== fx.CURRENT_USER_ID) continue;
+      if (r.sender.id !== meId()) continue;
       if (!seen.has(r.receiver.id)) seen.set(r.receiver.id, r.receiver);
     }
     for (const u of fx.users) {
       if (seen.size >= 6) break;
-      if (u.id !== fx.CURRENT_USER_ID) seen.set(u.id, u);
+      if (u.id !== meId()) seen.set(u.id, u);
     }
     return delay([...seen.values()].slice(0, 6), 120);
   },
@@ -432,7 +680,21 @@ export const mockClient: KudoraApi = {
   },
 
   getRewards(): Promise<RewardDto[]> {
-    return delay(fx.rewards);
+    // Same rule as `getTags`: the storefront is the admin catalogue, filtered
+    // to what is actually listed. A reward created in configuration has to
+    // appear in the store without a reload.
+    return delay(
+      structuredClone(adminRewards)
+        .filter((reward) => reward.isActive)
+        .sort((a, b) => a.sortOrder - b.sortOrder)
+        .map(({ _count, lowStockAt, visibleToDepartmentIds, vendor, ...reward }) => {
+          void _count;
+          void lowStockAt;
+          void visibleToDepartmentIds;
+          void vendor;
+          return reward;
+        }),
+    );
   },
 
   getProfile(userId: string): Promise<ProfileBundle> {
@@ -447,14 +709,14 @@ export const mockClient: KudoraApi = {
     const timeline = received.filter(
       (r) =>
         r.visibility === 'PUBLIC' ||
-        r.sender.id === fx.CURRENT_USER_ID ||
-        r.receiver.id === fx.CURRENT_USER_ID,
+        r.sender.id === meId() ||
+        r.receiver.id === meId(),
     );
 
     const counts = new Map<string, number>();
     for (const r of received) for (const t of r.tags) counts.set(t.slug, (counts.get(t.slug) ?? 0) + 1);
 
-    const joinedAt = fx.currentUser.joinedAt;
+    const joinedAt = me().joinedAt;
 
     return delay<ProfileBundle>({
       user: {
@@ -468,7 +730,7 @@ export const mockClient: KudoraApi = {
         manager: null,
         isActive: true,
         joinedAt,
-        birthday: userId === fx.CURRENT_USER_ID ? '1992-05-12' : null,
+        birthday: userId === meId() ? '1992-05-12' : null,
       },
       milestones: {
         yearsOfService: Math.max(
@@ -481,8 +743,8 @@ export const mockClient: KudoraApi = {
       },
       earned: received.reduce((sum, r) => sum + r.amount + r.bonusAmount, 0),
       given: sent.reduce((sum, r) => sum + r.amount, 0),
-      streak: userId === fx.CURRENT_USER_ID ? { current: 4, longest: 7 } : null,
-      badges: userId === fx.CURRENT_USER_ID ? fx.badges : [],
+      streak: userId === meId() ? { current: 4, longest: 7 } : null,
+      badges: userId === meId() ? fx.badges : [],
       recognitions: timeline,
       tagMix: Object.fromEntries([...counts].sort((a, b) => b[1] - a[1])),
     });
@@ -549,7 +811,24 @@ export const mockClient: KudoraApi = {
     });
   },
 
-  getVendors: () => delay(structuredClone(fx.vendors)),
+  getVendors: () =>
+    // Ditto: the storefront filter list is the admin supplier list, minus the
+    // retired ones and minus the contact details a browsing employee has no
+    // business seeing.
+    delay(
+      structuredClone(adminVendors)
+        .filter((v) => v.isActive)
+        .map((v) => ({
+          id: v.id,
+          slug: v.slug,
+          name: v.name,
+          description: v.description,
+          logoUrl: v.logoUrl,
+          // The storefront's count is of ACTIVE rewards; the admin's `_count`
+          // is of all of them, retired included. Two different questions.
+          rewardCount: adminRewards.filter((r) => r.vendorId === v.id && r.isActive).length,
+        })),
+    ),
 
   requestRedemption: (rewardId: string, notes: string | null = null) => {
     const reward = fx.rewards.find((r) => r.id === rewardId);
@@ -586,7 +865,10 @@ export const mockClient: KudoraApi = {
       },
       voucher: isInstant
         ? {
-            code: `MOCK${String(nextId).padStart(4, '0')}`,
+            // Shaped like a code a person types at a counter, not like a mock
+            // id: the counter screen's whole job is reading one of these off a
+            // phone, and `MOCK0001` would never exercise the grouping.
+            code: `KD-${String(4000 + nextId).slice(0, 4)}-${String(nextId % 100).padStart(2, '0')}`,
             expiresAt: new Date(Date.now() + (reward.voucherTtlMinutes ?? 15) * 60_000).toISOString(),
             redeemedAt: null,
           }
@@ -604,9 +886,9 @@ export const mockClient: KudoraApi = {
           decisionNote: null,
           createdAt: row.createdAt,
           user: {
-            id: fx.currentUser.id,
-            displayName: fx.currentUser.displayName,
-            samAccountName: fx.currentUser.samAccountName,
+            id: meId(),
+            displayName: me().displayName,
+            samAccountName: me().samAccountName,
           },
           reward: { id: reward.id, slug: reward.slug, title: reward.title, cost: reward.cost },
           approver: null,
@@ -722,6 +1004,8 @@ export const mockClient: KudoraApi = {
     }
     return delay(settingsBundle());
   },
+
+  getDepartments: () => delay(structuredClone(fx.departments)),
 
   getAllowanceAdmin: () => delay(structuredClone(allowance)),
 
@@ -839,7 +1123,283 @@ export const mockClient: KudoraApi = {
     return delay({ deleted: true });
   },
 
+  getOpenSurveys: () => delay(structuredClone(surveys)),
+
+  submitSurvey: (surveyId: string, _answers) => {
+    const survey = surveys.find((s) => s.id === surveyId);
+    if (!survey) return Promise.reject(new Error(`mock: no survey ${surveyId}`));
+    /**
+     * The answers are accepted and then DISCARDED, which is the mock behaving
+     * exactly like the product it stands in for: no endpoint anywhere returns
+     * who said what, so there is nothing for this screen to read back and
+     * nothing here worth storing. What changes is the count and the fact that
+     * you have now answered.
+     */
+    survey.hasResponded = true;
+    survey.responseCount = (survey.responseCount ?? 0) + 1;
+    return delay(undefined);
+  },
+
+  lookupVoucher: (code: string) => delay(resolveVoucher(code, false)),
+  burnVoucher: (code: string) => delay(resolveVoucher(code, true)),
+
+  getModeration: () => delay(readModeration()),
+
+  updateModeration: (input) => {
+    const next = { ...readModeration(), ...input };
+    writeModeration(next);
+    return delay(next);
+  },
+
+  sendEmoji: (userId: string, emoji: string) => {
+    const config = readModeration();
+    if (!config.servatjooEnabled) {
+      return Promise.reject(new Error('Servatjoo mode is off'));
+    }
+    if (config.forbiddenEmojis.includes(emoji)) {
+      return Promise.reject(new Error('That emoji is not allowed'));
+    }
+    // Queued for the TARGET, the way the real endpoint would. Throwing at
+    // yourself is allowed and harmless — it is also the quickest way to see
+    // what the rain looks like without a second tab.
+    const queue = readEmojiQueue();
+    queue[userId] = [
+      ...(queue[userId] ?? []),
+      {
+        id: `burst-${nextId++}`,
+        emoji,
+        from: { id: meId(), displayName: me().displayName },
+        createdAt: new Date().toISOString(),
+      },
+    ];
+    writeEmojiQueue(queue);
+    return delay(undefined, 120);
+  },
+
+  claimEmojiBursts: () => {
+    const queue = readEmojiQueue();
+    const mine = queue[meId()] ?? [];
+    // Claiming CLEARS them: the rain plays once. Leaving them queued would mean
+    // a burst on every navigation for the rest of the day. Rebuilt without the
+    // key rather than `delete`d — same result, and it keeps the shape stable.
+    const rest = Object.fromEntries(Object.entries(queue).filter(([id]) => id !== meId()));
+    writeEmojiQueue(rest);
+    return delay(mine, 120);
+  },
+
   getAdminTags: () => delay(structuredClone(adminTags)),
+
+  createAdminTag: (input: CreateTagInput) => {
+    if (adminTags.some((t) => t.slug === input.slug)) {
+      return Promise.reject(new Error(`A label with the slug "${input.slug}" already exists`));
+    }
+    const tag: AdminTagDto = {
+      id: `tag-${nextId++}`,
+      slug: input.slug,
+      label: input.label,
+      description: input.description ?? null,
+      icon: input.icon,
+      color: input.color,
+      multiplierBps: input.multiplierBps,
+      suggestedAmount: input.suggestedAmount ?? null,
+      isActive: input.isActive ?? true,
+      sortOrder: input.sortOrder ?? adminTags.length,
+      _count: { recognitions: 0 },
+    };
+    adminTags.push(tag);
+    return delay(structuredClone(tag));
+  },
+
+  createAdminReward: (input: CreateRewardInput) => {
+    if (adminRewards.some((r) => r.slug === input.slug)) {
+      return Promise.reject(new Error(`A reward with the slug "${input.slug}" already exists`));
+    }
+    /**
+     * The same coherence rule the database enforces, applied here so the admin
+     * gets a sentence rather than a constraint violation: an instant voucher
+     * cannot require approval, because the approval would arrive after the
+     * customer has already walked off with the coffee.
+     */
+    if (input.fulfillmentType === 'INSTANT_VOUCHER' && input.requiresApproval) {
+      return Promise.reject(
+        new Error('An instant voucher cannot also require approval — pick one'),
+      );
+    }
+    const reward: AdminRewardDto = {
+      id: `reward-${nextId++}`,
+      slug: input.slug,
+      title: input.title,
+      description: input.description,
+      imageUrl: input.imageUrl ?? null,
+      cost: input.cost,
+      category: input.category,
+      stock: input.stock ?? null,
+      lowStockAt: null,
+      isActive: input.isActive ?? true,
+      requiresApproval: input.requiresApproval,
+      fulfillmentType: input.fulfillmentType,
+      dailyLimitPerUser: input.dailyLimitPerUser ?? null,
+      voucherTtlMinutes: input.voucherTtlMinutes ?? null,
+      etaDays: input.etaDays ?? null,
+      sortOrder: input.sortOrder ?? adminRewards.length,
+      vendorId: input.vendorId ?? null,
+      visibleToDepartmentIds: [],
+      vendor: null,
+      _count: { redemptions: 0 },
+    };
+    adminRewards.push(reward);
+    return delay(structuredClone(reward));
+  },
+
+  createAdminVendor: (input: CreateVendorInput) => {
+    if (adminVendors.some((v) => v.slug === input.slug)) {
+      return Promise.reject(new Error(`A supplier with the slug "${input.slug}" already exists`));
+    }
+    const vendor: AdminVendorDto = {
+      id: `vendor-${nextId++}`,
+      slug: input.slug,
+      name: input.name,
+      description: input.description ?? null,
+      logoUrl: null,
+      contactEmail: input.contactEmail ?? null,
+      contactPhone: input.contactPhone ?? null,
+      isActive: input.isActive ?? true,
+      sortOrder: input.sortOrder ?? adminVendors.length,
+      defaultFulfillmentType: input.defaultFulfillmentType ?? null,
+      defaultRequiresApproval: input.defaultRequiresApproval ?? null,
+      defaultVoucherTtlMinutes: input.defaultVoucherTtlMinutes ?? null,
+      _count: { rewards: 0 },
+    };
+    adminVendors.push(vendor);
+    return delay(structuredClone(vendor));
+  },
+
+  getAdminSurveys: () => delay(structuredClone(adminSurveys)),
+
+  createSurvey: (input: CreateSurveyInput) => {
+    if (new Date(input.closesAt) <= new Date(input.opensAt)) {
+      return Promise.reject(new Error('A survey must close after it opens'));
+    }
+    const survey: AdminSurveyDto = {
+      id: `survey-${nextId++}`,
+      slug: input.slug,
+      title: input.title,
+      description: input.description,
+      // Created as a DRAFT, always. A pulse question that goes live the instant
+      // it is saved gives nobody a chance to re-read the wording, and a badly
+      // worded question cannot be un-asked.
+      status: 'DRAFT',
+      cadence: input.cadence,
+      opensAt: input.opensAt,
+      closesAt: input.closesAt,
+      minResponsesToReveal: input.minResponsesToReveal,
+      responseCount: 0,
+      questions: input.questions.map((q, i) => ({
+        id: `question-${nextId++}-${i}`,
+        kind: q.kind,
+        prompt: q.prompt,
+        options: q.options ?? null,
+        required: q.required ?? true,
+        sortOrder: q.sortOrder ?? i,
+      })),
+    };
+    adminSurveys.push(survey);
+    return delay(structuredClone(survey));
+  },
+
+  setSurveyStatus: (id: string, status: SurveyStatus) => {
+    const survey = adminSurveys.find((s) => s.id === id);
+    if (!survey) return Promise.reject(new Error(`mock: no survey ${id}`));
+    survey.status = status;
+
+    // Opening one publishes it to the employee surveys screen; closing it
+    // withdraws it. The two lists are the same data seen from two seats.
+    const openIndex = surveys.findIndex((s) => s.id === id);
+    if (status === 'OPEN' && openIndex === -1) {
+      surveys.push({
+        id: survey.id,
+        slug: survey.slug,
+        title: survey.title,
+        description: survey.description,
+        closesAt: survey.closesAt,
+        hasResponded: false,
+        minResponsesToReveal: survey.minResponsesToReveal,
+        responseCount: survey.responseCount,
+        questions: structuredClone(survey.questions),
+      });
+    } else if (status !== 'OPEN' && openIndex !== -1) {
+      surveys.splice(openIndex, 1);
+    }
+
+    return delay(structuredClone(survey));
+  },
+
+  getSurveyResults: (id: string) => {
+    const survey = adminSurveys.find((s) => s.id === id);
+    if (!survey) return Promise.reject(new Error(`mock: no survey ${id}`));
+
+    /**
+     * Withholding is the default and revealing is what has to be earned.
+     *
+     * The shape is identical either way — same questions, same prompts — and
+     * only the numbers are absent, so a screen that forgets to check `revealed`
+     * renders empty rather than rendering a zero that looks like a finding.
+     */
+    const revealed = survey.responseCount >= survey.minResponsesToReveal;
+
+    return delay({
+      surveyId: survey.id,
+      responses: survey.responseCount,
+      required: survey.minResponsesToReveal,
+      revealed,
+      questions: survey.questions.map((q, qi) => ({
+        questionId: q.id,
+        prompt: q.prompt,
+        meanBps: revealed ? 320 + qi * 40 : null,
+        distribution: revealed
+          ? [1, 2, 3, 4, 5].map((value) => ({
+              value,
+              count: Math.max(0, Math.round(survey.responseCount / 5) + (value === 4 ? 2 : 0)),
+            }))
+          : [],
+      })),
+    });
+  },
+
+  createAllowanceRule: (input: CreateAllowanceRuleInput) => {
+    if (input.departmentId === null && input.role === null) {
+      return Promise.reject(
+        new Error('A rule must name a department, a role, or both — otherwise it never matches'),
+      );
+    }
+    const rule: AllowanceRuleDto = {
+      id: `rule-${nextId++}`,
+      departmentId: input.departmentId,
+      role: input.role,
+      amount: input.amount,
+      isActive: input.isActive ?? true,
+      updatedAt: new Date().toISOString(),
+      department: input.departmentId
+        ? { id: input.departmentId, name: departmentName(input.departmentId) }
+        : null,
+    };
+    allowance.rules.push(rule);
+    return delay(structuredClone(rule));
+  },
+
+  updateAllowanceRule: (id: string, input: UpdateAllowanceRuleInput) => {
+    const rule = allowance.rules.find((r) => r.id === id);
+    if (!rule) return Promise.reject(new Error(`mock: no allowance rule ${id}`));
+    Object.assign(rule, input, { updatedAt: new Date().toISOString() });
+    return delay(structuredClone(rule));
+  },
+
+  deleteAllowanceRule: (id: string) => {
+    const index = allowance.rules.findIndex((r) => r.id === id);
+    if (index === -1) return Promise.reject(new Error(`mock: no allowance rule ${id}`));
+    allowance.rules.splice(index, 1);
+    return delay(undefined);
+  },
 
   updateAdminTag: (id: string, input: UpdateTagInput) => {
     const tag = adminTags.find((t) => t.id === id);

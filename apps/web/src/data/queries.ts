@@ -18,6 +18,15 @@ import type {
   RedemptionStatus,
   UpdateTagInput,
   UpdateVendorInput,
+  SurveyAnswerInput,
+  CreateAllowanceRuleInput,
+  CreateRewardInput,
+  CreateSurveyInput,
+  CreateTagInput,
+  CreateVendorInput,
+  SurveyStatus,
+  UpdateAllowanceRuleInput,
+  ModerationConfig,
 } from './types';
 
 /**
@@ -49,6 +58,11 @@ export const qk = {
   adminRewards: ['admin', 'rewards'] as const,
   myRedemptions: ['redemptions', 'mine'] as const,
   redemptionQueue: ['admin', 'redemptions'] as const,
+  surveys: ['surveys'] as const,
+  departments: ['departments'] as const,
+  moderation: ['moderation'] as const,
+  adminSurveys: ['admin', 'surveys'] as const,
+  surveyResults: (id: string) => ['admin', 'surveys', id, 'results'] as const,
 };
 
 export function useMe() {
@@ -56,6 +70,136 @@ export function useMe() {
     queryKey: qk.me,
     queryFn: () => api.getMe(),
     staleTime: 30_000,
+  });
+}
+
+export function useOpenSurveys() {
+  return useQuery({
+    queryKey: qk.surveys,
+    queryFn: () => api.getOpenSurveys(),
+    // A pulse question closes in days, not seconds. Refetching it aggressively
+    // buys nothing and costs a request on every screen change.
+    staleTime: 5 * 60_000,
+  });
+}
+
+export function useSubmitSurvey() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ surveyId, answers }: { surveyId: string; answers: SurveyAnswerInput[] }) =>
+      api.submitSurvey(surveyId, answers),
+    // Refetch rather than patch the cache: the reply COUNT moved too, and it is
+    // the server's number — guessing it locally would show a threshold bar that
+    // disagrees with the one the next visitor sees.
+    onSuccess: () => void qc.invalidateQueries({ queryKey: qk.surveys }),
+  });
+}
+
+/* ── Configuration writes ─────────────────────────────────────────────────────
+ *
+ * Each of these invalidates BOTH the admin list it changed and the employee-
+ * facing query that reads the same data. A label retired in the settings screen
+ * has to leave the give flow on the next render, and a reward whose cost moved
+ * has to reprice in the store — the two views are the same rows seen from two
+ * seats, and treating them as separate caches is how an admin "saves" something
+ * that appears not to have changed.
+ * ────────────────────────────────────────────────────────────────────────────*/
+
+export function useCreateAdminTag() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (input: CreateTagInput) => api.createAdminTag(input),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: qk.adminTags });
+      void qc.invalidateQueries({ queryKey: qk.tags });
+    },
+  });
+}
+
+export function useCreateAdminReward() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (input: CreateRewardInput) => api.createAdminReward(input),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: qk.adminRewards });
+      void qc.invalidateQueries({ queryKey: qk.rewards });
+    },
+  });
+}
+
+export function useCreateAdminVendor() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (input: CreateVendorInput) => api.createAdminVendor(input),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: qk.adminVendors });
+      void qc.invalidateQueries({ queryKey: qk.vendors });
+    },
+  });
+}
+
+export function useAdminSurveys() {
+  return useQuery({ queryKey: qk.adminSurveys, queryFn: () => api.getAdminSurveys() });
+}
+
+export function useCreateSurvey() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (input: CreateSurveyInput) => api.createSurvey(input),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: qk.adminSurveys }),
+  });
+}
+
+export function useSetSurveyStatus() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, status }: { id: string; status: SurveyStatus }) =>
+      api.setSurveyStatus(id, status),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: qk.adminSurveys });
+      // Opening or closing one changes what employees see on their own screen.
+      void qc.invalidateQueries({ queryKey: qk.surveys });
+    },
+  });
+}
+
+/**
+ * Results, fetched only when a survey is actually selected.
+ *
+ * `enabled` rather than a conditional hook: a results request for a survey below
+ * its reveal floor is a request that returns nothing useful, and firing one for
+ * every row in the list would be a burst of them.
+ */
+export function useSurveyResults(id: string | null) {
+  return useQuery({
+    queryKey: qk.surveyResults(id ?? 'none'),
+    queryFn: () => api.getSurveyResults(id ?? ''),
+    enabled: id !== null,
+  });
+}
+
+export function useCreateAllowanceRule() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (input: CreateAllowanceRuleInput) => api.createAllowanceRule(input),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: qk.adminAllowance }),
+  });
+}
+
+export function useUpdateAllowanceRule() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, input }: { id: string; input: UpdateAllowanceRuleInput }) =>
+      api.updateAllowanceRule(id, input),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: qk.adminAllowance }),
+  });
+}
+
+export function useDeleteAllowanceRule() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => api.deleteAllowanceRule(id),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: qk.adminAllowance }),
   });
 }
 
@@ -253,6 +397,41 @@ export function useUpdateAdminSettings() {
       // Limits live in the /me bundle too; the composer reads them from there.
       void qc.invalidateQueries({ queryKey: qk.me });
     },
+  });
+}
+
+export function useModeration() {
+  return useQuery({
+    queryKey: qk.moderation,
+    queryFn: () => api.getModeration(),
+    // Read by the give flow on every send and by the wall on every mount, and
+    // changed a few times a year.
+    staleTime: 10 * 60_000,
+  });
+}
+
+export function useUpdateModeration() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (input: Partial<ModerationConfig>) => api.updateModeration(input),
+    onSuccess: (next) => qc.setQueryData(qk.moderation, next),
+  });
+}
+
+export function useSendEmoji() {
+  return useMutation({
+    mutationFn: ({ userId, emoji }: { userId: string; emoji: string }) =>
+      api.sendEmoji(userId, emoji),
+  });
+}
+
+export function useDepartments() {
+  return useQuery({
+    queryKey: qk.departments,
+    queryFn: () => api.getDepartments(),
+    // A reference list that changes when the company reorganises, which is not
+    // something that happens between two page views.
+    staleTime: 30 * 60_000,
   });
 }
 

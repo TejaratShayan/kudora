@@ -1,33 +1,44 @@
 /*
  * Font loading.
  *
- * DESIGN.md §2/§7: three families, and the payload is the plan's stated risk.
- * Mitigations implemented here:
+ * Three families, and the payload is the design's stated risk. Mitigations:
  *
  *   1. Variable fonts only — one file per family, not one per weight.
- *   2. `local()` first, so a machine that already has Vazirmatn never downloads it.
+ *   2. `local()` first, so a machine that already has the face never downloads it.
  *   3. `unicode-range` split on Vazirmatn: the Arabic/Persian block and the Latin
  *      block are separate faces, so an `en` session never fetches the Persian
  *      subset and a `fa` session fetches Latin only when Latin glyphs appear.
- *   4. Fraunces and IBM Plex Mono are declared but not requested until an element
- *      actually uses `--font-display` / `--font-numeric` — the browser does that
- *      for us, which is why display type stays off the critical path for routes
- *      that have none.
+ *   4. JetBrains Mono is declared but not requested until an element actually
+ *      uses `--font-numeric` — the browser does that for us, which keeps the
+ *      numeric face off the critical path for screens with no figures on them.
  *   5. `size-adjust` on the fallback faces so the swap does not reflow.
  *
  * The .woff2 files are NOT in the repo yet (they need a licence check and a
  * subsetting pass). Until they land, every rule below falls through to the
- * `local()` source or to the system stack in --font-body / --font-display /
+ * `local()` source or to the system stack in --font-body / --font-body-fa /
  * --font-numeric, and the app is fully usable. Drop the files into
  * `public/fonts/` and nothing else has to change.
  */
 
-/* ── Body: Vazirmatn, both scripts, metrically designed together ──────────── */
+/* ── Latin UI: Figtree ────────────────────────────────────────────────────── */
+
+@font-face {
+  font-family: 'Figtree Variable';
+  font-style: normal;
+  font-weight: 300 900;
+  font-display: swap;
+  src:
+    local('Figtree'),
+    url('/fonts/figtree.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+2000-206F, U+2074, U+20AC, U+2212;
+}
+
+/* ── Persian UI: Vazirmatn, applied to the whole tree under lang="fa" ─────── */
 
 @font-face {
   font-family: 'Vazirmatn Variable';
   font-style: normal;
-  font-weight: 100 900;
+  font-weight: 300 800;
   font-display: swap;
   src:
     local('Vazirmatn'),
@@ -39,7 +50,7 @@
 @font-face {
   font-family: 'Vazirmatn Variable';
   font-style: normal;
-  font-weight: 100 900;
+  font-weight: 300 800;
   font-display: swap;
   src:
     local('Vazirmatn'),
@@ -47,48 +58,38 @@
   unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+2000-206F, U+2074, U+20AC, U+2212;
 }
 
-/* ── Display: >= 28px only ────────────────────────────────────────────────── */
+/* ── Figures: amounts, balances, ranks, voucher codes, timestamps ─────────── */
 
+/*
+ * Latin only, and deliberately so: JetBrains Mono has no Persian digits at all.
+ * Under `fa` the numeric face falls back to the body family with `tnum`, which
+ * is what `numericFontClass()` in src/lib/format.ts selects. Declaring a Persian
+ * range here would silently render ۰-۹ as tofu in every balance in the app.
+ */
 @font-face {
-  font-family: 'Fraunces Variable';
-  font-style: normal;
-  font-weight: 100 900;
-  font-display: swap;
-  src:
-    local('Fraunces'),
-    url('/fonts/fraunces.woff2') format('woff2-variations');
-  unicode-range: U+0000-00FF, U+2000-206F, U+2074, U+20AC;
-}
-
-@font-face {
-  font-family: 'Morabba';
-  font-style: normal;
-  font-weight: 100 900;
-  font-display: swap;
-  src:
-    local('Morabba'),
-    url('/fonts/morabba.woff2') format('woff2');
-  unicode-range: U+0600-06FF, U+FB50-FDFF, U+FE70-FEFF, U+200C-200D;
-}
-
-/* ── Tabular figures for the ledger, ranks and balances (Latin) ───────────── */
-
-@font-face {
-  font-family: 'IBM Plex Mono';
+  font-family: 'JetBrains Mono Variable';
   font-style: normal;
   font-weight: 400 600;
   font-display: swap;
   src:
-    local('IBM Plex Mono'),
-    url('/fonts/ibm-plex-mono.woff2') format('woff2');
+    local('JetBrains Mono'),
+    url('/fonts/jetbrains-mono.woff2') format('woff2');
   unicode-range: U+0000-00FF, U+2000-206F;
 }
 
 /*
- * Metric-matched fallbacks. Without these, the swap from system-ui to Vazirmatn
- * moves every baseline in the app — which is exactly the reflow §2 rejects the
- * "Inter + a bolted-on Persian face" pairing for.
+ * Metric-matched fallbacks. Without these, the swap from system-ui to the real
+ * face moves every baseline in the app.
  */
+@font-face {
+  font-family: 'Figtree Fallback';
+  src: local('Arial'), local('Helvetica'), local('Liberation Sans');
+  size-adjust: 100%;
+  ascent-override: 96%;
+  descent-override: 26%;
+  line-gap-override: 0%;
+}
+
 @font-face {
   font-family: 'Vazirmatn Fallback';
   src: local('Arial'), local('Helvetica'), local('Liberation Sans');
