@@ -1,4 +1,4 @@
-import { DEPARTMENTS } from '@kudora/shared';
+import { DEPARTMENTS, fromJalali, toJalali } from '@kudora/shared';
 
 import type {
   AllowancePeriodDto,
@@ -265,10 +265,28 @@ export const period: AllowancePeriodDto = {
   defaultAmount: 500,
   timezone: 'Asia/Tehran',
   rollover: false,
-  opensAt: '2026-08-01T00:00:00.000Z',
-  closesAt: '2026-08-14T20:30:00.000Z',
+  // Derived from the real clock, in the real calendar. The previous pair were
+  // literals, so "days left" was whatever the distance happened to be from
+  // whenever they were typed — it read 4 on a day the answer was 11.
+  opensAt: jalaliMonthStartIso(0),
+  closesAt: jalaliMonthStartIso(1),
   status: 'OPEN',
 };
+
+/**
+ * The start of the Jalali month `offset` months from the current one, as ISO.
+ * Midnight Tehran, matching what the server stores.
+ */
+function jalaliMonthStartIso(offset: number): string {
+  const today = toJalali(new Date());
+  const raw = today.month - 1 + offset;
+  const year = today.year + Math.floor(raw / 12);
+  const month = ((raw % 12) + 12) % 12 + 1;
+  const day = fromJalali({ year, month, day: 1 });
+  return new Date(
+    Date.UTC(day.getUTCFullYear(), day.getUTCMonth(), day.getUTCDate()) - 3.5 * 3_600_000,
+  ).toISOString();
+}
 
 export const wallet: WalletDto = {
   id: id(1, 'wlet'),

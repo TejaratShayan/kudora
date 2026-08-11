@@ -2,7 +2,9 @@ import { useTranslation } from 'react-i18next';
 
 import { cn } from '@/lib/cn';
 import { useLocale } from '@/stores/ui';
-import { daysUntil, formatKudos, numericFontClass } from '@/lib/format';
+import { daysLeftInJalaliMonth } from '@kudora/shared';
+
+import { formatKudos, numericFontClass } from '@/lib/format';
 import type { MeBundle } from '@/data/types';
 
 /**
@@ -32,7 +34,18 @@ export function BalanceCard({ me }: { me: MeBundle }) {
   const granted = Math.max(period.defaultAmount, wallet.givingBalance);
   const given = Math.max(0, granted - wallet.givingBalance);
   const progress = granted > 0 ? Math.min(1, given / granted) : 0;
-  const daysLeft = daysUntil(period.closesAt);
+  /*
+   * Counted from the JALALI month, not from the stored `closesAt`.
+   *
+   * The allowance period is a Persian month — Mordad, not August — and the
+   * figure people check this card for is "how long until my giving allowance
+   * resets". Deriving it from the calendar rather than from a timestamp also
+   * means a stale or mis-seeded `closesAt` cannot make the card lie, which is
+   * exactly what it was doing: the mock's hardcoded date had it reading "4 days
+   * left" on 20 Mordad, when the answer was 11.
+   */
+  void period;
+  const daysLeft = daysLeftInJalaliMonth();
 
   return (
     <div

@@ -38,6 +38,7 @@ import {
   voucherExpiresAt,
 } from '@kudora/shared';
 
+import { currentPeriodKey, jalaliMonthBounds } from '../src/common/time/company-time.js';
 import { PrismaClient } from '../src/generated/prisma/client.js';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -686,16 +687,25 @@ async function main() {
   const tagIds = [...tagIdBySlug.values()];
   let recognitionsMade = 0;
 
+  // Periods are JALALI months. `year`/`month` are plain integers, so this is a
+  // change of meaning rather than of schema — but a database seeded with
+  // Gregorian keys and one seeded with Jalali keys must never be mixed, which is
+  // why `pnpm db:seed` runs after a reset.
+  const TZ = 'Asia/Tehran';
+  const current = currentPeriodKey(NOW, TZ);
   for (let back = PERIOD_COUNT - 1; back >= 0; back--) {
-    const opensAt = new Date(Date.UTC(NOW.getUTCFullYear(), NOW.getUTCMonth() - back, 1));
-    const closesAt = new Date(Date.UTC(NOW.getUTCFullYear(), NOW.getUTCMonth() - back + 1, 1) - 1);
+    // Walk backwards through Jalali months, borrowing across Nowruz.
+    const monthsBack = current.month - 1 - back;
+    const year = current.year + Math.floor(monthsBack / 12);
+    const month = ((monthsBack % 12) + 12) % 12 + 1;
+    const { opensAt, closesAt } = jalaliMonthBounds(year, month, TZ);
     const isCurrent = back === 0;
 
     const period = await prisma.allowancePeriod.upsert({
-      where: { year_month: { year: opensAt.getUTCFullYear(), month: opensAt.getUTCMonth() + 1 } },
+      where: { year_month: { year, month } },
       update: {},
       create: {
-        year: opensAt.getUTCFullYear(), month: opensAt.getUTCMonth() + 1,
+        year, month,
         defaultAmount: ALLOWANCE_DEFAULTS.monthlyAmount,
         opensAt, closesAt, status: isCurrent ? 'OPEN' : 'CLOSED',
         closedAt: isCurrent ? null : closesAt,

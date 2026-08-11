@@ -197,6 +197,18 @@ come from Intl (`fa-IR`), dates from the Persian calendar, and `{{count}}`
 placeholders route through `number` formatting so a Persian sentence never
 carries Latin digits.
 
+**The allowance month is the Jalali month.** `AllowancePeriod.year`/`.month`
+were Gregorian, so the giving allowance reset on the 1st of January, February
+and so on — a "month" that begins and ends mid-Mordad for everybody using it.
+They are now Shamsi, opening at midnight in Tehran and closing exactly where the
+next opens, with the year rolling over at Nowruz rather than on 1 January. The
+columns are integers, so this was a change of meaning, not of schema.
+
+Two functions count days and they count differently, on purpose: the wallet's
+"days left" EXCLUDES today (on 20 Mordad it says 11, because the 21st to the
+31st are what is left to act in), while proration INCLUDES the joining day (a
+joiner on the 20th gets 12/31, because they can give on the 20th).
+
 The Persian table is written in one consistent polite register. A **playful
 overlay** (`fa-playful.ts`) can be switched on by an administrator: informal
 voice, greetings and empty states only. It is a partial resource-bundle merge

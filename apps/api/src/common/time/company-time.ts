@@ -14,6 +14,8 @@
  * Node 24, and the operations needed here are small enough to be exact.
  */
 
+import { fromJalali, jalaliMonthLength, toJalali } from '@kudora/shared';
+
 export interface ZonedDateParts {
   readonly year: number;
   /** 1-12, unlike `Date#getMonth`. */
@@ -82,6 +84,61 @@ export function daysInMonth(year: number, month: number): number {
   return new Date(Date.UTC(year, month, 0)).getUTCDate();
 }
 
+/* ── The allowance month is the JALALI month ──────────────────────────────────
+ *
+ * `AllowancePeriod.year` and `.month` used to be Gregorian, so the monthly
+ * giving allowance reset on the 1st of January, February and so on. Nobody here
+ * works to that calendar: the company runs on Shamsi, every date in the product
+ * is displayed in Shamsi, and "this month" to an employee in Tehran means
+ * Mordad — not the fortnight of August that happens to overlap it.
+ *
+ * The columns are plain integers, so this needed no migration. What it needed
+ * was for every function that decides which period an instant belongs to, how
+ * long that period is, and when it opens and closes, to agree on which calendar
+ * it is counting in.
+ * ─────────────────────────────────────────────────────────────────────────── */
+
+/**
+ * The UTC instant of local midnight on a given Gregorian day.
+ *
+ * Guess UTC midnight, ask the zone what wall-clock time that was, and shift by
+ * the difference. Asia/Tehran has had no DST since 2022, but this is written to
+ * survive a zone that does rather than to assume one that does not.
+ */
+function zonedMidnightUtc(year: number, month: number, day: number, timeZone: string): Date {
+  const guess = Date.UTC(year, month - 1, day, 0, 0, 0);
+  const wall = zonedParts(new Date(guess), timeZone);
+  const wallAsUtc = Date.UTC(wall.year, wall.month - 1, wall.day, wall.hour, wall.minute, wall.second);
+  return new Date(guess - (wallAsUtc - guess));
+}
+
+/** First instant of a Jalali month, in the company timezone. */
+export function jalaliMonthStart(year: number, month: number, timeZone: string): Date {
+  const g = fromJalali({ year, month, day: 1 });
+  return zonedMidnightUtc(g.getUTCFullYear(), g.getUTCMonth() + 1, g.getUTCDate(), timeZone);
+}
+
+/** Opening and closing instants of a Jalali month. Closes when the next opens. */
+export function jalaliMonthBounds(
+  year: number,
+  month: number,
+  timeZone: string,
+): { opensAt: Date; closesAt: Date } {
+  const nextMonth = month === 12 ? 1 : month + 1;
+  const nextYear = month === 12 ? year + 1 : year;
+  return {
+    opensAt: jalaliMonthStart(year, month, timeZone),
+    // A period ends exactly where the next begins. Subtracting a second to make
+    // it "23:59:59" leaves a one-second hole that a send can fall into.
+    closesAt: jalaliMonthStart(nextYear, nextMonth, timeZone),
+  };
+}
+
+/** Days in a Jalali month: 31, 30, or 29/30 for Esfand. */
+export function daysInJalaliMonth(year: number, month: number): number {
+  return jalaliMonthLength(year, month);
+}
+
 export interface ProrationInput {
   /** Full monthly allowance, in whole Kudos. */
   readonly fullAmount: number;
@@ -90,6 +147,12 @@ export interface ProrationInput {
   readonly periodYear: number;
   /** 1-12. */
   readonly periodMonth: number;
+  /**
+   * Kept on the input though the body no longer reads it: `toJalali` already
+   * resolves the date in Tehran, which is the only zone a Jalali date means
+   * anything in. Every call site still passes the company zone, so the day this
+   * has to honour another one, nothing above here changes.
+   */
   readonly timeZone: string;
 }
 
@@ -112,12 +175,13 @@ export function proratedAllowance({
   joinedAt,
   periodYear,
   periodMonth,
-  timeZone,
 }: ProrationInput): number {
   if (fullAmount <= 0) return 0;
 
-  const joined = zonedParts(joinedAt, timeZone);
-  const total = daysInMonth(periodYear, periodMonth);
+  // Both sides in the same calendar, or the comparison below is meaningless:
+  // the period is a Jalali month, so the joining date has to be read as one.
+  const joined = toJalali(joinedAt);
+  const total = daysInJalaliMonth(periodYear, periodMonth);
 
   // Joined before this period: a normal member, full allowance.
   if (joined.year < periodYear || (joined.year === periodYear && joined.month < periodMonth)) {
@@ -133,8 +197,38 @@ export function proratedAllowance({
   return Math.min(fullAmount, Math.max(1, prorated));
 }
 
-/** The calendar month that contains `instant` in the company timezone. */
-export function currentPeriodKey(instant: Date, timeZone: string): { year: number; month: number } {
-  const p = zonedParts(instant, timeZone);
+/**
+ * The allowance period containing `instant` — a JALALI year and month.
+ *
+ * `timeZone` is unused because `toJalali` already reads the date in Tehran,
+ * which is the only zone a Jalali date is ever meaningful in. It stays in the
+ * signature so every caller keeps passing the company zone and the day this
+ * needs to honour a different one, nothing has to change at the call sites.
+ */
+export function currentPeriodKey(
+  instant: Date,
+  _timeZone: string,
+): { year: number; month: number } {
+  const p = toJalali(instant);
   return { year: p.year, month: p.month };
+}
+
+/**
+ * Whole days left in the current allowance period, NOT counting today.
+ *
+ * On 20 Mordad this is 11, because Mordad has 31 days and the 21st through the
+ * 31st are what is left. Today is excluded on purpose: somebody reading "11 days
+ * left" is asking how long they have to act, and today is the day they are
+ * already in.
+ *
+ * NOTE that `proratedAllowance` counts the other way — INCLUSIVELY — and that is
+ * not an inconsistency to be tidied away. A joiner arriving on the 20th can give
+ * on the 20th, so their share is 12/31 of the month. The two functions answer
+ * different questions: "how long do I have" and "how much of this month did you
+ * get". Making either match the other would break the one that changed.
+ */
+export function daysUntilPeriodClose(instant: Date, timeZone: string): number {
+  const { year, month } = currentPeriodKey(instant, timeZone);
+  const today = toJalali(instant);
+  return Math.max(0, daysInJalaliMonth(year, month) - today.day);
 }

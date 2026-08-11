@@ -6,7 +6,7 @@ import {
   jalaliMonthLength,
   toJalali,
   type JalaliParts,
-} from './jalali';
+} from './jalali.js';
 
 /**
  * Calendar conversion, pinned against known dates.

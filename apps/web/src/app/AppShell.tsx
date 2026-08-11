@@ -128,7 +128,17 @@ export function AppShell({ panel }: { panel: Panel }) {
           title={current ? t(`nav.${current.key}`) : t('brand.name')}
         />
 
-        <div className="flex min-h-0 flex-1 md:rounded-wall">
+        {/*
+          `overflow-hidden` is here for the CORNERS, not for scrolling.
+
+          The frame is rounded; the sidebar inside it is a square block of
+          `surface-alt`. Without clipping, that block paints straight through the
+          top-left radius and the frame looks like it has one corner missing —
+          which is exactly what happened when the height was unpinned and this
+          class went with it. The row's height is auto, so nothing is clipped
+          vertically and no scroller is created.
+        */}
+        <div className="flex min-h-0 flex-1 md:overflow-hidden md:rounded-wall">
           <div className="hidden md:flex">
             <Sidebar panel={panel} groups={groups} me={me} />
           </div>

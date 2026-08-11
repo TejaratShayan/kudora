@@ -13,7 +13,7 @@ import {
   toGregorian,
   toJalali,
   type JalaliParts,
-} from '@/lib/jalali';
+} from '@kudora/shared';
 import { useLocale } from '@/stores/ui';
 
 /**

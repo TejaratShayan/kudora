@@ -160,3 +160,20 @@ export function fromGregorian(parts: JalaliParts): Date {
 export function gregorianMonthLength(year: number, month: number): number {
   return new Date(Date.UTC(year, month, 0)).getUTCDate();
 }
+
+
+/**
+ * Whole days left in the Jalali month containing `instant`, NOT counting today.
+ *
+ * On 20 Mordad this is 11: Mordad has 31 days and the 21st through the 31st are
+ * what remains. Today is excluded because somebody reading "11 days left" is
+ * asking how long they have to act, and today is the day they are already in.
+ *
+ * This is the allowance period's own rule, and it lives here so the wallet card
+ * and the server compute it from one definition rather than two that agree until
+ * one of them is edited.
+ */
+export function daysLeftInJalaliMonth(instant: Date = new Date()): number {
+  const today = toJalali(instant);
+  return Math.max(0, jalaliMonthLength(today.year, today.month) - today.day);
+}
