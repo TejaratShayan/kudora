@@ -66,6 +66,7 @@ export const qk = {
   moderation: ['moderation'] as const,
   people: (q: string, department: string) => ['people', q, department] as const,
   personDates: (userId: string) => ['person-dates', userId] as const,
+  comments: (recognitionId: string) => ['comments', recognitionId] as const,
   counterWallet: ['counter', 'wallet'] as const,
   counterSales: ['counter', 'sales'] as const,
   counterLedger: ['counter', 'ledger'] as const,
@@ -947,4 +948,44 @@ export function useUpdatePersonDates(userId: string, mine: boolean) {
       void qc.invalidateQueries({ queryKey: qk.celebrations });
     },
   });
+}
+
+
+/**
+ * Replies.
+ *
+ * `enabled` is the open state of the thread: twenty cards on screen must not be
+ * twenty requests for threads nobody has opened.
+ */
+export function useComments(recognitionId: string, enabled: boolean) {
+  return useQuery({
+    queryKey: qk.comments(recognitionId),
+    queryFn: () => api.getComments(recognitionId),
+    enabled,
+  });
+}
+
+function useCommentMutation<T>(fn: (value: T) => Promise<unknown>, recognitionId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: fn,
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: qk.comments(recognitionId) });
+      // The card carries the count, so the feed it came from has to be refetched
+      // or the number under the button disagrees with the thread above it.
+      void qc.invalidateQueries({ queryKey: ['feed'] });
+      void qc.invalidateQueries({ queryKey: ['profile'] });
+    },
+  });
+}
+
+export function useAddComment(recognitionId: string) {
+  return useCommentMutation((body: string) => api.addComment(recognitionId, body), recognitionId);
+}
+
+export function useRemoveComment(recognitionId: string) {
+  return useCommentMutation(
+    (commentId: string) => api.removeComment(recognitionId, commentId),
+    recognitionId,
+  );
 }

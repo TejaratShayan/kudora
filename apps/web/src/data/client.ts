@@ -58,6 +58,7 @@ import type {
   VendorBankInput,
   VendorLedgerRow,
   PersonDates,
+  CommentDto,
   UpdateDatesInput,
 } from './types';
 import { mockClient } from './mock/client';
@@ -259,6 +260,11 @@ export interface KudoraApi {
    * employment fact that decides anniversary awards and the prorated first
    * allowance, so it is HR's to set and the self-service shape does not carry it.
    */
+  /** Replies. Only readable by somebody who can see the recognition itself. */
+  getComments(recognitionId: string): Promise<CommentDto[]>;
+  addComment(recognitionId: string, body: string): Promise<CommentDto>;
+  removeComment(recognitionId: string, commentId: string): Promise<void>;
+
   getMyDates(): Promise<PersonDates>;
   updateMyDates(input: UpdateDatesInput): Promise<PersonDates>;
   getPersonDates(userId: string): Promise<PersonDates>;

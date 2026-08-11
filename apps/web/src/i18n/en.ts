@@ -407,6 +407,15 @@ export const en = {
     done: 'Done',
   },
 
+  replies: {
+    toggle: 'Replies',
+    empty: 'No replies yet. Be the first to agree.',
+    placeholder: 'Add a reply',
+    send: 'Reply',
+    remove: 'Delete',
+    forbidden: 'That reply contains a word this workspace does not allow.',
+  },
+
   counter: {
     title: 'Counter',
     subtitle: 'Scan a customer code. No balances, no details — just the order.',

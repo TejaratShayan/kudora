@@ -1,4 +1,5 @@
 import { renderToStaticMarkup } from 'react-dom/server';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router';
 import { describe, expect, it } from 'vitest';
 
@@ -60,10 +61,18 @@ describe('renders without a DOM', () => {
 
   it('all three wall directions render the same Persian feed', () => {
     for (const Direction of [NotesDirection, LedgerDirection, BoardDirection]) {
+      /**
+       * A QueryClient, because a wall card now carries a reply thread and that
+       * asks the cache whether the word list is loaded. Retry off and a fresh
+       * client per render: this test asserts markup, never fetching.
+       */
+      const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
       const html = renderToStaticMarkup(
-        <MemoryRouter>
-          <Direction items={items} profileBase="/app/people" />
-        </MemoryRouter>,
+        <QueryClientProvider client={client}>
+          <MemoryRouter>
+            <Direction items={items} profileBase="/app/people" />
+          </MemoryRouter>
+        </QueryClientProvider>,
       );
       // The message is the product — whatever else a direction drops, it must
       // carry the sentence.

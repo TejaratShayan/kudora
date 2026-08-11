@@ -65,6 +65,7 @@ import type {
   VendorBankInput,
   VendorLedgerRow,
   PersonDates,
+  CommentDto,
   UpdateDatesInput,
   VendorLedgerType,
 } from '../types';
@@ -146,6 +147,9 @@ function writeAvatars(next: Record<string, string>): void {
  * hide the one behaviour worth demonstrating: withdrawing a correction restores
  * what the directory said rather than blanking the field.
  */
+/** Threads by recognition. Session-lived, like the rest of the mock's writes. */
+const mockComments = new Map<string, CommentDto[]>();
+
 const dateOverrides = new Map<string, { birthday?: string | null; joinedAt?: string | null; showBirthday?: boolean }>();
 
 function datesFor(userId: string): PersonDates {
@@ -957,6 +961,34 @@ export const mockClient: KudoraApi = {
         .slice(0, 8),
       120,
     );
+  },
+
+  getComments: (recognitionId: string) =>
+    delay(structuredClone(mockComments.get(recognitionId) ?? []), 100),
+
+  addComment: (recognitionId: string, body: string) => {
+    const author = me();
+    const comment: CommentDto = {
+      id: `comment-${nextId++}`,
+      recognitionId,
+      body,
+      createdAt: new Date().toISOString(),
+      user: withAvatar(author),
+    };
+    mockComments.set(recognitionId, [...(mockComments.get(recognitionId) ?? []), comment]);
+    // The count on the card is a cache of the thread, here as on the server.
+    const row = feed.find((r) => r.id === recognitionId);
+    if (row) row.commentCount += 1;
+    return delay(structuredClone(comment));
+  },
+
+  removeComment: (recognitionId: string, commentId: string) => {
+    const thread = mockComments.get(recognitionId) ?? [];
+    const next = thread.filter((c) => c.id !== commentId);
+    mockComments.set(recognitionId, next);
+    const row = feed.find((r) => r.id === recognitionId);
+    if (row && next.length !== thread.length) row.commentCount -= 1;
+    return delay(undefined);
   },
 
   getMyDates: () => delay(datesFor(meId())),

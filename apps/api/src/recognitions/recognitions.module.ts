@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 
 import { ModerationModule } from '../moderation/moderation.module.js';
+import { CommentsController } from './comments.controller.js';
 import { RecognitionsController } from './recognitions.controller.js';
 import { RecognitionsService } from './recognitions.service.js';
 
@@ -11,7 +12,7 @@ import { RecognitionsService } from './recognitions.service.js';
  */
 @Module({
   imports: [ModerationModule],
-  controllers: [RecognitionsController],
+  controllers: [CommentsController, RecognitionsController],
   providers: [RecognitionsService],
   exports: [RecognitionsService],
 })

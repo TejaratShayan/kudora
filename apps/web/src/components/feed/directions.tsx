@@ -5,6 +5,7 @@ import { cn } from '@/lib/cn';
 import { useLocale } from '@/stores/ui';
 import { formatKudos, formatNumber, formatRelativeTime, numericFontClass } from '@/lib/format';
 import { Avatar } from '@/components/Avatar';
+import { Replies } from './Replies';
 import { TagChip } from '@/components/primitives/TagChip';
 import { tagInk } from '@/lib/tag-tint';
 import type { RecognitionDto } from '@/data/types';
@@ -123,6 +124,10 @@ export function NotesDirection({ items, profileBase, onCheer }: DirectionProps) 
                   </button>
                 )}
               </footer>
+
+              {/* Every card, as asked — the thread is collapsed until opened, so
+                  the wall stays a reading surface. */}
+              <Replies recognitionId={item.id} count={item.commentCount} className="mt-3" />
             </article>
           </li>
         );

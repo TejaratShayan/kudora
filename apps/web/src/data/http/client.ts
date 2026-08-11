@@ -60,6 +60,7 @@ import type {
   VendorBankInput,
   VendorLedgerRow,
   PersonDates,
+  CommentDto,
   UpdateDatesInput,
 } from '../types';
 
@@ -344,6 +345,21 @@ export const httpClient: KudoraApi = {
     }),
 
   getProfile: (userId: string) => request<ProfileBundle>(`/users/${userId}/profile`),
+
+  getComments: (recognitionId: string) =>
+    request<CommentDto[]>(`/recognitions/${recognitionId}/comments`),
+
+  addComment: (recognitionId: string, body: string) =>
+    request<CommentDto>(`/recognitions/${recognitionId}/comments`, {
+      method: 'POST',
+      body: JSON.stringify({ body }),
+    }),
+
+  removeComment: async (recognitionId: string, commentId: string) => {
+    await request<{ ok: true }>(`/recognitions/${recognitionId}/comments/${commentId}`, {
+      method: 'DELETE',
+    });
+  },
 
   getMyDates: () => request<PersonDates>('/me/dates'),
 

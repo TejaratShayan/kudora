@@ -87,6 +87,8 @@ export const AUDIT_ACTIONS = {
    * Both dates pay Kudos — an anniversary award and the prorated first
    * allowance — so a correction to either is a money event, not an edit.
    */
+  commentPosted: 'recognition.comment.posted',
+  commentRemoved: 'recognition.comment.removed',
   personDatesChanged: 'people.dates.changed',
   userJoined: 'directory.user.joined',
   userDeactivated: 'directory.user.deactivated',
