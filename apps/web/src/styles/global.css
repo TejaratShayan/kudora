@@ -266,12 +266,34 @@ html[lang='fa'] .label-caps {
  * A form field, and the only place the ring is drawn as border + glow rather
  * than as an outline: an input already has a border, so recolouring it is both
  * the cheapest and the clearest signal.
+ *
+ * ── It carries its own SIZE, and that is the fix for a recurring bug ─────────
+ *
+ * This used to set colour, border and radius only. Every control that looked
+ * right was adding `px-3.5 py-2.5 text-lg` at the call site, and every control
+ * that forgot came out as a 20px sliver with its text flush against the border —
+ * which is what happened to the people search, the team filter, the reply box
+ * and three payout inputs. A utility named `field` that yields an unusable
+ * control unless the author remembers three more classes is a trap, not a
+ * utility.
+ *
+ * A call site may still deviate — the sign-in fields are deliberately taller —
+ * but it now deviates from something correct instead of building from nothing.
  */
 @utility field {
   background-color: var(--color-surface);
   border: 1px solid var(--color-line-input);
   border-radius: var(--radius-card);
   color: var(--color-ink);
+  /* 40px tall at the default font size: a comfortable target that still sits
+     inside a dense admin row. */
+  min-block-size: calc(var(--spacing) * 10);
+  padding-block: calc(var(--spacing) * 2.5);
+  padding-inline: calc(var(--spacing) * 3.5);
+  font-size: var(--text-lg);
+  /* WIDTH IS NOT SET HERE. It was, briefly, and it silently beat `w-auto` on
+     the team filter — a utility that decides layout as well as appearance takes
+     a decision away from the call site that is the only place able to make it. */
 
   &::placeholder {
     color: var(--color-muted-3);

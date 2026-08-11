@@ -109,19 +109,35 @@ export function Replies({
             </ul>
           )}
 
-          <div className="mt-3 flex items-end gap-2">
-            <label className="flex-1">
-              <span className="sr-only">{t('replies.placeholder')}</span>
-              <textarea
-                className="field min-h-[2.75rem] w-full resize-y py-2"
-                rows={1}
-                value={draft}
-                onChange={(event) => setDraft(event.target.value)}
-                placeholder={t('replies.placeholder')}
-                maxLength={1000}
-              />
-            </label>
-            <Button size="sm" variant="primary" disabled={!canSend} onClick={() => void submit()}>
+          {/*
+            `items-stretch` with both controls as DIRECT children of the row.
+            The textarea used to sit inside a <label> wrapper, so the flex item
+            was the label and the button matched its height rather than the
+            field's — five pixels out, and visibly so. The label is gone and the
+            accessible name comes from `aria-label` instead.
+          */}
+          <div className="mt-3 flex items-stretch gap-2">
+            <textarea
+              aria-label={t('replies.placeholder')}
+              /*
+               * `field-sizing: content` grows the box with what is typed, so a
+               * long reply needs neither a drag handle nor an inner scrollbar —
+               * the two things a one-line textarea otherwise forces on you.
+               */
+              className="field min-h-10 flex-1 resize-none [field-sizing:content]"
+              rows={1}
+              value={draft}
+              onChange={(event) => setDraft(event.target.value)}
+              placeholder={t('replies.placeholder')}
+              maxLength={1000}
+            />
+            <Button
+              className="shrink-0 self-stretch px-4"
+              size="sm"
+              variant="primary"
+              disabled={!canSend}
+              onClick={() => void submit()}
+            >
               {t('replies.send')}
             </Button>
           </div>

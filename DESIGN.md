@@ -92,8 +92,12 @@ sizes; that is why `accent-strong` exists.
 
 Paper. One card (`surface` on a `line` hairline, `0 1px 2px @ 4%`), one
 wall-card variant (radius 16, lifts on hover — border firms, shadow to 7%),
-one field style (border recolours to accent + 3px glow on focus; the border
-change is the WCAG-compliant part, the glow is findability). Depth comes from
+one field style, which carries its own SIZE as well as its colours — 40px tall,
+14px of inline padding — so a bare `field` is a complete control rather than an
+unusable sliver that needs three more classes remembered at every call site.
+Deviating is still allowed and the call site still wins; it just deviates from
+something correct. (Focus: the border recolours to accent with a 3px glow — the
+border change is the WCAG-compliant part, the glow is findability.) Depth comes from
 the hairline and spacing; there is no elevation ladder and no glass.
 
 **There is now a dark scheme.** It was a documented non-goal for months — the
