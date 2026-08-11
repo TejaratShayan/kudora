@@ -186,14 +186,9 @@ export const envSchema = z.object({
   DIGEST_CRON: cron.default('0 9 * * 1'),
   NUDGE_CRON: cron.default('0 10 * * 3'),
 
-  // ── Email ──────────────────────────────────────────────────────────────────
-  SMTP_HOST: z.string().min(1).default('localhost'),
-  SMTP_PORT: port.default(1025),
-  SMTP_USER: optionalString,
-  SMTP_PASSWORD: optionalString,
-  SMTP_SECURE: bool(false),
-  MAIL_FROM: z.string().min(1).default('Kudora <no-reply@localhost>'),
-  MAILPIT_UI_PORT: port.optional(),
+  // No email. Notifications are in-app only, so there is no SMTP block here —
+  // validating transport settings for a transport that does not exist is how a
+  // deployment ends up believing mail is configured.
 
   // ── Integrations (all optional; features degrade cleanly when unset) ───────
   SLACK_BOT_TOKEN: optionalString,

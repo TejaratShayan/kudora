@@ -1,6 +1,6 @@
 # Kudora — local development stack.
 #
-#   docker compose up -d                   postgres + redis + mailpit
+#   docker compose up -d                   postgres + redis
 #   docker compose --profile ldap up -d     ...plus seeded OpenLDAP + phpLDAPadmin
 #
 # Auth runs against the real Active Directory by default (see .env); the ldap
@@ -61,7 +61,7 @@ services:
     container_name: kudora-redis
     restart: unless-stopped
     # BullMQ requires eviction to be disabled: an evicted job key is a silently
-    # lost allowance grant or digest email. noeviction makes overload loud.
+    # lost allowance grant or period rollover. noeviction makes overload loud.
     # OPT-IN AUTH. With REDIS_PASSWORD unset the container runs open, which
     # keeps every existing dev setup working; set it in .env and both the
     # server and the healthcheck pick it up. Production MUST set it: an open
@@ -137,24 +137,6 @@ services:
       timeout: 10s
       retries: 15
       start_period: 30s
-
-  mailpit:
-    image: axllent/mailpit:v1.30.6
-    container_name: kudora-mailpit
-    restart: unless-stopped
-    environment:
-      MP_MAX_MESSAGES: 5000
-      MP_SMTP_AUTH_ACCEPT_ANY: 1
-      MP_SMTP_AUTH_ALLOW_INSECURE: 1
-    ports:
-      - '${SMTP_PORT:-1025}:1025' # SMTP sink for digests and notifications
-      - '${MAILPIT_UI_PORT:-8025}:8025' # web UI
-    healthcheck:
-      test: ['CMD', 'sh', '-c', 'nc -z localhost 1025 || exit 1']
-      interval: 10s
-      timeout: 5s
-      retries: 6
-      start_period: 5s
 
   phpldapadmin:
     image: osixia/phpldapadmin:0.9.0
