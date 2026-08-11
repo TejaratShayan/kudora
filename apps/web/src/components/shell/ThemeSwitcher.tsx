@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next';
 
+import { cn } from '@/lib/cn';
 import { useUiStore, type ThemeChoice } from '@/stores/ui';
 
 /**
@@ -25,20 +26,20 @@ import { useUiStore, type ThemeChoice } from '@/stores/ui';
  */
 const CHOICES: readonly ThemeChoice[] = ['light', 'system', 'dark'];
 
-export function ThemeSwitcher() {
+export function ThemeSwitcher({ block = false }: { block?: boolean }) {
   const { t } = useTranslation();
   const theme = useUiStore((s) => s.theme);
   const setTheme = useUiStore((s) => s.setTheme);
 
   return (
-    <div className="seg-track w-full" role="group" aria-label={t('theme.label')}>
+    <div className={cn('seg-track', block && 'w-full')} role="group" aria-label={t('theme.label')}>
       {CHOICES.map((value) => (
         <button
           key={value}
           type="button"
           onClick={() => setTheme(value)}
           aria-pressed={theme === value}
-          className="seg-item flex-1 px-2 py-1 text-xs"
+          className={cn('seg-item px-2 py-1 text-xs', block && 'flex-1')}
         >
           {t(`theme.${value}`)}
         </button>

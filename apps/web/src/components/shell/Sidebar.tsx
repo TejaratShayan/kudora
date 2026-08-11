@@ -33,7 +33,6 @@ interface SidebarProps {
 export function Sidebar({ panel, groups, me }: SidebarProps) {
   const { t } = useTranslation();
   const session = useSessionStore((s) => s.session);
-  const logout = useSessionStore((s) => s.logout);
 
   const isCafe = panel === 'cafe';
 
@@ -53,7 +52,7 @@ export function Sidebar({ panel, groups, me }: SidebarProps) {
      * to show the sidebar — which is most of them — nothing changes.
      */
     <aside className="flex w-59 shrink-0 flex-col gap-4.5 border-e border-line-2 bg-surface-alt px-3.5 py-5">
-      <Brand panel={panel} />
+      <Brand panel={panel} withSignOut />
 
       {!isCafe && me && <BalanceCard me={me} />}
 
@@ -73,8 +72,9 @@ export function Sidebar({ panel, groups, me }: SidebarProps) {
 
       <div className="flex flex-col gap-3 border-t border-line-2 pt-3.5">
         <PanelSwitcher current={panel} />
-        <LocaleSwitcher />
-        <ThemeSwitcher />
+        {/* Full width here so the three stacked controls line up as a set. */}
+        <LocaleSwitcher block />
+        <ThemeSwitcher block />
 
         {isCafe || !session ? (
           <div className="px-1">
@@ -97,14 +97,6 @@ export function Sidebar({ panel, groups, me }: SidebarProps) {
             </span>
           </Link>
         )}
-
-        <button
-          type="button"
-          onClick={() => void logout()}
-          className="pressable rounded-control px-1 py-1 text-start text-xs font-semibold text-muted-2 hover:text-ink"
-        >
-          {t('auth.signOut')}
-        </button>
       </div>
     </aside>
   );

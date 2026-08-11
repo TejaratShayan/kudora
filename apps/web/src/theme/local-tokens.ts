@@ -81,7 +81,7 @@ export const semantic = {
    * around it, so the control loses its groove and the segments read as three
    * loose buttons.
    */
-  sunken: '#efe9e1',
+  sunken: '#e7e0d6',
 } as const;
 
 /**

@@ -191,7 +191,15 @@ delete the message.
 
 ## 6. Both languages, one register each
 
-Persian and English are both first-class. RTL is `dir` on `<html>` plus
+Persian and English are both first-class, and **English is the default** — a
+first visit lands in English and in the light scheme, with both switches one
+click away in the sidebar. That is a deployment choice, not a statement about
+which language matters: the Persian table is complete and the i18n test asserts
+that `fa` covers every `en` key. Light is the default for the same kind of
+reason — `system` is offered as the middle option, but somebody opening this for
+the first time on a machine set to dark should see the design as approved.
+
+RTL is `dir` on `<html>` plus
 logical properties everywhere — there is no `[dir=rtl]` sheet. Persian digits
 come from Intl (`fa-IR`), dates from the Persian calendar, and `{{count}}`
 placeholders route through `number` formatting so a Persian sentence never

@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { SUPPORTED_LOCALES, type Locale } from '@kudora/shared';
 
+import { cn } from '@/lib/cn';
 import { useUiStore } from '@/stores/ui';
 
 /** Each locale is named in its OWN language. Nobody looks for "Persian". */
@@ -25,7 +26,7 @@ const NAMES: Record<Locale, string> = {
  * Because every component in this app is written with logical properties, step 3
  * is the whole of RTL support: there is no mirrored stylesheet to keep in sync.
  */
-export function LocaleSwitcher() {
+export function LocaleSwitcher({ block = false }: { block?: boolean }) {
   const { i18n } = useTranslation();
   const locale = useUiStore((s) => s.locale);
   const setLocale = useUiStore((s) => s.setLocale);
@@ -35,9 +36,7 @@ export function LocaleSwitcher() {
   }, [locale, i18n]);
 
   return (
-    /* Full width with equal segments, matching PanelSwitcher directly above it:
-       three stacked controls of three different widths read as an accident. */
-    <div className="seg-track w-full" role="group">
+    <div className={cn('seg-track', block && 'w-full')} role="group">
       {SUPPORTED_LOCALES.map((value) => (
         <button
           key={value}
@@ -45,7 +44,7 @@ export function LocaleSwitcher() {
           lang={value}
           onClick={() => setLocale(value)}
           aria-pressed={locale === value}
-          className="seg-item flex-1 px-2 py-1 text-xs"
+          className={cn('seg-item px-2 py-1 text-xs', block && 'flex-1')}
         >
           {NAMES[value]}
         </button>

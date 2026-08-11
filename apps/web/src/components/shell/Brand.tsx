@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next';
 
+import { useSessionStore } from '@/stores/session';
 import type { Panel } from '@/stores/session';
 
 /**
@@ -9,8 +10,18 @@ import type { Panel } from '@/stores/session';
  * four different navigations, and "which Kudora am I in" is the first question
  * anyone asks when a colleague describes a screen they cannot find.
  */
-export function Brand({ panel, compact = false }: { panel: Panel; compact?: boolean }) {
+export function Brand({
+  panel,
+  compact = false,
+  /** The sidebar shows sign-out here; the mobile bar already has its own. */
+  withSignOut = false,
+}: {
+  panel: Panel;
+  compact?: boolean;
+  withSignOut?: boolean;
+}) {
   const { t } = useTranslation();
+  const logout = useSessionStore((s) => s.logout);
 
   return (
     <div className="flex items-center gap-2.5">
@@ -37,6 +48,41 @@ export function Brand({ panel, compact = false }: { panel: Panel; compact?: bool
           </span>
         )}
       </span>
+
+      {withSignOut && (
+        <button
+          type="button"
+          onClick={() => void logout()}
+          title={t('auth.signOut')}
+          aria-label={t('auth.signOut')}
+          /*
+           * Icon-only, and therefore labelled twice: `aria-label` for screen
+           * readers and `title` for the sighted person who does not recognise
+           * the glyph. A power symbol is only obvious once you already know what
+           * it does here.
+           *
+           * `ms-auto` pushes it to the far edge in both directions — the trailing
+           * corner in LTR, the leading one in RTL — without a direction check.
+           */
+          className="pressable ms-auto grid size-8 shrink-0 place-items-center rounded-control text-muted-3 transition-colors hover:bg-surface hover:text-danger"
+        >
+          <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="none">
+            {/* The IEC power glyph: a broken ring with a vertical bar. */}
+            <path
+              d="M8 2v5"
+              stroke="currentColor"
+              strokeWidth="1.7"
+              strokeLinecap="round"
+            />
+            <path
+              d="M4.9 4.4a4.6 4.6 0 1 0 6.2 0"
+              stroke="currentColor"
+              strokeWidth="1.7"
+              strokeLinecap="round"
+            />
+          </svg>
+        </button>
+      )}
     </div>
   );
 }

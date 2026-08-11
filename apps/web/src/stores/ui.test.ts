@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import html from '../../index.html?raw';
 
-import { STORAGE_KEYS, DEFAULT_LOCALE } from './ui';
+import { STORAGE_KEYS, DEFAULT_LOCALE, DEFAULT_THEME } from './ui';
 
 /**
  * index.html carries a tiny pre-paint script that applies the stored theme and
@@ -19,9 +19,18 @@ describe('pre-paint script agrees with the UI store', () => {
     expect(html).toContain(`localStorage.getItem('${STORAGE_KEYS.locale}')`);
   });
 
-  it('seeds the document with the primary display locale', () => {
-    expect(DEFAULT_LOCALE).toBe('fa');
-    expect(html).toContain('<html lang="fa" dir="rtl">');
+  it('seeds the document with the default locale', () => {
+    // The markup and the store have to agree, or the first paint is in one
+    // language and the first render is in the other.
+    expect(DEFAULT_LOCALE).toBe('en');
+    expect(html).toContain('<html lang="en" dir="ltr">');
+  });
+
+  it('defaults to light rather than to the operating system', () => {
+    expect(DEFAULT_THEME).toBe('light');
+    // Anything that is not an explicit "system" gets an explicit attribute, so a
+    // first visit on a dark machine still opens in the approved light design.
+    expect(html).toContain("if (theme !== 'system')");
   });
 
   it('derives dir from the locale rather than hardcoding it', () => {

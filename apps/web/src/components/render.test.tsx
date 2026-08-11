@@ -1,7 +1,33 @@
+/**
+ * Put the UI store into Persian BEFORE the module graph loads.
+ *
+ * `useLocale` is a zustand selector, and zustand v5 serves
+ * `useSyncExternalStore` its INITIAL state during a static render — so calling
+ * `setState` from a test body changes nothing that `renderToStaticMarkup` can
+ * see. The initial state is read from `localStorage` at module evaluation, and
+ * `vi.hoisted` is the one hook that runs before imports, so this is where the
+ * locale for these tests has to be decided.
+ *
+ * It matters because English is now the default, and these tests exist for the
+ * Persian path specifically: the failure they catch is a component that only
+ * works in the Latin code path.
+ */
+vi.hoisted(() => {
+  const store = new Map([['kudora.locale', 'fa']]);
+  globalThis.localStorage = {
+    getItem: (key: string) => store.get(key) ?? null,
+    setItem: (key: string, value: string) => void store.set(key, value),
+    removeItem: (key: string) => void store.delete(key),
+    clear: () => store.clear(),
+    key: () => null,
+    length: 0,
+  };
+});
+
 import { renderToStaticMarkup } from 'react-dom/server';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { initI18n } from '@/i18n';
 import { Avatar } from '@/components/Avatar';
@@ -26,6 +52,7 @@ import * as fx from '@/data/mock/fixtures';
  * often catches is a component that only works in the Latin code path.
  */
 initI18n('fa');
+
 
 const items = fx.recognitions.slice(0, 3);
 

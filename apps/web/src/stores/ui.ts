@@ -14,11 +14,21 @@ export const STORAGE_KEYS = {
 } as const;
 
 /**
- * Persian is the primary display locale for this deployment (DESIGN.md §6), so
- * it is the default rather than a fallback — an employee should never see the
- * app in English before their preference loads.
+ * English is the default. Persian is not a fallback and not a translation —
+ * both locales are first-class, the Persian table is complete, and the switch is
+ * one click in the sidebar — but a first visit lands in English.
  */
-export const DEFAULT_LOCALE: Locale = 'fa';
+export const DEFAULT_LOCALE: Locale = 'en';
+
+/**
+ * Light is the default, rather than following the operating system.
+ *
+ * `system` remains available and is what the middle segment of the theme control
+ * selects. It is not the DEFAULT because the approved design is the light one:
+ * somebody opening this for the first time on a machine set to dark should see
+ * the product as it was designed, then choose otherwise if they want to.
+ */
+export const DEFAULT_THEME: ThemeChoice = 'light';
 
 function read<T extends string>(key: string, allowed: readonly T[], fallback: T): T {
   try {
@@ -84,7 +94,7 @@ interface UiState {
 }
 
 export const useUiStore = create<UiState>((set) => ({
-  theme: read<ThemeChoice>(STORAGE_KEYS.theme, ['light', 'dark', 'system'], 'system'),
+  theme: read<ThemeChoice>(STORAGE_KEYS.theme, ['light', 'dark', 'system'], DEFAULT_THEME),
   locale: read<Locale>(STORAGE_KEYS.locale, SUPPORTED_LOCALES, DEFAULT_LOCALE),
   composerOpen: false,
   composerPrefill: null,

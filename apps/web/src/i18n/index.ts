@@ -32,10 +32,10 @@ export const resources = {
  *
  * Two deliberate choices:
  *
- *  - `fallbackLng: 'en'` but `lng` defaults to `fa`. Persian is the primary
- *    display locale for this deployment; English is the second locale, not the
- *    source of truth. The fallback exists for a missing key, not as the default
- *    experience.
+ *  - `fallbackLng: 'en'`, and `lng` defaults to `en` as well. Both locales are
+ *    first-class and the Persian table is complete — the i18n test asserts that
+ *    `fa` covers every `en` key — but a first visit lands in English and the
+ *    switch is one click away in the sidebar.
  *  - No language detector plugin. The locale lives in the UI store, which also
  *    owns `dir` and `lang` on <html>; a second source of truth for "what
  *    language is this" is how an app ends up LTR in Persian.

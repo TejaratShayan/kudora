@@ -1,16 +1,16 @@
 <!doctype html>
 <!--
-  lang/dir are seeded to the deployment's primary locale (Persian) and then kept
-  in sync with the locale store on <html>. They are NOT hardcoded anywhere else:
-  every layout rule in the app uses logical properties, so flipping `dir` is the
-  whole of RTL support.
+  lang/dir are seeded to the DEFAULT locale (English) and then kept in sync with
+  the locale store on <html>. They are NOT hardcoded anywhere else: every layout
+  rule in the app uses logical properties, so flipping `dir` is the whole of RTL
+  support, and Persian remains one click away and fully first-class.
 -->
-<html lang="fa" dir="rtl">
+<html lang="en" dir="ltr">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <title>کودورا</title>
-    <meta name="description" content="قدردانی همکاران از یکدیگر" />
+    <title>Kudora</title>
+    <meta name="description" content="Peer recognition that turns into real rewards" />
 
     <!--
       Applied before first paint so the app never flashes the wrong scheme or the
@@ -21,8 +21,12 @@
       (function () {
         try {
           var root = document.documentElement;
+          // No stored choice means LIGHT, not the operating system's preference:
+          // the approved design is the light one, and it is what somebody opening
+          // this for the first time should see. Only an explicit "system" leaves
+          // the attribute off so the media query can decide.
           var theme = localStorage.getItem('kudora.theme');
-          if (theme === 'light' || theme === 'dark') root.setAttribute('data-theme', theme);
+          if (theme !== 'system') root.setAttribute('data-theme', theme === 'dark' ? 'dark' : 'light');
 
           var locale = localStorage.getItem('kudora.locale');
           if (locale === 'en' || locale === 'fa') {
