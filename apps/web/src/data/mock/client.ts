@@ -98,8 +98,72 @@ function delay<T>(value: T, ms = LATENCY_MS): Promise<T> {
 }
 
 /* Mutable session state — reset on reload, which is the right lifetime. */
-/** An object URL for an avatar uploaded this session, so the change is visible. */
-let uploadedAvatarUrl: string | null = null;
+
+/**
+ * Uploaded avatars, keyed by the person they belong to.
+ *
+ * This replaced a single module-level object URL, which had two bugs that
+ * together produced "I uploaded a photo and nobody else can see it":
+ *
+ *   1. It was applied to EVERY profile, so opening a colleague's page showed
+ *      your picture on their name.
+ *   2. `URL.createObjectURL` is scoped to the tab that made it. The feed, the
+ *      leaderboard, the header and every other tab held a URL that resolved to
+ *      nothing — so the photo appeared on exactly one screen.
+ *
+ * A data URL in `localStorage`, keyed by user id, fixes both: it is per-person,
+ * it survives a reload, and it is readable from another tab — which is as close
+ * as a mock gets to "another person can see it". The real API stores bytes in
+ * Postgres and serves them from /users/:id/avatar; this models the OUTCOME.
+ */
+const AVATAR_KEY = 'kudora.mock.avatars';
+
+function readAvatars(): Record<string, string> {
+  try {
+    const raw = localStorage.getItem(AVATAR_KEY);
+    const parsed: unknown = raw === null ? {} : JSON.parse(raw);
+    return typeof parsed === 'object' && parsed !== null ? (parsed as Record<string, string>) : {};
+  } catch {
+    return {};
+  }
+}
+
+function writeAvatars(next: Record<string, string>): void {
+  try {
+    localStorage.setItem(AVATAR_KEY, JSON.stringify(next));
+  } catch {
+    /* private mode, or a picture larger than the storage quota */
+  }
+}
+
+/** The avatar to show for a person: their upload if there is one, else theirs. */
+export function avatarFor(userId: string, fallback: string | null): string | null {
+  return readAvatars()[userId] ?? fallback;
+}
+
+/**
+ * Applies uploaded avatars to anything user-shaped on its way out.
+ *
+ * Applied at every read rather than written into the fixtures, because the
+ * fixtures are built once at module load and an upload happens later — and
+ * possibly in another tab, which is the case that was broken.
+ */
+function withAvatar<T extends { id: string; avatarUrl: string | null }>(user: T): T {
+  const resolved = avatarFor(user.id, user.avatarUrl);
+  return resolved === user.avatarUrl ? user : { ...user, avatarUrl: resolved };
+}
+
+/**
+ * PNG and JPEG signatures. The same two the server accepts, recognised the same
+ * way: from the bytes, never from `file.type`, which the browser infers from the
+ * extension and a renamed `.exe` therefore claims freely.
+ */
+function sniffImageType(head: Uint8Array): 'png' | 'jpeg' | null {
+  const starts = (...bytes: number[]): boolean => bytes.every((b, i) => head[i] === b);
+  if (starts(0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a)) return 'png';
+  if (starts(0xff, 0xd8, 0xff)) return 'jpeg';
+  return null;
+}
 let feed: RecognitionDto[] = [...fx.recognitions];
 let wallet = { ...fx.wallet };
 let notifications: NotificationDto[] = [...fx.notifications];
@@ -376,8 +440,8 @@ function matchesScope(r: RecognitionDto, query: FeedQuery): boolean {
  */
 function me(): ReturnType<typeof fx.userDetail> {
   const session = getMockSession();
-  if (session === null) return fx.currentUser;
-  return { ...fx.userDetail(session.seed), roles: session.roles };
+  if (session === null) return withAvatar(fx.currentUser);
+  return withAvatar({ ...fx.userDetail(session.seed), roles: session.roles });
 }
 
 function meId(): string {
@@ -673,7 +737,7 @@ export const mockClient: KudoraApi = {
     }
     setMockSession(session);
     return delay({
-      user: { ...fx.userDetail(session.seed), roles: session.roles },
+      user: withAvatar({ ...fx.userDetail(session.seed), roles: session.roles }),
       accessToken: 'mock-access-token',
       csrfToken: 'mock-csrf-token',
       impersonatedBy: null,
@@ -689,7 +753,7 @@ export const mockClient: KudoraApi = {
     const session = getMockSession();
     if (session === null) return Promise.resolve(null);
     return delay({
-      user: { ...fx.userDetail(session.seed), roles: session.roles },
+      user: withAvatar({ ...fx.userDetail(session.seed), roles: session.roles }),
       accessToken: 'mock-access-token',
       csrfToken: 'mock-csrf-token',
       impersonatedBy: null,
@@ -714,7 +778,11 @@ export const mockClient: KudoraApi = {
 
     const start = query.cursor ? Number(query.cursor) : 0;
     const limit = query.limit ?? PAGE_SIZE;
-    const items = all.slice(start, start + limit);
+    // Avatars applied here rather than baked into the fixture: an upload happens
+    // after module load, and possibly in another tab.
+    const items = all
+      .slice(start, start + limit)
+      .map((r) => ({ ...r, sender: withAvatar(r.sender), receiver: withAvatar(r.receiver) }));
     const next = start + limit < all.length ? String(start + limit) : null;
 
     return delay({ items, nextCursor: next });
@@ -836,7 +904,7 @@ export const mockClient: KudoraApi = {
 
   searchUsers(query: string): Promise<UserSummary[]> {
     const q = query.trim().toLowerCase();
-    const pool = fx.users.filter((u) => u.id !== meId());
+    const pool = fx.users.filter((u) => u.id !== meId()).map(withAvatar);
     if (!q) return delay(pool.slice(0, 8), 120);
     return delay(
       pool
@@ -855,11 +923,11 @@ export const mockClient: KudoraApi = {
     const seen = new Map<string, UserSummary>();
     for (const r of feed) {
       if (r.sender.id !== meId()) continue;
-      if (!seen.has(r.receiver.id)) seen.set(r.receiver.id, r.receiver);
+      if (!seen.has(r.receiver.id)) seen.set(r.receiver.id, withAvatar(r.receiver));
     }
     for (const u of fx.users) {
       if (seen.size >= 6) break;
-      if (u.id !== meId()) seen.set(u.id, u);
+      if (u.id !== meId()) seen.set(u.id, withAvatar(u));
     }
     return delay([...seen.values()].slice(0, 6), 120);
   },
@@ -875,7 +943,7 @@ export const mockClient: KudoraApi = {
   },
 
   getLeaderboard(): Promise<LeaderboardRow[]> {
-    return delay(fx.leaderboard);
+    return delay(fx.leaderboard.map((row) => ({ ...row, user: withAvatar(row.user) })));
   },
 
   getRewards(): Promise<RewardDto[]> {
@@ -923,7 +991,7 @@ export const mockClient: KudoraApi = {
         samAccountName: user.samAccountName,
         displayName: user.displayName,
         title: user.title,
-        avatarUrl: uploadedAvatarUrl ?? user.avatarUrl,
+        avatarUrl: avatarFor(user.id, user.avatarUrl),
         hasDirectoryPhoto: user.hasDirectoryPhoto,
         department: user.department,
         manager: null,
@@ -957,15 +1025,38 @@ export const mockClient: KudoraApi = {
    * implementation here would drift and give false confidence. What it does model is
    * the size limit, because that is the error a developer will actually hit.
    */
-  uploadAvatar: (file: Blob) => {
+  uploadAvatar: async (file: Blob) => {
     if (file.size > 2 * 1024 * 1024) {
-      return Promise.reject(
-        new Error(`That image is ${Math.round(file.size / 1024)}KB. The limit is 2048KB.`),
-      );
+      throw new Error(`That image is ${Math.round(file.size / 1024)}KB. The limit is 2048KB.`);
     }
-    uploadedAvatarUrl = URL.createObjectURL(file);
+    // Type checked from the FIRST BYTES, not from `file.type`, which is supplied
+    // by the browser from the file extension and is therefore a claim rather than
+    // a fact. The server does the authoritative check; doing the same kind of
+    // check here means a developer meets the same refusal.
+    const head = new Uint8Array(await file.slice(0, 12).arrayBuffer());
+    if (sniffImageType(head) === null) {
+      throw new Error('That file is not a PNG or JPEG image.');
+    }
+
+    const dataUrl = await new Promise<string>((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => {
+        // `readAsDataURL` always yields a string; the union exists because the
+        // same reader can produce an ArrayBuffer from a different method.
+        const result = reader.result;
+        if (typeof result === 'string') resolve(result);
+        else reject(new Error('Could not read that file.'));
+      };
+      reader.onerror = () => reject(new Error('Could not read that file.'));
+      reader.readAsDataURL(file);
+    });
+
+    const avatars = readAvatars();
+    avatars[meId()] = dataUrl;
+    writeAvatars(avatars);
+
     return delay({
-      avatarUrl: uploadedAvatarUrl,
+      avatarUrl: dataUrl,
       width: 512,
       height: 512,
       byteSize: file.size,
@@ -974,7 +1065,8 @@ export const mockClient: KudoraApi = {
   },
 
   removeAvatar: () => {
-    uploadedAvatarUrl = null;
+    const avatars = readAvatars();
+    writeAvatars(Object.fromEntries(Object.entries(avatars).filter(([id]) => id !== meId())));
     return delay(undefined);
   },
 
