@@ -32,6 +32,47 @@
   }
 
   /*
+   * ── Persian is a cursive script, and tracking damages it ──────────────────
+   *
+   * Latin display type benefits from slight negative tracking; the headings in
+   * this app carry -0.03em and the wall message -0.012em for exactly that
+   * reason. Applied to Persian the same rule is not a subtle improvement in the
+   * other direction — it is wrong. Arabic-script letters JOIN, and pulling them
+   * together crowds the connecting strokes and the dots below ب پ ت ث, while
+   * pushing them apart (the 0.08em on caps labels) opens visible gaps in words
+   * that are meant to be continuous.
+   *
+   * So tracking is neutralised for the whole Persian tree rather than removed
+   * from each utility: a future component that reaches for `tracking-tight`
+   * would otherwise reintroduce it in the one locale where it hurts, and nobody
+   * reviewing that diff in English would see anything wrong.
+   *
+   * The universal selector is deliberate and its specificity is the point —
+   * (0,1,1) beats any single Tailwind utility class, so this wins without
+   * `!important` and without touching 26 call sites.
+   */
+  html[lang='fa'],
+  html[lang='fa'] *,
+  html[lang='fa'] *::before,
+  html[lang='fa'] *::after {
+    letter-spacing: normal;
+  }
+
+  /*
+   * More leading, because the script needs it.
+   *
+   * Persian sits on a deeper vertical envelope than Latin at the same font
+   * size: descenders on ج چ ح خ ی reach further, and the dots above and below
+   * sit outside the letterform. Latin line heights that look generous become
+   * cramped, and in a paragraph the descenders of one line start touching the
+   * dots of the next. 1.75 on body copy is the smallest value where that stops
+   * happening at these sizes.
+   */
+  html[lang='fa'] body {
+    line-height: 1.75;
+  }
+
+  /*
    * NOTE THE ABSENCE OF `background-color` HERE.
    *
    * `html` already carries the desk colour, and an html background PROPAGATES to
@@ -96,11 +137,16 @@
 /**
  * The message is the product. 18/1.55 on a 68ch measure — the one piece of type
  * in the app sized for reading rather than for scanning.
+ *
+ * Under `fa` it gets more leading (see the note in the base layer) and loses its
+ * negative tracking, because the sentence somebody wrote about a colleague is
+ * the last place in the product that should be typeset carelessly.
  */
 @utility message-body {
   font-size: var(--text-xl);
   line-height: 1.55;
   letter-spacing: -0.012em;
+  text-wrap: pretty;
   color: var(--color-ink-strong);
   max-inline-size: var(--message-max-width);
   overflow-wrap: anywhere;
@@ -141,6 +187,20 @@
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--color-muted-2);
+}
+
+/*
+ * The same label in Persian: no tracking, no uppercase, and a size that holds
+ * its own.
+ *
+ * `text-transform: uppercase` is a no-op on Persian — the script has no case —
+ * so under `fa` the label loses the weight that uppercase gives it in English
+ * and is left as small grey text. It gets a size bump instead, which is the
+ * Persian equivalent of the emphasis rather than a translation of the CSS.
+ */
+html[lang='fa'] .label-caps {
+  font-size: var(--text-xs);
+  text-transform: none;
 }
 
 @utility label-section {
@@ -469,4 +529,16 @@
   .emoji-drop {
     display: none;
   }
+}
+
+/*
+ * The wall message in Persian.
+ *
+ * Placed after the utility so it wins on order rather than on specificity —
+ * both are one class deep, and a specificity fight here would be a puzzle for
+ * whoever reads it next.
+ */
+html[lang='fa'] .message-body {
+  line-height: 1.85;
+  font-size: var(--text-2xl);
 }

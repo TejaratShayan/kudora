@@ -69,6 +69,15 @@ sizes; that is why `accent-strong` exists.
 - **Figtree** (Latin UI) and **Vazirmatn** (Persian UI) — separate faces
   swapped on `<html lang>`, never merged into one stack. Both vendored, OFL,
   variable weights.
+- **Persian is typeset differently, not merely translated.** Tracking is
+  neutralised for the whole `lang="fa"` tree — Arabic-script letters join, so
+  the negative tracking that flatters Latin display type crowds the connecting
+  strokes and the dots under ب پ ت ث, and the positive tracking on caps labels
+  opens gaps in words meant to be continuous. Leading goes to 1.75 on body copy
+  and 1.85 on the wall message, because descenders on ج چ ح خ ی and the marks
+  above and below sit outside the Latin envelope. `text-transform: uppercase`
+  is a no-op in a caseless script, so the small caps label takes a size bump
+  under `fa` instead of losing its emphasis silently.
 - **JetBrains Mono** for every figure: amounts, balances, ranks, codes,
   timestamps. It has no Persian digits, so under `fa` the numeric face is
   Vazirmatn with `tnum` — the family is per-locale, the tabular figures are
