@@ -367,7 +367,7 @@ export default function CataloguePage() {
             />
 
             {incoherent && (
-              <p role="alert" className="rounded-card border border-[#ecd9d3] bg-danger-soft px-3.5 py-2.5 text-sm text-danger">
+              <p role="alert" className="rounded-card border border-danger/30 bg-danger-soft px-3.5 py-2.5 text-sm text-danger">
                 {t('catalogue.incoherent')}
               </p>
             )}

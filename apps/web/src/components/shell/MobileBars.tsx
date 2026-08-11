@@ -44,7 +44,7 @@ export function MobileBars({ panel, groups, me, title }: MobileBarsProps) {
 
   return (
     <>
-      <header className="flex items-center gap-3 border-b border-[#e6dfd6] bg-surface-alt px-4 py-3.5 md:hidden">
+      <header className="flex items-center gap-3 border-b border-line-2 bg-surface-alt px-4 py-3.5 md:hidden">
         <Brand panel={panel} compact />
         <span className="min-w-0 flex-1 truncate text-md font-semibold text-ink">{title}</span>
 
@@ -71,7 +71,7 @@ export function MobileBars({ panel, groups, me, title }: MobileBarsProps) {
           />
           <div className="absolute inset-x-0 bottom-0 max-h-[76dvh] overflow-y-auto rounded-t-device bg-surface-alt px-4 pt-5 pb-24 shadow-sheet">
             <NavRows groups={groups} onNavigate={() => setMoreOpen(false)} />
-            <div className="mt-5 flex flex-col gap-3 border-t border-[#e6dfd6] pt-4">
+            <div className="mt-5 flex flex-col gap-3 border-t border-line-2 pt-4">
               <PanelSwitcher current={panel} />
               <LocaleSwitcher />
               <button
@@ -86,7 +86,7 @@ export function MobileBars({ panel, groups, me, title }: MobileBarsProps) {
         </div>
       )}
 
-      <nav className="fixed inset-x-0 bottom-0 z-50 flex gap-1.5 border-t border-[#e6dfd6] bg-surface-alt px-2 pt-2 pb-2.5 md:hidden">
+      <nav className="fixed inset-x-0 bottom-0 z-50 flex gap-1.5 border-t border-line-2 bg-surface-alt px-2 pt-2 pb-2.5 md:hidden">
         {tabs.map((item) => (
           <NavLink
             key={item.to}
@@ -98,7 +98,7 @@ export function MobileBars({ panel, groups, me, title }: MobileBarsProps) {
                 // 44px minimum, and `flex-1` so the targets tile the bar with no
                 // dead gaps between them.
                 'flex min-h-11 flex-1 items-center justify-center rounded-lg px-1 text-xs font-semibold',
-                isActive ? 'bg-accent-strong text-on-accent' : 'text-[#6f675f]',
+                isActive ? 'bg-accent-strong text-on-accent' : 'text-muted',
               )
             }
           >
@@ -113,7 +113,7 @@ export function MobileBars({ panel, groups, me, title }: MobileBarsProps) {
             aria-expanded={moreOpen}
             className={cn(
               'flex min-h-11 flex-1 items-center justify-center rounded-lg px-1 text-xs font-semibold',
-              moreOpen ? 'bg-accent-strong text-on-accent' : 'text-[#6f675f]',
+              moreOpen ? 'bg-accent-strong text-on-accent' : 'text-muted',
             )}
           >
             {t('nav.more')}

@@ -207,73 +207,81 @@ export const avatarTints = [
  *    AA against it, which is what makes it decorative by construction rather
  *    than by convention.
  *
- * The character is kept: this is warm dark, not black. The greys carry the same
- * ochre cast as the paper palette, so the app reads as the same product with
- * the lights off rather than as a different one.
+ * ── Neutral, not warm ───────────────────────────────────────────────────────
+ *
+ * The first version of this palette carried the paper theme's ochre cast into
+ * the dark, on the reasoning that it would read as the same product with the
+ * lights off. In practice a warm dark reads as dimmed paper — muddy, and closer
+ * to a screenshot at low brightness than to a dark interface. This one is a
+ * near-neutral slate held at a low saturation around hue 220: it recedes, which
+ * is the entire job of a dark ground, and it lets the one green in the palette
+ * be the only colour on screen doing any work.
  * ─────────────────────────────────────────────────────────────────────────────
  */
 export const darkPalette = {
-  desk: '#100e0c',
-  bg: '#17140f',
-  surface: '#201c17',
-  surfaceAlt: '#1b1813',
-  surfaceHead: '#252019',
+  desk: '#0b0d10',
+  bg: '#0f1216',
+  surface: '#161a1f',
+  surfaceAlt: '#12161a',
+  surfaceHead: '#1b2027',
 
-  /** 14.80 on surface. */
-  ink: '#f4efe7',
-  inkStrong: '#fdfaf4',
+  /** 14.73 / 16.57 on surface. */
+  ink: '#e8ecf1',
+  inkStrong: '#f7f9fc',
 
-  /** The informational ramp: 9.82 / 7.92 / 6.28 on surface. */
-  muted: '#cdc4b7',
-  muted2: '#bab0a2',
-  muted3: '#a79c8e',
-  /** 3.59 on surface — below AA on purpose, disabled text only, as in light. */
-  muted4: '#7c7264',
+  /** The informational ramp: 9.61 / 7.70 / 6.05 on surface. */
+  muted: '#b9c1cb',
+  muted2: '#a4adb9',
+  muted3: '#8f99a6',
+  /** 3.58 on surface — below AA on purpose, disabled text only, as in light. */
+  muted4: '#69727d',
 
-  line: '#302a23',
-  lineSoft: '#282219',
-  line2: '#342e26',
-  /** 4.55 on surface: the one line that bounds a control and must clear 3:1. */
-  lineInput: '#8d8375',
+  line: '#252b33',
+  lineSoft: '#1e242b',
+  line2: '#2a313a',
+  /** 4.48 on surface: the one line that bounds a control and must clear 3:1. */
+  lineInput: '#78828e',
 
-  /** 3.71 on surface. Never small text, never a fill under a label. */
-  accent: '#238560',
-  /** 9.01 on surface: the green that carries text and fills under a dark label. */
-  accentStrong: '#63d1a2',
-  accentHover: '#84e0b8',
-  accentSoft: '#16261f',
-  accentLine: '#2c483b',
+  /** 4.06 on surface. Never small text, never a fill under a label. */
+  accent: '#1f8a63',
+  /** 9.28 on surface: the green that carries text and fills under a dark label. */
+  accentStrong: '#4fd39f',
+  accentHover: '#74e0b5',
+  accentSoft: '#12241d',
+  accentLine: '#274539',
 
-  warn: '#e5b769',
-  warnSoft: '#251d10',
-  warnLine: '#3f3219',
+  /** 9.04 on surface. */
+  warn: '#e0b45f',
+  warnSoft: '#241c10',
+  warnLine: '#3d3119',
 
-  danger: '#ef9c86',
-  dangerSoft: '#271a16',
+  /** 7.63 on surface. */
+  danger: '#f0937c',
+  dangerSoft: '#261a17',
 } as const;
 
 /** Dark: a dark label on a light green fill — the inverse of the light theme. */
-export const onAccentDark = '#0e1a14';
+export const onAccentDark = '#08120d';
 
 /** Tag pairs for the dark theme. Same slugs, same rule: 4.5:1 on their own tint. */
 export const darkTagPalette = {
-  /** 8.34 */ ownership: { bg: '#2b2318', fg: '#e5b769' },
-  /** 7.70 */ mentoring: { bg: '#241d2e', fg: '#c3a6e8' },
-  /** 8.77 */ craft: { bg: '#2a2318', fg: '#dcc07a' },
-  /** 8.39 */ customer: { bg: '#16261f', fg: '#63d1a2' },
-  /** 8.47 */ teamwork: { bg: '#1a2a2f', fg: '#7fd0e0' },
+  /** 8.04 */ ownership: { bg: '#2a2317', fg: '#e0b45f' },
+  /** 7.60 */ mentoring: { bg: '#221d2d', fg: '#bfa5e6' },
+  /** 8.56 */ craft: { bg: '#292317', fg: '#dabd77' },
+  /** 8.61 */ customer: { bg: '#12241d', fg: '#4fd39f' },
+  /** 8.48 */ teamwork: { bg: '#182830', fg: '#79cee2' },
 } as const;
 
 /** Eight distinct dark tints, in the same hue order as the light ones. */
 export const darkAvatarTints = [
-  /** 8.45 */ { bg: '#1d2a24', fg: '#84d3ae' },
-  /** 9.07 */ { bg: '#2a2119', fg: '#e9bd82' },
-  /** 7.87 */ { bg: '#251f2f', fg: '#c4abe9' },
-  /** 8.09 */ { bg: '#2b1f26', fg: '#eaa6c2' },
-  /** 8.35 */ { bg: '#22262e', fg: '#a9c2e8' },
-  /** 8.98 */ { bg: '#2a2418', fg: '#dfc37e' },
-  /** 8.45 */ { bg: '#1f2a1f', fg: '#a8ce93' },
-  /** 8.16 */ { bg: '#2c1f28', fg: '#e7a8cd' },
+  /** 8.54 */ { bg: '#17251f', fg: '#78cfa7' },
+  /** 8.86 */ { bg: '#282017', fg: '#e6b97e' },
+  /** 7.71 */ { bg: '#231d2d', fg: '#c0a7e6' },
+  /** 7.98 */ { bg: '#291d24', fg: '#e8a2be' },
+  /** 8.28 */ { bg: '#1d2431', fg: '#a3bfe8' },
+  /** 8.84 */ { bg: '#282316', fg: '#dcc07a' },
+  /** 8.47 */ { bg: '#1c281d', fg: '#a4cc8f' },
+  /** 8.09 */ { bg: '#2a1d26', fg: '#e4a5ca' },
 ] as const;
 
 export const typography = {

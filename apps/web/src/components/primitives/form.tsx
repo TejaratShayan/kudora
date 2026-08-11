@@ -399,7 +399,7 @@ export function Pill({
   tone?: 'neutral' | 'accent' | 'warn' | 'danger';
 }) {
   const tones = {
-    neutral: 'bg-[#f2efe9] text-muted',
+    neutral: 'bg-surface-alt text-muted',
     accent: 'border border-accent-line bg-accent-soft text-accent-strong',
     warn: 'border border-warn-line bg-warn-soft text-warn',
     danger: 'bg-danger-soft text-danger',

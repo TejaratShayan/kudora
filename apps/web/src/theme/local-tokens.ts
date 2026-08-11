@@ -15,6 +15,7 @@
 
 import {
   darkAvatarTints,
+  darkPalette,
   darkTagPalette, palette, tagPalette, avatarTints } from '@kudora/shared';
 
 /**
@@ -61,11 +62,6 @@ export const focusRing = {
 
 /**
  * Semantics that are not hue, plus the two "material" surfaces.
- *
- * One scheme. The handoff specifies a single light design and states that
- * colours are final; there is no dark palette in it, so there is no dark scheme
- * here to invent. `color-scheme: light` is declared explicitly so form controls
- * and scrollbars do not go dark under an OS preference the page cannot honour.
  */
 export const semantic = {
   /** Modal and drawer scrim. */
@@ -76,6 +72,60 @@ export const semantic = {
   disabled: '#f6f2ec',
   /** The tinted block standing in for photography that has not been shot yet. */
   placeholder: '#f3ece2',
+} as const;
+
+/**
+ * The same semantics for the dark scheme.
+ *
+ * These were the actual reason dark mode "did not affect everything". The
+ * palette switched cleanly; this layer did not exist, so every scrim, skeleton,
+ * disabled control and placeholder block stayed light — and a disabled button
+ * rendering in near-white on a dark page is the most visible version of that,
+ * because it looks like the primary action rather than an inert one.
+ */
+export const darkSemantic = {
+  /**
+   * Heavier than the light scrim. Dimming a dark page needs more, not less: a
+   * 34% wash over a dark ground is barely a change, and the modal stops reading
+   * as being in front of anything.
+   */
+  scrim: 'rgba(0, 0, 0, 0.62)',
+  skeleton: darkPalette.surfaceAlt,
+  /** The sweep, lighter than its track — inverted from the light theme. */
+  skeletonSheen: '#232932',
+  disabled: '#1c2128',
+  placeholder: '#1a1f26',
+} as const;
+
+/**
+ * Shadows for the dark scheme.
+ *
+ * Every light shadow is a wash of the ink colour at 4–22%. On a dark ground
+ * that is invisible: the shadow is lighter than what it falls on. Dark UIs
+ * separate surfaces by making the shadow BLACK and larger, so these are
+ * rebuilt rather than re-tinted.
+ */
+export const darkShadow = {
+  card: '0 1px 2px rgba(0, 0, 0, 0.5)',
+  lift: '0 8px 22px rgba(0, 0, 0, 0.55)',
+  nav: '0 1px 2px rgba(0, 0, 0, 0.45)',
+  frame: '0 10px 34px rgba(0, 0, 0, 0.6)',
+  sheet: '0 16px 48px rgba(0, 0, 0, 0.68)',
+  toast: '0 8px 26px rgba(0, 0, 0, 0.7)',
+} as const;
+
+/**
+ * The focus ring, dark.
+ *
+ * The light ring is built from `palette.accent`, resolved at BUILD time — so
+ * without this the ring kept the light brand green and its pale glow, on every
+ * control, in dark mode. The dark ring uses `accentStrong`, which is the green
+ * that reads against a dark ground, and a glow with enough alpha to be seen
+ * against one.
+ */
+export const darkFocusRing = {
+  color: darkPalette.accentStrong,
+  glow: '0 0 0 3px rgba(79, 211, 159, 0.24)',
 } as const;
 
 /**

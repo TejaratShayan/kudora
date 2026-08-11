@@ -38,6 +38,9 @@ import {
   shadow,
   focusRing,
   semantic,
+  darkSemantic,
+  darkShadow,
+  darkFocusRing,
   tagVars,
   avatarVars,
 } from '../src/theme/local-tokens.ts';
@@ -159,6 +162,16 @@ const darkVars = (): string[] => [
   `  color-scheme: dark;`,
   ...Object.entries(darkPalette).map(([key, hex]) => `  --color-${kebab(key)}: ${hex};`),
   `  --color-on-accent: ${onAccentDark};`,
+  /*
+   * The non-hue layer has to be overridden too, and forgetting it is what made
+   * the first dark build look half-finished: scrims, skeletons, disabled fills
+   * and every shadow kept their light values while the palette around them
+   * changed.
+   */
+  ...Object.entries(darkSemantic).map(([key, value]) => `  --color-${kebab(key)}: ${value};`),
+  ...Object.entries(darkShadow).map(([key, value]) => `  --shadow-${kebab(key)}: ${value};`),
+  `  --color-focus: ${darkFocusRing.color};`,
+  `  --shadow-focus: ${darkFocusRing.glow};`,
   ...tagVars(true),
   ...avatarVars(true),
 ];

@@ -102,12 +102,29 @@ asked for, so it exists and is built to the same standard rather than by
 lightening the light values. `design-tokens.test.ts` runs the entire contrast
 contract twice, once per palette, including the deliberate exemptions.
 
+It is a **near-neutral slate**, not a warm dark. The first version carried the
+paper theme's ochre cast into the dark on the reasoning that it would read as
+the same product with the lights off; in practice a warm dark reads as dimmed
+paper — muddy, closer to a screenshot at low brightness than to a dark
+interface. The replacement sits at a very low saturation around hue 220, which
+recedes, and leaves the single green as the only colour on screen doing work.
+
 Two tokens invert and only two. `on-accent` becomes dark, because the fill it
 sits on is a light green in dark mode. And `accent` gets DARKER while every
 other token gets lighter: it is the 3:1 decorative token whose job is to sit
 between 3 and 4.5 against its own ground, and against a dark ground that means
 a deeper green. A brighter one would quietly become text-legible while carrying
 a comment saying it is not.
+
+**The palette was never the hard part.** The first dark build looked
+half-finished because the layer around it — scrims, skeletons, disabled fills,
+placeholders, every shadow and the focus ring — is generated separately from the
+palette and had no dark counterpart at all. A disabled button rendering in
+near-white on a dark page was the most visible version of that, since it read as
+the primary action rather than an inert one. Those now have dark values too, and
+the shadows are rebuilt rather than re-tinted: every light shadow is a wash of
+the ink colour, which on a dark ground is lighter than what it falls on and
+therefore invisible.
 
 The scheme is chosen by `data-theme` on `<html>` (explicit, wins always) or
 `prefers-color-scheme` (only when nothing is set), guarded so that choosing

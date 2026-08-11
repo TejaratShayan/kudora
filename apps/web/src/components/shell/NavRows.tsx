@@ -87,7 +87,7 @@ export function NavRows({ groups, onNavigate }: { groups: NavGroup[]; onNavigate
                       'pressable',
                       isActive
                         ? 'bg-surface font-semibold text-ink shadow-nav'
-                        : 'font-medium text-[#6f675f] hover:bg-surface/60 hover:text-ink',
+                        : 'font-medium text-muted hover:bg-surface/60 hover:text-ink',
                     )
                   }
                 >

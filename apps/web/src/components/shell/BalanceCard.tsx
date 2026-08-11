@@ -37,7 +37,11 @@ export function BalanceCard({ me }: { me: MeBundle }) {
   return (
     <div
       className="rounded-panel border border-line p-3.5"
-      style={{ background: 'linear-gradient(180deg, #ffffff, #fdfbf8)' }}
+      /* Tokens, so the wallet is not a white card on a dark page. */
+      style={{
+        background:
+          'linear-gradient(180deg, var(--color-surface), var(--color-surface-head))',
+      }}
     >
       <div className="flex items-center justify-between gap-2">
         <span className="label-caps">{t('wallet.toGive')}</span>
@@ -60,7 +64,7 @@ export function BalanceCard({ me }: { me: MeBundle }) {
         Decorative, and marked as such: the caption under it carries the same
         fact in words, so a screen reader is not read a bar it cannot see.
       */}
-      <div className="mt-2 h-1.5 overflow-hidden rounded-[6px] bg-[#eee8e0]" aria-hidden="true">
+      <div className="mt-2 h-1.5 overflow-hidden rounded-[6px] bg-line" aria-hidden="true">
         <div
           className="h-full rounded-[6px] bg-accent transition-[width] duration-progress ease-kudora"
           style={{ inlineSize: `${(progress * 100).toFixed(1)}%` }}

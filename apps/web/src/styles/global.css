@@ -561,16 +561,16 @@ html[lang='fa'] .message-body {
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) {
-    --k-board-0: #232019;
-    --k-board-1: #211d18;
-    --k-board-2: #1f1c18;
-    --k-board-3: #241f18;
+    --k-board-0: #191d23;
+    --k-board-1: #171b20;
+    --k-board-2: #15191e;
+    --k-board-3: #1a1e25;
   }
 }
 
 [data-theme='dark'] {
-  --k-board-0: #232019;
-  --k-board-1: #211d18;
-  --k-board-2: #1f1c18;
-  --k-board-3: #241f18;
+  --k-board-0: #191d23;
+  --k-board-1: #171b20;
+  --k-board-2: #15191e;
+  --k-board-3: #1a1e25;
 }
