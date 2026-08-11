@@ -105,17 +105,22 @@ export function AppShell({ panel }: { panel: Panel }) {
         designed — it is what happens when nobody decides.
       */}
       {/*
-        On desktop the frame is a FIXED height, not a minimum.
+        The frame grows with its content; the PAGE scrolls, nothing inside it.
 
-        With `min-height` the row grows to fit the feed, the sidebar grows with
-        it, and the footer — the signed-in person, the language switch, sign out —
-        ends up somewhere below the fold of a 3000px page. Pinning the height
-        makes the sidebar full-height and leaves `main` as the only scroller,
-        which is what a sidebar footer means by "pinned to the bottom".
+        It used to be pinned to the viewport height with `main` as the only
+        scroller, so a long feed scrolled inside a fixed box. That gave the app
+        an inner scrollbar next to the browser's own and made the wall feel like
+        a panel rather than a page. Now the frame takes the height of whatever is
+        in it and the document scrolls — one scrollbar, at the edge of the window,
+        where people expect it.
 
-        `100dvh - 3rem` is the viewport less the `my-6` gutter above and below.
+        What that costs is the sidebar footer: with no fixed height there is no
+        bottom to pin it to, so on a long feed the nav scrolls away with the
+        page. Sticky-with-a-max-height was tried and rejected — the employee
+        panel's nav is taller than a 1000px window, so it grew its own scrollbar
+        and put back what this removes.
       */}
-      <div className="mx-auto flex min-h-dvh w-full max-w-[1360px] flex-col bg-bg md:my-6 md:h-[calc(100dvh-3rem)] md:min-h-[600px] md:rounded-wall md:border md:border-line-input md:shadow-frame">
+      <div className="mx-auto flex min-h-dvh w-full max-w-[1360px] flex-col bg-bg md:my-6 md:min-h-[600px] md:rounded-wall md:border md:border-line-input md:shadow-frame">
         <MobileBars
           panel={panel}
           groups={groups}
@@ -123,7 +128,7 @@ export function AppShell({ panel }: { panel: Panel }) {
           title={current ? t(`nav.${current.key}`) : t('brand.name')}
         />
 
-        <div className="flex min-h-0 flex-1 md:overflow-hidden md:rounded-wall">
+        <div className="flex min-h-0 flex-1 md:rounded-wall">
           <div className="hidden md:flex">
             <Sidebar panel={panel} groups={groups} me={me} />
           </div>
@@ -131,8 +136,8 @@ export function AppShell({ panel }: { panel: Panel }) {
           <main
             id="main"
             // The bottom padding clears the fixed mobile tab bar; without it the
-            // last row of every scrollable screen sits underneath it.
-            className="min-w-0 flex-1 overflow-y-auto pb-24 md:pb-0"
+            // last row of every screen sits underneath it.
+            className="min-w-0 flex-1 pb-24 md:pb-0"
           >
             <ErrorBoundary
               // Keyed on the path so navigating away from a broken screen clears

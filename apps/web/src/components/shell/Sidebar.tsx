@@ -38,12 +38,36 @@ export function Sidebar({ panel, groups, me }: SidebarProps) {
   const isCafe = panel === 'cafe';
 
   return (
+    /*
+     * No scroller anywhere in here, and no height of its own.
+     *
+     * The first attempt at this kept the sidebar sticky with `max-h-dvh` and
+     * `overflow-y-auto` so the nav stayed on screen. On a 1000px window the
+     * employee panel's three nav groups plus the footer are taller than that,
+     * so it grew its own scrollbar — the exact thing being removed. A rule that
+     * only works when the content is short is not a rule.
+     *
+     * So the sidebar is simply as tall as what is in it and the PAGE scrolls.
+     * The trade is real and worth stating: on a long feed the nav scrolls out of
+     * view and getting back to it means scrolling up. On any screen tall enough
+     * to show the sidebar — which is most of them — nothing changes.
+     */
     <aside className="flex w-59 shrink-0 flex-col gap-4.5 border-e border-line-2 bg-surface-alt px-3.5 py-5">
       <Brand panel={panel} />
 
       {!isCafe && me && <BalanceCard me={me} />}
 
-      <div className="min-h-0 flex-1 overflow-y-auto">
+      {/*
+       * No inner scroller, and no `flex-1` either.
+       *
+       * The nav used to be the growing element, which pushed the footer to the
+       * bottom of the column — correct when the column was one viewport tall,
+       * and wrong now that it is as tall as the feed beside it: the language and
+       * theme controls ended up 1800px down the page. Everything sits directly
+       * under the nav instead, so the whole sidebar is readable without
+       * scrolling anywhere.
+       */}
+      <div>
         <NavRows groups={groups} />
       </div>
 

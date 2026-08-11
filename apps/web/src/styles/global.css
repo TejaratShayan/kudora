@@ -294,8 +294,11 @@ html[lang='fa'] .label-caps {
   display: inline-flex;
   gap: 2px;
   padding: 3px;
-  /* The sunken track. Tokenised so dark mode does not keep a beige groove. */
-  background-color: var(--color-surface-alt);
+  /*
+   * The sunken track — its own token, NOT `surface-alt`. The sidebar is already
+   * surface-alt, so reusing it there erased the groove entirely.
+   */
+  background-color: var(--color-sunken);
   border-radius: var(--radius-bar);
 }
 

@@ -35,7 +35,9 @@ export function LocaleSwitcher() {
   }, [locale, i18n]);
 
   return (
-    <div className="seg-track" role="group">
+    /* Full width with equal segments, matching PanelSwitcher directly above it:
+       three stacked controls of three different widths read as an accident. */
+    <div className="seg-track w-full" role="group">
       {SUPPORTED_LOCALES.map((value) => (
         <button
           key={value}
@@ -43,7 +45,7 @@ export function LocaleSwitcher() {
           lang={value}
           onClick={() => setLocale(value)}
           aria-pressed={locale === value}
-          className="seg-item px-2.5 py-1"
+          className="seg-item flex-1 px-2 py-1 text-xs"
         >
           {NAMES[value]}
         </button>

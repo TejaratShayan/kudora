@@ -72,6 +72,16 @@ export const semantic = {
   disabled: '#f6f2ec',
   /** The tinted block standing in for photography that has not been shot yet. */
   placeholder: '#f3ece2',
+  /**
+   * The sunken groove behind a segmented control.
+   *
+   * Its own token because it must sit BELOW whatever it is placed on, and the
+   * sidebar is already `surfaceAlt`. Pointing it at `surfaceAlt` — which is what
+   * a hasty tokenisation did — makes the track exactly the colour of the panel
+   * around it, so the control loses its groove and the segments read as three
+   * loose buttons.
+   */
+  sunken: '#efe9e1',
 } as const;
 
 /**
@@ -95,6 +105,8 @@ export const darkSemantic = {
   skeletonSheen: '#232932',
   disabled: '#1c2128',
   placeholder: '#1a1f26',
+  /** Below `surfaceAlt` in the dark scheme, for the same reason. */
+  sunken: '#0d1014',
 } as const;
 
 /**

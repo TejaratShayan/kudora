@@ -31,14 +31,14 @@ export function ThemeSwitcher() {
   const setTheme = useUiStore((s) => s.setTheme);
 
   return (
-    <div className="seg-track" role="group" aria-label={t('theme.label')}>
+    <div className="seg-track w-full" role="group" aria-label={t('theme.label')}>
       {CHOICES.map((value) => (
         <button
           key={value}
           type="button"
           onClick={() => setTheme(value)}
           aria-pressed={theme === value}
-          className="seg-item px-2.5 py-1"
+          className="seg-item flex-1 px-2 py-1 text-xs"
         >
           {t(`theme.${value}`)}
         </button>

@@ -132,9 +132,24 @@ light on a dark machine keeps light — the classic "the toggle does nothing at
 night" bug. The switcher offers three options rather than two, because a
 two-state control cannot answer what it should show before anybody touches it.
 
-The segmented control is a sunken `#efe9e1` track with the active segment
-lifted out as a white chip. The prototype's `#e3ddd4` track exists only in its
-dev toolbar and does not ship.
+The segmented control is a sunken track with the active segment lifted out as a
+white chip. The track has its OWN token rather than reusing `surface-alt`: the
+sidebar is already `surface-alt`, so pointing the groove at it erases the groove
+and the segments read as three loose buttons. The prototype's `#e3ddd4` track
+exists only in its dev toolbar and does not ship.
+
+All three sidebar switchers — panel, language, theme — are full-width with
+equal segments. They sit directly under one another, and three stacked controls
+of three different widths read as an accident rather than a set.
+
+**Nothing inside the app scrolls; the page does.** The frame was once pinned to
+the viewport height with `main` as the only scroller, which put an inner
+scrollbar beside the browser's own and made the wall feel like a panel rather
+than a page. The frame now takes the height of its content. The cost is stated
+rather than hidden: with no fixed height there is no bottom to pin the sidebar
+footer to, so on a long feed the sidebar scrolls away with the page. Sticky with
+a max-height was tried and rejected — the employee nav is taller than a 1000px
+window, so it grew exactly the scrollbar this removes.
 
 ## 4. Structure
 
