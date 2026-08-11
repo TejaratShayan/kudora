@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { cn } from '@/lib/cn';
+import { DateField } from '@/components/primitives/DateField';
 import { useLocale } from '@/stores/ui';
 import { formatDate, formatNumber, numericFontClass } from '@/lib/format';
 import { Button } from '@/components/primitives/Button';
@@ -214,19 +215,15 @@ export default function SurveysAdminPage() {
 
             <div className="grid gap-4 sm:grid-cols-2">
               <Field label={t('surveysAdmin.field.opens')}>
-                <input
-                  type="date"
+                <DateField
                   value={draft.opensAt}
-                  onChange={(e) => setDraft({ ...draft, opensAt: e.target.value })}
-                  className={cn('field px-3 py-2.5 text-lg', numericFontClass(locale))}
+                  onChange={(opensAt) => setDraft({ ...draft, opensAt })}
                 />
               </Field>
               <Field label={t('surveysAdmin.field.closes')}>
-                <input
-                  type="date"
+                <DateField
                   value={draft.closesAt}
-                  onChange={(e) => setDraft({ ...draft, closesAt: e.target.value })}
-                  className={cn('field px-3 py-2.5 text-lg', numericFontClass(locale))}
+                  onChange={(closesAt) => setDraft({ ...draft, closesAt })}
                 />
               </Field>
             </div>

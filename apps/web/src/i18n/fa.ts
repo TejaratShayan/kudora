@@ -363,6 +363,13 @@ export const fa: Resources = {
     },
   },
 
+  date: {
+    day: 'روز',
+    month: 'ماه',
+    year: 'سال',
+    none: 'تاریخی انتخاب نشده',
+  },
+
   counter: {
     title: 'صندوق',
     subtitle: 'کد مشتری را اسکن کنید. نه موجودی، نه اطلاعات شخصی — فقط سفارش.',

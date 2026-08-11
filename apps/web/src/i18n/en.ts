@@ -372,6 +372,13 @@ export const en = {
     },
   },
 
+  date: {
+    day: 'Day',
+    month: 'Month',
+    year: 'Year',
+    none: 'No date chosen',
+  },
+
   counter: {
     title: 'Counter',
     subtitle: 'Scan a customer code. No balances, no details — just the order.',

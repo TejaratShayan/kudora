@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 
 import { initI18n } from '@/i18n';
 import { Avatar } from '@/components/Avatar';
+import { DateField } from '@/components/primitives/DateField';
 import { Button } from '@/components/primitives/Button';
 import { EmptyState } from '@/components/primitives/EmptyState';
 import { TagChip } from '@/components/primitives/TagChip';
@@ -75,6 +76,18 @@ describe('renders without a DOM', () => {
     // ۳۴۰ᵏ — the giving balance, in the locale's own digits.
     expect(html).toContain('۳۴۰');
     expect(html).toContain('ᵏ');
+  });
+
+  it('DateField offers Persian months, never Gregorian ones', () => {
+    const noop = (): void => undefined;
+    const html = renderToStaticMarkup(<DateField value="2026-08-25" onChange={noop} />);
+    // The screenshot that started this: a native date input rendering 08/25/2026
+    // under a Persian label. Under `fa` the control must speak Shamsi.
+    expect(html).toContain('مرداد');
+    expect(html).toContain('اسفند');
+    expect(html).not.toContain('August');
+    // 25 Mordad 1405 is the same day as 2026-08-16 — the year shown is Jalali.
+    expect(html).toContain('1405');
   });
 
   it('EmptyState is an invitation, not an error', () => {
