@@ -51,6 +51,12 @@ import type {
   UserSummary,
   VendorDto,
   VoucherLookup,
+  CounterSale,
+  CounterWallet,
+  PayoutDto,
+  PayoutStatus,
+  VendorBankInput,
+  VendorLedgerRow,
 } from './types';
 import { mockClient } from './mock/client';
 import { httpClient } from './http/client';
@@ -240,6 +246,30 @@ export interface KudoraApi {
   /** Raw image bytes. The server decides the format from the magic bytes. */
   uploadAvatar(file: Blob): Promise<AvatarUploadResult>;
   removeAvatar(): Promise<void>;
+
+  /**
+   * Supplier settlement.
+   *
+   * The `counter*` calls are scoped server-side to the caller's own supplier —
+   * no vendor id is ever sent, so a café cannot read another one's money by
+   * changing a parameter.
+   */
+  getCounterWallet(): Promise<CounterWallet>;
+  getCounterSales(): Promise<CounterSale[]>;
+  getCounterLedger(): Promise<VendorLedgerRow[]>;
+  getCounterPayouts(): Promise<PayoutDto[]>;
+  requestPayout(coins: number): Promise<{ id: string }>;
+  cancelPayout(id: string): Promise<void>;
+
+  /** `status` accepts a single state or 'OPEN' — the queue an admin works from. */
+  getAdminPayouts(status?: PayoutStatus | 'OPEN'): Promise<PayoutDto[]>;
+  approvePayout(id: string, note: string | null): Promise<void>;
+  rejectPayout(id: string, reason: string): Promise<void>;
+  markPayoutPaid(id: string, reference: string): Promise<void>;
+
+  updateVendorBank(vendorId: string, input: VendorBankInput): Promise<void>;
+  assignVendorOperator(vendorId: string, userId: string): Promise<void>;
+  removeVendorOperator(vendorId: string, userId: string): Promise<void>;
 }
 
 /**

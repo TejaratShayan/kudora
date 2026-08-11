@@ -87,7 +87,95 @@ export class VendorsService {
       orderBy: [{ sortOrder: 'asc' }, { slug: 'asc' }],
       include: {
         _count: { select: { rewards: true } },
+        operators: {
+          select: { id: true, user: { select: { id: true, displayName: true, samAccountName: true } } },
+        },
       },
+    });
+  }
+
+  // ── Settlement configuration ───────────────────────────────────────────────
+  //
+  // Bank details are a separate endpoint from the rest of the vendor form on
+  // purpose. Changing where a supplier's money goes is not the same kind of edit
+  // as changing its logo, it carries its own audit action, and it is SUPER_ADMIN
+  // only — an account number that more people can change is an account number
+  // that gets changed.
+
+  async updateBank(
+    vendorId: string,
+    input: {
+      bankAccountHolder: string | null;
+      bankIban: string | null;
+      bankName: string | null;
+    },
+    actorId: string,
+    fingerprint: RequestFingerprint,
+  ) {
+    const before = await this.prisma.db.vendor.findUniqueOrThrow({
+      where: { id: vendorId },
+      select: { bankIban: true, bankAccountHolder: true, bankName: true },
+    });
+
+    const updated = await this.prisma.db.vendor.update({
+      where: { id: vendorId },
+      data: input,
+      select: { id: true, bankAccountHolder: true, bankIban: true, bankName: true },
+    });
+
+    await this.audit.record({
+      action: AUDIT_ACTIONS.vendorBankChanged,
+      entityType: 'Vendor',
+      entityId: vendorId,
+      actorId,
+      // Only the last four digits, in both directions. An audit log that quotes
+      // full account numbers is a second place they can leak from.
+      before: { bankIban: tailOf(before.bankIban), holder: before.bankAccountHolder },
+      after: { bankIban: tailOf(updated.bankIban), holder: updated.bankAccountHolder },
+      fingerprint,
+    });
+
+    return updated;
+  }
+
+  async assignOperator(
+    vendorId: string,
+    userId: string,
+    actorId: string,
+    fingerprint: RequestFingerprint,
+  ) {
+    const created = await this.prisma.db.vendorOperator.upsert({
+      where: { vendorId_userId: { vendorId, userId } },
+      create: { vendorId, userId },
+      update: {},
+      select: { id: true },
+    });
+
+    await this.audit.record({
+      action: AUDIT_ACTIONS.vendorOperatorAssigned,
+      entityType: 'Vendor',
+      entityId: vendorId,
+      actorId,
+      after: { userId },
+      fingerprint,
+    });
+    return created;
+  }
+
+  async removeOperator(
+    vendorId: string,
+    userId: string,
+    actorId: string,
+    fingerprint: RequestFingerprint,
+  ): Promise<void> {
+    await this.prisma.db.vendorOperator.deleteMany({ where: { vendorId, userId } });
+    await this.audit.record({
+      action: AUDIT_ACTIONS.vendorOperatorRemoved,
+      entityType: 'Vendor',
+      entityId: vendorId,
+      actorId,
+      after: { userId },
+      fingerprint,
     });
   }
 
@@ -241,4 +329,9 @@ export class VendorsService {
 
     return { moved: count };
   }
+}
+
+/** Last four digits only — enough to tell two accounts apart in an audit log. */
+function tailOf(iban: string | null): string | null {
+  return iban === null ? null : `…${iban.slice(-4)}`;
 }

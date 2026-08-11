@@ -92,6 +92,9 @@ export const PANEL_NAV: Record<Panel, NavGroup[]> = {
       items: [
         { to: '/admin', key: 'settings', end: true },
         { to: '/admin/queue', key: 'queue', badge: 'queue' },
+        // Money that leaves the company, so it sits in "Manage" beside the other
+        // queue rather than in "Configure" — it is work that arrives, not a rule.
+        { to: '/admin/payouts', key: 'payouts' },
       ],
     },
     {
@@ -113,13 +116,28 @@ export const PANEL_NAV: Record<Panel, NavGroup[]> = {
   ],
 
   /**
-   * One item, and no second group to grow into.
+   * Three items, and the shortness is still the feature.
    *
-   * The café panel is the only place in this file where the SHORTNESS is the
-   * feature. It runs on a shared counter device that anybody can walk up to, so
-   * every screen it can reach is a screen a stranger can read.
+   * This panel runs on a shared counter device that anybody can walk up to, so
+   * every screen it can reach is a screen a stranger can read. It grew from one
+   * screen to three when the café gained a wallet, and the constraint was kept
+   * rather than dropped: what the two new screens show is the SUPPLIER's own
+   * money and its own sales — never an employee's balance, and never the café's
+   * full bank account, which arrives masked from the server.
+   *
+   * The scanner stays first and stays the index route. It is what the device is
+   * for; the money is what somebody checks once a week.
    */
-  cafe: [{ key: 'manage', items: [{ to: '/counter', key: 'counter', end: true }] }],
+  cafe: [
+    {
+      key: 'manage',
+      items: [
+        { to: '/counter', key: 'counter', end: true },
+        { to: '/counter/wallet', key: 'counterWallet' },
+        { to: '/counter/history', key: 'counterHistory' },
+      ],
+    },
+  ],
 };
 
 /**

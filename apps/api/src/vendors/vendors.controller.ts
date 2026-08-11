@@ -18,6 +18,7 @@ import {
   CreateVendorDto,
   UpdateVendorDto,
 } from '../contracts/vendor.contracts.js';
+import { AssignOperatorDto, UpdateVendorBankDto } from '../contracts/settlement.contracts.js';
 import { VendorsService } from './vendors.service.js';
 import type { Principal } from '../auth/principal.service.js';
 
@@ -95,6 +96,58 @@ export class VendorsAdminController {
     @Req() request: Request,
   ) {
     return this.vendors.assignRewards(body, principal.user.id, fingerprintOf(request));
+  }
+
+  /**
+   * Where this supplier's money goes.
+   *
+   * Its own endpoint, SUPER_ADMIN only, and never editable from the counter: the
+   * café device sits in a public space, and an account number staff can change is
+   * an account number that can be quietly redirected. The Sheba is checksum-
+   * validated before it is stored.
+   */
+  @Roles('SUPER_ADMIN')
+  @Patch(':id/bank')
+  @ApiOperation({ summary: 'Set the bank account a supplier is paid into' })
+  @ApiZodBody(UpdateVendorBankDto)
+  async updateBank(
+    @Param('id') id: string,
+    @Body() body: UpdateVendorBankDto,
+    @CurrentUser() principal: Principal,
+    @Req() request: Request,
+  ) {
+    return this.vendors.updateBank(id, body, principal.user.id, fingerprintOf(request));
+  }
+
+  /**
+   * Which café staff act for this supplier — and therefore which counter can see
+   * its balance and ask to be paid. Burning vouchers needs no assignment; reading
+   * money does.
+   */
+  @Roles('SUPER_ADMIN')
+  @Post(':id/operators')
+  @ApiOperation({ summary: 'Link a café operator to this supplier' })
+  @ApiZodBody(AssignOperatorDto)
+  async assignOperator(
+    @Param('id') id: string,
+    @Body() body: AssignOperatorDto,
+    @CurrentUser() principal: Principal,
+    @Req() request: Request,
+  ) {
+    return this.vendors.assignOperator(id, body.userId, principal.user.id, fingerprintOf(request));
+  }
+
+  @Roles('SUPER_ADMIN')
+  @Delete(':id/operators/:userId')
+  @ApiOperation({ summary: 'Unlink a café operator' })
+  async removeOperator(
+    @Param('id') id: string,
+    @Param('userId') userId: string,
+    @CurrentUser() principal: Principal,
+    @Req() request: Request,
+  ): Promise<{ ok: true }> {
+    await this.vendors.removeOperator(id, userId, principal.user.id, fingerprintOf(request));
+    return { ok: true };
   }
 
   @Roles('SUPER_ADMIN')

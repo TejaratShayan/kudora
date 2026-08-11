@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { AuditService } from '../../src/audit/audit.service.js';
 import { RedemptionsService } from '../../src/redemptions/redemptions.service.js';
 import { SettingsService } from '../../src/settings/settings.service.js';
+import { SettlementService } from '../../src/settlement/settlement.service.js';
 import { VouchersService } from '../../src/redemptions/vouchers.service.js';
 import { makePeriod, makeUser, prisma } from '../setup/db.js';
 import type { AppConfigService } from '../../src/config/config.service.js';
@@ -40,7 +41,11 @@ function makeServices(): Harness {
       audit,
       config,
     ),
-    vouchers: new VouchersService(prismaService, audit),
+    vouchers: new VouchersService(
+      prismaService,
+      audit,
+      new SettlementService(prismaService, new SettingsService(prismaService), audit),
+    ),
   };
 }
 

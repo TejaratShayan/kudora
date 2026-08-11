@@ -53,6 +53,12 @@ import type {
   UserSummary,
   VendorDto,
   VoucherLookup,
+  CounterSale,
+  CounterWallet,
+  PayoutDto,
+  PayoutStatus,
+  VendorBankInput,
+  VendorLedgerRow,
 } from '../types';
 
 /**
@@ -556,4 +562,68 @@ export const httpClient: KudoraApi = {
 
   // DELETE retires; it never removes. Named for what it does, not for its verb.
   retireAdminTag: (id: string) => request<AdminTagDto>(`/admin/tags/${id}`, { method: 'DELETE' }),
+
+  /**
+   * Settlement.
+   *
+   * No vendor id travels on any `/counter` call: the server resolves the
+   * supplier from the operator's assignment, so there is nothing here for a
+   * curious café to edit.
+   */
+  getCounterWallet: () => request<CounterWallet>('/counter/wallet'),
+  getCounterSales: () => request<CounterSale[]>('/counter/sales'),
+  getCounterLedger: () => request<VendorLedgerRow[]>('/counter/ledger'),
+  getCounterPayouts: () => request<PayoutDto[]>('/counter/payouts'),
+
+  requestPayout: (coins: number) =>
+    request<{ id: string }>('/counter/payouts', {
+      method: 'POST',
+      body: JSON.stringify({ coins }),
+    }),
+
+  cancelPayout: async (id: string) => {
+    await request<{ ok: true }>(`/counter/payouts/${id}/cancel`, { method: 'POST' });
+  },
+
+  getAdminPayouts: (status?: PayoutStatus | 'OPEN') =>
+    request<PayoutDto[]>(`/admin/payouts${status === undefined ? '' : `?status=${status}`}`),
+
+  approvePayout: async (id: string, note: string | null) => {
+    await request<{ ok: true }>(`/admin/payouts/${id}/approve`, {
+      method: 'POST',
+      body: JSON.stringify({ note }),
+    });
+  },
+
+  rejectPayout: async (id: string, reason: string) => {
+    await request<{ ok: true }>(`/admin/payouts/${id}/reject`, {
+      method: 'POST',
+      body: JSON.stringify({ reason }),
+    });
+  },
+
+  markPayoutPaid: async (id: string, reference: string) => {
+    await request<{ ok: true }>(`/admin/payouts/${id}/paid`, {
+      method: 'POST',
+      body: JSON.stringify({ reference }),
+    });
+  },
+
+  updateVendorBank: async (vendorId: string, input: VendorBankInput) => {
+    await request<unknown>(`/admin/vendors/${vendorId}/bank`, {
+      method: 'PATCH',
+      body: JSON.stringify(input),
+    });
+  },
+
+  assignVendorOperator: async (vendorId: string, userId: string) => {
+    await request<unknown>(`/admin/vendors/${vendorId}/operators`, {
+      method: 'POST',
+      body: JSON.stringify({ userId }),
+    });
+  },
+
+  removeVendorOperator: async (vendorId: string, userId: string) => {
+    await request<unknown>(`/admin/vendors/${vendorId}/operators/${userId}`, { method: 'DELETE' });
+  },
 };

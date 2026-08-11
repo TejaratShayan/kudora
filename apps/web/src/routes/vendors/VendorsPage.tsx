@@ -1,6 +1,10 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { isValidSheba, normaliseSheba } from '@kudora/shared';
+
+import { cn } from '@/lib/cn';
+import { numericFontClass } from '@/lib/format';
 import { useLocale } from '@/stores/ui';
 import { Button } from '@/components/primitives/Button';
 import { PageHeader } from '@/components/primitives/PageHeader';
@@ -22,6 +26,9 @@ import {
   useCreateAdminVendor,
   useRetireAdminVendor,
   useUpdateAdminVendor,
+  useUpdateVendorBank,
+  useUserSearch,
+  useVendorOperator,
 } from '@/data/queries';
 import type { AdminVendorDto, FulfillmentType } from '@/data/types';
 
@@ -61,6 +68,156 @@ const BLANK: Draft = {
  * anything is retired, never deleted, because deleting one would orphan the
  * rewards people have already redeemed against it.
  */
+/**
+ * Bank account and counter staff, in a drawer of their own.
+ *
+ * Separate from the main vendor form because changing where a supplier's money
+ * goes is a different kind of edit from changing its logo — it is SUPER_ADMIN
+ * only on the server, it carries its own audit entry, and putting it behind one
+ * more click is the cheapest possible guard against an absent-minded save.
+ */
+function BankingDrawer({ vendor, onClose }: { vendor: AdminVendorDto; onClose: () => void }) {
+  const { t } = useTranslation();
+  const locale = useLocale();
+  const mono = numericFontClass(locale);
+  const saveBank = useUpdateVendorBank();
+  const operator = useVendorOperator();
+  // The picker searches rather than listing everyone: the roster is 72 people
+  // today and a select of every employee stops being usable long before it
+  // stops being possible.
+  const [query, setQuery] = useState('');
+  const people = useUserSearch(query, query.trim().length >= 2);
+
+  const [holder, setHolder] = useState(vendor.bankAccountHolder ?? '');
+  const [iban, setIban] = useState(vendor.bankIban ?? '');
+  const [bankName, setBankName] = useState(vendor.bankName ?? '');
+
+  const shebaOk = iban.trim() === '' || isValidSheba(iban);
+
+  async function save(): Promise<void> {
+    try {
+      await saveBank.mutateAsync({
+        vendorId: vendor.id,
+        input: {
+          bankAccountHolder: holder.trim() === '' ? null : holder.trim(),
+          bankIban: iban.trim() === '' ? null : normaliseSheba(iban),
+          bankName: bankName.trim() === '' ? null : bankName.trim(),
+        },
+      });
+      toast(t('payouts.bank.saved'), { tone: 'accent' });
+      onClose();
+    } catch (error) {
+      toast(error instanceof Error ? error.message : String(error), { tone: 'danger' });
+    }
+  }
+
+  return (
+    <EditorSheet
+      open
+      title={vendor.name[locale] || vendor.name.en}
+      subtitle={t('payouts.bank.title')}
+      onClose={onClose}
+      onSave={() => void save()}
+      saving={saveBank.isPending}
+      saveLabel={t('payouts.bank.save')}
+      error={shebaOk ? null : t('payouts.bank.invalid')}
+    >
+      <section>
+        <h3 className="text-md font-bold text-ink">{t('payouts.bank.title')}</h3>
+        <label className="mt-3 block text-sm font-semibold text-ink">
+          {t('payouts.bank.holder')}
+          <input
+            className="field mt-1 w-full"
+            value={holder}
+            onChange={(event) => setHolder(event.target.value)}
+          />
+        </label>
+        <label className="mt-3 block text-sm font-semibold text-ink">
+          {t('payouts.bank.iban')}
+          <input
+            className={cn('field mt-1 w-full', mono)}
+            dir="ltr"
+            value={iban}
+            onChange={(event) => setIban(event.target.value)}
+            placeholder="IR________________________"
+          />
+        </label>
+        <p className={cn('mt-1 text-sm', shebaOk ? 'text-muted' : 'text-danger')}>
+          {shebaOk ? t('payouts.bank.hint') : t('payouts.bank.invalid')}
+        </p>
+        <label className="mt-3 block text-sm font-semibold text-ink">
+          {t('payouts.bank.bankName')}
+          <input
+            className="field mt-1 w-full"
+            value={bankName}
+            onChange={(event) => setBankName(event.target.value)}
+          />
+        </label>
+      </section>
+
+      <section className="mt-6 border-t border-line pt-5">
+        <h3 className="text-md font-bold text-ink">{t('payouts.operators.title')}</h3>
+        <p className="mt-1 text-sm text-muted">{t('payouts.operators.body')}</p>
+
+        {vendor.operators.length === 0 ? (
+          <p className="mt-3 text-sm text-muted">{t('payouts.operators.none')}</p>
+        ) : (
+          <ul className="mt-3 grid gap-1.5">
+            {vendor.operators.map((row) => (
+              <li
+                key={row.id}
+                className="flex items-center justify-between gap-3 rounded-panel border border-line px-3 py-2"
+              >
+                <span className="text-md text-ink">{row.user.displayName}</span>
+                <Button
+                  size="sm"
+                  variant="danger"
+                  onClick={() =>
+                    operator.mutate({ vendorId: vendor.id, userId: row.user.id, action: 'remove' })
+                  }
+                >
+                  {t('payouts.operators.remove')}
+                </Button>
+              </li>
+            ))}
+          </ul>
+        )}
+
+        <div className="mt-3 flex flex-wrap items-end gap-2">
+          <label className="flex-1 text-sm font-semibold text-ink">
+            {t('payouts.operators.add')}
+            <input
+              className="field mt-1 w-full"
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              placeholder={t('give.searchPlaceholder')}
+            />
+          </label>
+        </div>
+        {(people.data ?? []).length > 0 && (
+          <ul className="mt-2 grid gap-1.5">
+            {(people.data ?? []).slice(0, 6).map((person) => (
+              <li key={person.id} className="flex items-center justify-between gap-3">
+                <span className="text-md text-ink">{person.displayName}</span>
+                <Button
+                  size="sm"
+                  disabled={operator.isPending}
+                  onClick={() => {
+                    operator.mutate({ vendorId: vendor.id, userId: person.id, action: 'add' });
+                    setQuery('');
+                  }}
+                >
+                  {t('payouts.operators.add')}
+                </Button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+    </EditorSheet>
+  );
+}
+
 export default function VendorsPage() {
   const { t } = useTranslation();
   const locale = useLocale();
@@ -75,6 +232,8 @@ export default function VendorsPage() {
   const [error, setError] = useState<string | null>(null);
 
   const rows = [...(vendors.data ?? [])].sort((a, b) => a.sortOrder - b.sortOrder);
+
+  const [banking, setBanking] = useState<AdminVendorDto | null>(null);
 
   function openEdit(vendor: AdminVendorDto): void {
     setEditing(vendor);
@@ -176,6 +335,9 @@ export default function VendorsPage() {
                 }
                 actions={
                   <>
+                    <Button size="sm" onClick={() => setBanking(vendor)}>
+                      {t('payouts.bank.title')}
+                    </Button>
                     <Button size="sm" onClick={() => openEdit(vendor)}>
                       {t('labels.edit')}
                     </Button>
@@ -300,6 +462,10 @@ export default function VendorsPage() {
           </>
         )}
       </EditorSheet>
+
+      {banking !== null && (
+        <BankingDrawer vendor={banking} onClose={() => setBanking(null)} />
+      )}
     </div>
   );
 }

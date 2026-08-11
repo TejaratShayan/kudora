@@ -37,6 +37,12 @@ const PROTECTED = [
   // Closes the NULL-seasonId double-award hole in UserBadge. Prisma cannot express
   // a partial index, so a diff would drop it and let a re-run award twice again.
   'UserBadge_no_season_once',
+  // The supplier settlement ledger, append-only on the same terms as LedgerEntry
+  // (ADR-0001) — and unlike that one, settled in real money.
+  'VendorLedgerEntry_no_update',
+  'VendorLedgerEntry_no_delete',
+  'VendorLedgerEntry_no_truncate',
+  'kudora_vendor_ledger_append_only',
 ];
 
 /** Statements that are always wrong in this codebase. */

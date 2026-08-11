@@ -402,6 +402,14 @@ export interface AdminVendorDto {
   defaultRequiresApproval: boolean | null;
   defaultVoucherTtlMinutes: number | null;
   _count: { rewards: number };
+
+  /** Settlement. Present on the admin listing so one screen can configure it all. */
+  coinBalance: number;
+  heldBalance: number;
+  bankAccountHolder: string | null;
+  bankIban: string | null;
+  bankName: string | null;
+  operators: { id: string; user: { id: string; displayName: string; samAccountName: string } }[];
 }
 
 export interface UpdateVendorInput {
@@ -906,4 +914,75 @@ export interface AuthSession {
   csrfToken: string;
   /** Set when an admin is acting as someone else; the shell shows a banner. */
   impersonatedBy: { id: string; displayName: string } | null;
+}
+
+/* ── Supplier settlement ─────────────────────────────────────────────────── */
+
+export type PayoutStatus = 'REQUESTED' | 'APPROVED' | 'PAID' | 'REJECTED' | 'CANCELLED';
+
+export type VendorLedgerType = 'SALE' | 'PAYOUT_HOLD' | 'PAYOUT' | 'PAYOUT_REFUND' | 'ADJUST';
+
+/**
+ * What the counter is allowed to know about its own supplier.
+ *
+ * Note what is absent: the full bank account. The café never needs the digits —
+ * only an administrator sets them — and the counter device sits where anybody
+ * can read the screen, so the server sends a mask.
+ */
+export interface CounterWallet {
+  vendor: { id: string; name: I18nText; logoUrl: string | null; bankName: string | null } | null;
+  coinBalance: number;
+  heldBalance: number;
+  /** Indicative. A request freezes its own rate at the moment it is made. */
+  valueToman: number;
+  enabled: boolean;
+  tomanPerKudo: number;
+  minimumCoins: number;
+  bankIbanMasked: string | null;
+  bankAccountHolder: string | null;
+}
+
+export interface CounterSale {
+  id: string;
+  cost: number;
+  fulfilledAt: string | null;
+  user: { displayName: string };
+  reward: { title: I18nText };
+  voucher: { redeemedBy: { displayName: string } | null } | null;
+}
+
+export interface VendorLedgerRow {
+  id: string;
+  type: VendorLedgerType;
+  delta: number;
+  balanceAfter: number;
+  note: string | null;
+  refType: string | null;
+  refId: string | null;
+  createdAt: string;
+}
+
+export interface PayoutDto {
+  id: string;
+  status: PayoutStatus;
+  coins: number;
+  rateTomanPerKudo: number;
+  amountToman: number;
+  bankAccountHolder: string | null;
+  bankIban: string | null;
+  decisionNote: string | null;
+  paymentReference: string | null;
+  createdAt: string;
+  decidedAt: string | null;
+  paidAt: string | null;
+  requestedBy: { displayName: string };
+  decidedBy: { displayName: string } | null;
+  /** Present on the admin list only, where requests from every supplier mix. */
+  vendor?: { id: string; name: I18nText; bankName: string | null };
+}
+
+export interface VendorBankInput {
+  bankAccountHolder: string | null;
+  bankIban: string | null;
+  bankName: string | null;
 }

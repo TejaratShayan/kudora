@@ -44,6 +44,20 @@ export function formatDelta(value: number, locale: Locale): string {
   return `${sign}${formatNumber(Math.abs(value), locale)}${KUDO_SYMBOL}`;
 }
 
+/**
+ * Money, in Toman.
+ *
+ * Grouped in the locale's own digits and labelled, because a bare seven-digit
+ * number beside a Kudos figure is unreadable — the whole point of the payout
+ * screen is that the two are different units. No decimals: Toman amounts here
+ * are whole by construction (see `coinsToToman`), and a stray ".00" would
+ * suggest a precision the bank transfer does not have.
+ */
+export function formatToman(value: number, locale: Locale): string {
+  const amount = formatNumber(Math.round(value), locale);
+  return locale === 'fa' ? `${amount} تومان` : `${amount} Toman`;
+}
+
 export function formatPercent(value: number, locale: Locale): string {
   return nf(locale, { style: 'percent', maximumFractionDigits: 0 }).format(value);
 }

@@ -36,8 +36,21 @@ async function publicTables(): Promise<string[]> {
   return tableCache;
 }
 
-/** Name of the statement-level guard added by the append-only hardening migration. */
-const TRUNCATE_GUARD = 'LedgerEntry_no_truncate';
+/**
+ * The append-only tables, and the statement-level TRUNCATE guard on each.
+ *
+ * Two ledgers now: the employee one (ADR-0001) and the supplier settlement one,
+ * which is the record of real money owed and paid. Both are guarded identically,
+ * and both have to be toggled around the wipe.
+ */
+const GUARDED_LEDGERS = [
+  { table: 'LedgerEntry', guard: 'LedgerEntry_no_truncate', row: ['LedgerEntry_no_update', 'LedgerEntry_no_delete'] },
+  {
+    table: 'VendorLedgerEntry',
+    guard: 'VendorLedgerEntry_no_truncate',
+    row: ['VendorLedgerEntry_no_update', 'VendorLedgerEntry_no_delete'],
+  },
+] as const;
 
 /**
  * Wipes every table between tests.
@@ -71,10 +84,12 @@ export async function truncateAll(): Promise<void> {
   const list = tables.map((t) => `"public"."${t}"`).join(', ');
 
   await prisma.$transaction([
-    prisma.$executeRawUnsafe(`ALTER TABLE "LedgerEntry" DISABLE TRIGGER "${TRUNCATE_GUARD}"`),
+    ...GUARDED_LEDGERS.map((l) =>
+      prisma.$executeRawUnsafe(`ALTER TABLE "${l.table}" DISABLE TRIGGER "${l.guard}"`),
+    ),
     prisma.$executeRawUnsafe(`TRUNCATE TABLE ${list} RESTART IDENTITY CASCADE`),
-    prisma.$executeRawUnsafe(
-      `ALTER TABLE "LedgerEntry" ENABLE ALWAYS TRIGGER "${TRUNCATE_GUARD}"`,
+    ...GUARDED_LEDGERS.map((l) =>
+      prisma.$executeRawUnsafe(`ALTER TABLE "${l.table}" ENABLE ALWAYS TRIGGER "${l.guard}"`),
     ),
   ]);
 
@@ -83,33 +98,35 @@ export async function truncateAll(): Promise<void> {
 
 /** Refuses to let the suite proceed with the append-only guard switched off. */
 export async function assertTruncateGuardArmed(): Promise<void> {
-  const rows = await prisma.$queryRawUnsafe<{ tgname: string; tgenabled: string }[]>(`
-    SELECT tgname, tgenabled::text AS tgenabled FROM pg_trigger
-    WHERE tgrelid = '"LedgerEntry"'::regclass AND NOT tgisinternal
-    ORDER BY tgname
-  `);
+  for (const ledger of GUARDED_LEDGERS) {
+    const rows = await prisma.$queryRawUnsafe<{ tgname: string; tgenabled: string }[]>(`
+      SELECT tgname, tgenabled::text AS tgenabled FROM pg_trigger
+      WHERE tgrelid = '"${ledger.table}"'::regclass AND NOT tgisinternal
+      ORDER BY tgname
+    `);
 
-  const guard = rows.find((r) => r.tgname === TRUNCATE_GUARD);
-  if (!guard) {
-    throw new Error(
-      `"${TRUNCATE_GUARD}" is missing from "LedgerEntry". The append-only hardening ` +
-        'migration did not apply, and the tests that assert TRUNCATE is blocked would ' +
-        'pass for the wrong reason.',
-    );
-  }
-  if (guard.tgenabled !== 'A') {
-    throw new Error(
-      `"${TRUNCATE_GUARD}" is ${guard.tgenabled}, expected 'A' (ENABLE ALWAYS). The ` +
-        'test teardown left the ledger unprotected.',
-    );
-  }
+    const guard = rows.find((r) => r.tgname === ledger.guard);
+    if (!guard) {
+      throw new Error(
+        `"${ledger.guard}" is missing from "${ledger.table}". The append-only hardening ` +
+          'migration did not apply, and the tests that assert TRUNCATE is blocked would ' +
+          'pass for the wrong reason.',
+      );
+    }
+    if (guard.tgenabled !== 'A') {
+      throw new Error(
+        `"${ledger.guard}" is ${guard.tgenabled}, expected 'A' (ENABLE ALWAYS). The ` +
+          'test teardown left a ledger unprotected.',
+      );
+    }
 
-  for (const name of ['LedgerEntry_no_update', 'LedgerEntry_no_delete']) {
-    const t = rows.find((r) => r.tgname === name);
-    // ENABLE ALWAYS, not merely enabled: an 'O' trigger is skipped whenever
-    // session_replication_role is 'replica'.
-    if (t?.tgenabled !== 'A') {
-      throw new Error(`"${name}" is ${t?.tgenabled ?? 'missing'}, expected 'A' (ENABLE ALWAYS).`);
+    for (const name of ledger.row) {
+      const t = rows.find((r) => r.tgname === name);
+      // ENABLE ALWAYS, not merely enabled: an 'O' trigger is skipped whenever
+      // session_replication_role is 'replica'.
+      if (t?.tgenabled !== 'A') {
+        throw new Error(`"${name}" is ${t?.tgenabled ?? 'missing'}, expected 'A' (ENABLE ALWAYS).`);
+      }
     }
   }
 }

@@ -52,7 +52,10 @@ const AccessPage = lazy(() => import('@/routes/access/AccessPage'));
 const SurveysAdminPage = lazy(() => import('@/routes/surveys/SurveysAdminPage'));
 
 /* Café */
+const PayoutsPage = lazy(() => import('@/routes/payouts/PayoutsPage'));
 const CounterPage = lazy(() => import('@/routes/counter/CounterPage'));
+const CounterWalletPage = lazy(() => import('@/routes/counter/CounterWalletPage'));
+const CounterHistoryPage = lazy(() => import('@/routes/counter/CounterHistoryPage'));
 
 export const router = createBrowserRouter([
   { path: '/', element: <RootRedirect />, errorElement: <RouteErrorElement /> },
@@ -108,6 +111,7 @@ export const router = createBrowserRouter([
       { path: 'allowances', element: <AllowancesPage /> },
       { path: 'moderation', element: <ModerationPage /> },
       { path: 'access', element: <AccessPage /> },
+      { path: 'payouts', element: <PayoutsPage /> },
       // The admin's survey screen WRITES them; the employee one answers them.
       // Same noun, two different jobs, so two different components.
       { path: 'surveys', element: <SurveysAdminPage /> },
@@ -122,6 +126,12 @@ export const router = createBrowserRouter([
     errorElement: <RouteErrorElement />,
     children: [
       { index: true, element: <CounterPage /> },
+      /**
+       * The scanner stays the index route, so the device idles on the screen it
+       * spends its day on rather than on the café's balance.
+       */
+      { path: 'wallet', element: <CounterWalletPage /> },
+      { path: 'history', element: <CounterHistoryPage /> },
       // Not a 404 page: a café operator who mistypes a URL on a counter device
       // should land back on the scanner, not on a screen with a link on it.
       { path: '*', element: <Navigate to="/counter" replace /> },

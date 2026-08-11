@@ -24,6 +24,7 @@ import { Prisma } from '../generated/prisma/client.js';
 import { AUDIT_ACTIONS, AuditService } from '../audit/audit.service.js';
 import { AppException } from '../common/errors.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { SettlementService } from '../settlement/settlement.service.js';
 import type { RequestFingerprint } from '../audit/audit.service.js';
 
 export interface BurnResult {
@@ -41,6 +42,7 @@ export class VouchersService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
+    private readonly settlement: SettlementService,
   ) {}
 
   /**
@@ -119,7 +121,7 @@ export class VouchersService {
           userId: true,
           cost: true,
           user: { select: { displayName: true } },
-          reward: { select: { title: true } },
+          reward: { select: { title: true, vendorId: true } },
         },
       });
 
@@ -156,6 +158,22 @@ export class VouchersService {
       await tx.wallet.updateMany({
         where: { userId: redemption.userId, ...(period === null ? {} : { periodId: period.id }) },
         data: { heldBalance: { decrement: redemption.cost }, version: { increment: 1 } },
+      });
+
+      /**
+       * The supplier earns what the employee spent, in THIS transaction.
+       *
+       * The coffee being marked served and the café being credited for it are one
+       * fact. Crediting afterwards, outside the transaction, would mean a crash in
+       * between leaves a café that has handed over a drink with nothing on record
+       * to settle — and nothing to reconcile it against, because the burn itself
+       * committed. A reward with no supplier credits nobody, which is correct for
+       * the rewards that predate vendors.
+       */
+      await this.settlement.creditSale(tx, {
+        vendorId: redemption.reward.vendorId,
+        coins: redemption.cost,
+        redemptionId: redemption.id,
       });
 
       return {

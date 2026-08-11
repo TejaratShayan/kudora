@@ -27,6 +27,8 @@ import type {
   SurveyStatus,
   UpdateAllowanceRuleInput,
   ModerationConfig,
+  PayoutStatus,
+  VendorBankInput,
 } from './types';
 
 /**
@@ -61,6 +63,11 @@ export const qk = {
   surveys: ['surveys'] as const,
   departments: ['departments'] as const,
   moderation: ['moderation'] as const,
+  counterWallet: ['counter', 'wallet'] as const,
+  counterSales: ['counter', 'sales'] as const,
+  counterLedger: ['counter', 'ledger'] as const,
+  counterPayouts: ['counter', 'payouts'] as const,
+  adminPayouts: ['admin', 'payouts'] as const,
   roleMappings: ['admin', 'role-mappings'] as const,
   roleOverrides: ['admin', 'role-overrides'] as const,
   unmappedDepartments: ['admin', 'unmapped-departments'] as const,
@@ -781,5 +788,112 @@ export function useRemoveAvatar() {
   return useMutation({
     mutationFn: () => api.removeAvatar(),
     onSuccess: () => invalidateEverythingShowingAnAvatar(qc),
+  });
+}
+
+
+/* ── supplier settlement ──────────────────────────────────────────────────── */
+
+/**
+ * The counter's own money.
+ *
+ * No vendor id is passed anywhere here: the server resolves the supplier from
+ * the signed-in operator, so there is no parameter for a café to change.
+ */
+export function useCounterWallet() {
+  return useQuery({ queryKey: qk.counterWallet, queryFn: () => api.getCounterWallet() });
+}
+
+export function useCounterSales() {
+  return useQuery({ queryKey: qk.counterSales, queryFn: () => api.getCounterSales() });
+}
+
+export function useCounterLedger() {
+  return useQuery({ queryKey: qk.counterLedger, queryFn: () => api.getCounterLedger() });
+}
+
+export function useCounterPayouts() {
+  return useQuery({ queryKey: qk.counterPayouts, queryFn: () => api.getCounterPayouts() });
+}
+
+/**
+ * Every settlement mutation invalidates the wallet as well as the list.
+ *
+ * The balance and the request list are two views of one number — a request that
+ * appears while the balance beside it still reads the old figure is a screen
+ * that looks broken, and at a counter it reads as money going missing.
+ */
+function useSettlementMutation<TArgs>(
+  mutationFn: (args: TArgs) => Promise<unknown>,
+  extraKeys: readonly (readonly string[])[] = [],
+) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn,
+    onSuccess: () => {
+      for (const key of [qk.counterWallet, qk.counterPayouts, qk.adminPayouts, ...extraKeys]) {
+        void qc.invalidateQueries({ queryKey: key });
+      }
+    },
+  });
+}
+
+export function useRequestPayout() {
+  return useSettlementMutation((coins: number) => api.requestPayout(coins), [qk.counterLedger]);
+}
+
+export function useCancelPayout() {
+  return useSettlementMutation((id: string) => api.cancelPayout(id), [qk.counterLedger]);
+}
+
+export function useAdminPayouts(status?: PayoutStatus | 'OPEN') {
+  return useQuery({
+    queryKey: [...qk.adminPayouts, status ?? 'all'],
+    queryFn: () => api.getAdminPayouts(status),
+    ...ADMIN_QUERY_OPTIONS,
+  });
+}
+
+export function useDecidePayout() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (input:
+      | { action: 'approve'; id: string; note: string | null }
+      | { action: 'reject'; id: string; reason: string }
+      | { action: 'paid'; id: string; reference: string }) => {
+      switch (input.action) {
+        case 'approve':
+          return api.approvePayout(input.id, input.note);
+        case 'reject':
+          return api.rejectPayout(input.id, input.reason);
+        case 'paid':
+          return api.markPayoutPaid(input.id, input.reference);
+      }
+    },
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: qk.adminPayouts });
+      void qc.invalidateQueries({ queryKey: qk.counterWallet });
+      void qc.invalidateQueries({ queryKey: qk.adminVendors });
+    },
+  });
+}
+
+export function useUpdateVendorBank() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ vendorId, input }: { vendorId: string; input: VendorBankInput }) =>
+      api.updateVendorBank(vendorId, input),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: qk.adminVendors }),
+  });
+}
+
+export function useVendorOperator() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ vendorId, userId, action }: { vendorId: string; userId: string; action: 'add' | 'remove' }) =>
+      action === 'add'
+        ? api.assignVendorOperator(vendorId, userId)
+        : api.removeVendorOperator(vendorId, userId),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: qk.adminVendors }),
   });
 }

@@ -5,6 +5,7 @@ import {
   RedemptionsController,
   VouchersController,
 } from './redemptions.controller.js';
+import { SettlementModule } from '../settlement/settlement.module.js';
 import { RedemptionsService } from './redemptions.service.js';
 import { VouchersService } from './vouchers.service.js';
 
@@ -16,6 +17,9 @@ import { VouchersService } from './vouchers.service.js';
  * second place for a double-payment bug to live.
  */
 @Module({
+  // The burn credits the supplier in the same transaction, so settlement is a
+  // dependency of the counter rather than something that observes it afterwards.
+  imports: [SettlementModule],
   controllers: [RedemptionsController, RedemptionsAdminController, VouchersController],
   providers: [RedemptionsService, VouchersService],
   exports: [RedemptionsService, VouchersService],

@@ -1137,6 +1137,63 @@ async function seedCafe(users: string[]) {
     }
   }
 
+  /**
+   * Settlement: the café earns what was burned at it, and gets an account and a
+   * member of staff so the payout flow is reachable on a fresh database.
+   *
+   * The credits are posted from the burns just made rather than invented, so the
+   * supplier balance the demo starts with is one the ledger can actually explain
+   * — which is the property the whole feature rests on.
+   */
+  const cafeVendor = await prisma.vendor.findUnique({ where: { slug: 'company-cafe' } });
+  if (cafeVendor !== null) {
+    await prisma.vendor.update({
+      where: { id: cafeVendor.id },
+      data: {
+        bankAccountHolder: 'کافهٔ شرکت',
+        // A syntactically valid Sheba with correct check digits, belonging to
+        // nobody: it is a demo value, and one that fails validation would make the
+        // seeded database unable to demonstrate the feature it exists to show.
+        bankIban: 'IR820540102680020817909002',
+        bankName: 'بانک ملت',
+      },
+    });
+
+    await prisma.vendorOperator.upsert({
+      where: { vendorId_userId: { vendorId: cafeVendor.id, userId: operator.id } },
+      create: { vendorId: cafeVendor.id, userId: operator.id },
+      update: {},
+    });
+
+    const burnedHere = await prisma.redemption.findMany({
+      where: { status: 'FULFILLED', reward: { vendorId: cafeVendor.id } },
+      select: { id: true, cost: true, fulfilledAt: true },
+      orderBy: { fulfilledAt: 'asc' },
+    });
+
+    let vendorBalance = 0;
+    const vendorRows = burnedHere.map((r) => {
+      vendorBalance += r.cost;
+      return {
+        vendorId: cafeVendor.id,
+        type: 'SALE' as const,
+        delta: r.cost,
+        balanceAfter: vendorBalance,
+        refType: 'Redemption',
+        refId: r.id,
+        createdAt: r.fulfilledAt ?? NOW,
+      };
+    });
+    if (vendorRows.length > 0) {
+      await prisma.vendorLedgerEntry.createMany({ data: vendorRows });
+      await prisma.vendor.update({
+        where: { id: cafeVendor.id },
+        data: { coinBalance: vendorBalance },
+      });
+    }
+    console.log(`  café settlement: ${vendorRows.length} sale(s), balance ${vendorBalance}`);
+  }
+
   // These entries were posted after the main batch, so write them now.
   const tail = ledgerRows.slice(ledgerWatermark);
   if (tail.length > 0) {

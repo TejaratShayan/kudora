@@ -1,4 +1,13 @@
-import { applyPairCap, ANTI_TRADING_DEFAULTS, type I18nText } from '@kudora/shared';
+import {
+  applyPairCap,
+  ANTI_TRADING_DEFAULTS,
+  checkPayoutRequest,
+  coinsToToman,
+  isValidSheba,
+  maskSheba,
+  normaliseSheba,
+  type I18nText,
+} from '@kudora/shared';
 
 import type { KudoraApi } from '../client';
 import type {
@@ -49,6 +58,13 @@ import type {
   TagDto,
   UserSummary,
   VoucherLookup,
+  CounterSale,
+  CounterWallet,
+  PayoutDto,
+  PayoutStatus,
+  VendorBankInput,
+  VendorLedgerRow,
+  VendorLedgerType,
 } from '../types';
 import * as fx from './fixtures';
 import { getMockSession, resolveDemoAccount, setMockSession } from './session';
@@ -189,6 +205,45 @@ const MOCK_SETTINGS: readonly Omit<SettingDto, 'value' | 'isDefault' | 'updatedB
     },
     defaultValue: ANTI_TRADING_DEFAULTS.pairSpendableCapPerSeason,
   },
+  {
+    key: 'payout.enabled',
+    group: 'payout',
+    kind: 'boolean',
+    unit: null,
+    affectsMoney: true,
+    label: { en: 'Supplier payouts', fa: 'تسویهٔ تأمین‌کننده' },
+    help: {
+      en: 'Lets a supplier convert the Kudos its counter has earned into money.',
+      fa: 'به تأمین‌کننده اجازه می‌دهد کودوهای به‌دست‌آمده در باجه را به پول تبدیل کند.',
+    },
+    defaultValue: true,
+  },
+  {
+    key: 'payout.tomanPerKudo',
+    group: 'payout',
+    kind: 'int',
+    unit: null,
+    affectsMoney: true,
+    label: { en: 'Toman per Kudo', fa: 'تومان به ازای هر کودو' },
+    help: {
+      en: 'What one Kudo is worth at settlement. Requests already in the queue keep the rate they were made at.',
+      fa: 'ارزش هر کودو هنگام تسویه. درخواست‌های داخل صف نرخ زمان ثبت خود را نگه می‌دارند.',
+    },
+    defaultValue: 1_000,
+  },
+  {
+    key: 'payout.minimumCoins',
+    group: 'payout',
+    kind: 'int',
+    unit: 'kudos',
+    affectsMoney: true,
+    label: { en: 'Minimum payout', fa: 'حداقل مبلغ تسویه' },
+    help: {
+      en: 'The smallest request a supplier may submit.',
+      fa: 'کوچک‌ترین درخواستی که تأمین‌کننده می‌تواند ثبت کند.',
+    },
+    defaultValue: 100,
+  },
 ];
 
 /** Only keys an admin has actually saved are "not default" — same as the API. */
@@ -197,7 +252,7 @@ const settingValues = new Map<string, unknown>(MOCK_SETTINGS.map((d) => [d.key, 
 
 function settingsBundle(): SettingsBundle {
   return {
-    groups: ['allowance', 'recognition', 'antiTrading'],
+    groups: ['allowance', 'recognition', 'antiTrading', 'payout'],
     settings: MOCK_SETTINGS.map((d) => ({
       ...d,
       value: settingValues.get(d.key),
@@ -219,6 +274,21 @@ const allowance: AllowanceBundle = {
  * carry: contact details, retired ones, and the total reward count rather than the
  * active one.
  */
+/**
+ * The seeded café operator — seat 11, the `cafe` demo account.
+ *
+ * Built from the roster rather than hardcoded, so signing in as that account and
+ * opening the counter wallet finds the assignment the admin screen shows.
+ */
+const MOCK_OPERATOR = (() => {
+  const operator = fx.userDetail(11);
+  return {
+    id: operator.id,
+    displayName: operator.displayName,
+    samAccountName: operator.samAccountName,
+  };
+})();
+
 const adminVendors: AdminVendorDto[] = fx.vendors.map((v, i) => ({
   ...v,
   contactEmail: i === 0 ? null : `${v.slug}@example.invalid`,
@@ -229,6 +299,14 @@ const adminVendors: AdminVendorDto[] = fx.vendors.map((v, i) => ({
   defaultRequiresApproval: v.slug === 'company-cafe' ? false : null,
   defaultVoucherTtlMinutes: v.slug === 'company-cafe' ? 15 : null,
   _count: { rewards: fx.rewards.filter((r) => r.vendorId === v.id).length },
+  // The café starts with a balance and a bank account so the payout flow is
+  // reachable in the mock without first burning twenty vouchers by hand.
+  coinBalance: v.slug === 'company-cafe' ? 4_820 : 0,
+  heldBalance: 0,
+  bankAccountHolder: v.slug === 'company-cafe' ? 'کافهٔ شرکت' : null,
+  bankIban: v.slug === 'company-cafe' ? 'IR820540102680020817909002' : null,
+  bankName: v.slug === 'company-cafe' ? 'بانک ملت' : null,
+  operators: v.slug === 'company-cafe' ? [{ id: 'vendor-operator-1', user: MOCK_OPERATOR }] : [],
 }));
 
 /**
@@ -472,6 +550,112 @@ function resolveVoucher(code: string, burn: boolean): VoucherLookup {
   }
 
   return { ...base, status: 'VALID' };
+}
+
+
+/* ── Settlement state ─────────────────────────────────────────────────────── */
+
+const SETTLED = 'That request has already been settled. Refresh the list.';
+
+/** In-memory, like the rest of the admin mock: a reload starts the demo over. */
+interface MockPayout extends PayoutDto {
+  vendorId: string;
+}
+const mockPayouts: MockPayout[] = [];
+const vendorLedger: (VendorLedgerRow & { vendorId: string })[] = [];
+
+/**
+ * A handful of sales so the counter history is not empty on first open. Derived
+ * from the café rewards rather than invented, so the titles match the catalogue.
+ */
+const mockSales: (CounterSale & { rewardId: string })[] = fx.rewards
+  .filter((r) => r.category === 'CAFE')
+  .slice(0, 6)
+  .map((reward, i) => ({
+    id: `counter-sale-${i}`,
+    rewardId: reward.id,
+    cost: reward.cost,
+    fulfilledAt: new Date(Date.now() - (i + 1) * 3_600_000).toISOString(),
+    user: { displayName: fx.users[(i * 3) % fx.users.length]?.displayName ?? 'همکار' },
+    reward: { title: reward.title },
+    voucher: { redeemedBy: { displayName: MOCK_OPERATOR.displayName } },
+  }));
+
+/** The supplier the signed-in operator acts for, resolved the way the API does. */
+function operatorVendor(): (typeof adminVendors)[number] | undefined {
+  const userId = meId();
+  return adminVendors.find((v) => v.operators.some((o) => o.user.id === userId));
+}
+
+/**
+ * Read straight from the settings the admin screen writes, so switching payouts
+ * off or editing the rate in one tab is visible at the counter in the next —
+ * which is the whole point of having a mock that behaves like the server.
+ */
+function payoutConfig(): { enabled: boolean; tomanPerKudo: number; minimumCoins: number } {
+  const read = (key: string, fallback: number): number => {
+    const value = settingValues.get(key);
+    return typeof value === 'number' ? value : fallback;
+  };
+  return {
+    enabled: settingValues.get('payout.enabled') !== false,
+    tomanPerKudo: read('payout.tomanPerKudo', 1_000),
+    minimumCoins: read('payout.minimumCoins', 100),
+  };
+}
+
+function postVendorLedger(
+  vendor: (typeof adminVendors)[number],
+  type: VendorLedgerType,
+  delta: number,
+  refId: string,
+): void {
+  vendor.coinBalance += delta;
+  vendorLedger.unshift({
+    id: `vendor-ledger-${vendorLedger.length + 1}`,
+    vendorId: vendor.id,
+    type,
+    delta,
+    balanceAfter: vendor.coinBalance,
+    note: null,
+    refType: 'VendorPayout',
+    refId,
+    createdAt: new Date().toISOString(),
+  });
+}
+
+/** Cancel and reject differ only in the label; the refund is identical. */
+function releasePayout(payout: MockPayout, next: 'CANCELLED' | 'REJECTED', note: string | null): void {
+  const vendor = adminVendors.find((v) => v.id === payout.vendorId);
+  payout.status = next;
+  payout.decisionNote = note;
+  payout.decidedAt = new Date().toISOString();
+  payout.decidedBy = { displayName: me().displayName };
+  if (vendor !== undefined) {
+    postVendorLedger(vendor, 'PAYOUT_REFUND', payout.coins, payout.id);
+    vendor.heldBalance -= payout.coins;
+  }
+}
+
+function payoutsOf(vendorId: string): PayoutDto[] {
+  return mockPayouts
+    .filter((p) => p.vendorId === vendorId)
+    .map(({ vendorId: _vendorId, ...row }) => structuredClone(row));
+}
+
+function payoutRefusalMessage(check: { reason: string; minimumCoins?: number }): string {
+  switch (check.reason) {
+    case 'PAYOUTS_DISABLED':
+      return 'Payouts are not switched on.';
+    case 'NO_BANK_DETAILS':
+      return 'No bank account is on file for this supplier.';
+    case 'BELOW_MINIMUM':
+      return `That is below the minimum payout (${check.minimumCoins ?? 0}).`;
+    case 'INSUFFICIENT_BALANCE':
+      return 'That is more than the available balance.';
+    default:
+      return 'That is not a valid amount.';
+  }
 }
 
 export const mockClient: KudoraApi = {
@@ -1358,6 +1542,14 @@ export const mockClient: KudoraApi = {
       defaultRequiresApproval: input.defaultRequiresApproval ?? null,
       defaultVoucherTtlMinutes: input.defaultVoucherTtlMinutes ?? null,
       _count: { rewards: 0 },
+      // A new supplier has earned nothing and has no account on file yet, which
+      // is exactly why the payout screen refuses it until an admin adds one.
+      coinBalance: 0,
+      heldBalance: 0,
+      bankAccountHolder: null,
+      bankIban: null,
+      bankName: null,
+      operators: [],
     };
     adminVendors.push(vendor);
     return delay(structuredClone(vendor));
@@ -1517,5 +1709,211 @@ export const mockClient: KudoraApi = {
     }
     tag.isActive = false;
     return delay(structuredClone(tag));
+  },
+
+  /**
+   * Settlement.
+   *
+   * The hold is modelled properly rather than faked, for the same reason the
+   * redemption hold is: a mock that lets a café request the same coins twice
+   * teaches the developer that the server does too. Requests freeze their rate
+   * here as well, so changing the rate in the admin screen visibly does NOT
+   * re-price anything already in the queue.
+   */
+  getCounterWallet: () => {
+    const vendor = operatorVendor();
+    const config = payoutConfig();
+    if (vendor === undefined) {
+      return delay({
+        vendor: null,
+        coinBalance: 0,
+        heldBalance: 0,
+        valueToman: 0,
+        ...config,
+        bankIbanMasked: null,
+        bankAccountHolder: null,
+      } satisfies CounterWallet);
+    }
+    return delay({
+      vendor: {
+        id: vendor.id,
+        name: vendor.name,
+        logoUrl: vendor.logoUrl,
+        bankName: vendor.bankName,
+      },
+      coinBalance: vendor.coinBalance,
+      heldBalance: vendor.heldBalance,
+      valueToman: coinsToToman(vendor.coinBalance, config.tomanPerKudo),
+      ...config,
+      bankIbanMasked: vendor.bankIban === null ? null : maskSheba(vendor.bankIban),
+      bankAccountHolder: vendor.bankAccountHolder,
+    } satisfies CounterWallet);
+  },
+
+  getCounterSales: () => {
+    const vendor = operatorVendor();
+    if (vendor === undefined) return delay([]);
+    const rewardIds = new Set(fx.rewards.filter((r) => r.vendorId === vendor.id).map((r) => r.id));
+    return delay(
+      mockSales.filter((s) => rewardIds.has(s.rewardId)).map(({ rewardId: _rewardId, ...row }) => row),
+    );
+  },
+
+  getCounterLedger: () => {
+    const vendor = operatorVendor();
+    return delay(
+      vendor === undefined
+        ? []
+        : structuredClone(vendorLedger.filter((e) => e.vendorId === vendor.id)).map(
+            ({ vendorId: _vendorId, ...row }) => row,
+          ),
+    );
+  },
+
+  getCounterPayouts: () => {
+    const vendor = operatorVendor();
+    return delay(vendor === undefined ? [] : payoutsOf(vendor.id));
+  },
+
+  requestPayout: (coins: number) => {
+    const vendor = operatorVendor();
+    if (vendor === undefined) {
+      return Promise.reject(new Error('This account is not linked to a supplier.'));
+    }
+    const config = payoutConfig();
+    const check = checkPayoutRequest({
+      enabled: config.enabled,
+      coins,
+      available: vendor.coinBalance,
+      minimumCoins: config.minimumCoins,
+      hasBankDetails: vendor.bankIban !== null,
+    });
+    if (!check.ok) return Promise.reject(new Error(payoutRefusalMessage(check)));
+
+    const id = `payout-${mockPayouts.length + 1}`;
+    mockPayouts.unshift({
+      id,
+      vendorId: vendor.id,
+      status: 'REQUESTED',
+      coins,
+      rateTomanPerKudo: config.tomanPerKudo,
+      amountToman: coinsToToman(coins, config.tomanPerKudo),
+      bankAccountHolder: vendor.bankAccountHolder,
+      bankIban: vendor.bankIban,
+      decisionNote: null,
+      paymentReference: null,
+      createdAt: new Date().toISOString(),
+      decidedAt: null,
+      paidAt: null,
+      requestedBy: { displayName: me().displayName },
+      decidedBy: null,
+    });
+    postVendorLedger(vendor, 'PAYOUT_HOLD', -coins, id);
+    vendor.heldBalance += coins;
+    return delay({ id });
+  },
+
+  cancelPayout: (id: string) => {
+    const vendor = operatorVendor();
+    const payout = mockPayouts.find((p) => p.id === id && p.vendorId === vendor?.id);
+    if (payout?.status !== 'REQUESTED') {
+      return Promise.reject(new Error(SETTLED));
+    }
+    releasePayout(payout, 'CANCELLED', null);
+    return delay(undefined);
+  },
+
+  getAdminPayouts: (status?: PayoutStatus | 'OPEN') => {
+    const rows = mockPayouts.filter((p) =>
+      status === undefined
+        ? true
+        : status === 'OPEN'
+          ? p.status === 'REQUESTED' || p.status === 'APPROVED'
+          : p.status === status,
+    );
+    return delay(
+      rows.map(({ vendorId, ...row }) => {
+        const vendor = adminVendors.find((v) => v.id === vendorId);
+        return {
+          ...structuredClone(row),
+          ...(vendor === undefined
+            ? {}
+            : { vendor: { id: vendor.id, name: vendor.name, bankName: vendor.bankName } }),
+        };
+      }),
+    );
+  },
+
+  approvePayout: (id: string, note: string | null) => {
+    const payout = mockPayouts.find((p) => p.id === id);
+    if (payout?.status !== 'REQUESTED') return Promise.reject(new Error(SETTLED));
+    payout.status = 'APPROVED';
+    payout.decisionNote = note;
+    payout.decidedAt = new Date().toISOString();
+    payout.decidedBy = { displayName: me().displayName };
+    return delay(undefined);
+  },
+
+  rejectPayout: (id: string, reason: string) => {
+    const payout = mockPayouts.find((p) => p.id === id);
+    if (!payout || (payout.status !== 'REQUESTED' && payout.status !== 'APPROVED')) {
+      return Promise.reject(new Error(SETTLED));
+    }
+    releasePayout(payout, 'REJECTED', reason);
+    return delay(undefined);
+  },
+
+  markPayoutPaid: (id: string, reference: string) => {
+    const payout = mockPayouts.find((p) => p.id === id);
+    // Only an APPROVED request can be paid — the same order the server enforces.
+    if (payout?.status !== 'APPROVED') return Promise.reject(new Error(SETTLED));
+    const vendor = adminVendors.find((v) => v.id === payout.vendorId);
+    if (vendor === undefined) return Promise.reject(new Error('mock: vendor missing'));
+
+    payout.status = 'PAID';
+    payout.paidAt = new Date().toISOString();
+    payout.paymentReference = reference;
+    // Zero delta: the coins left at hold. This records the transition.
+    postVendorLedger(vendor, 'PAYOUT', 0, payout.id);
+    vendor.heldBalance -= payout.coins;
+    return delay(undefined);
+  },
+
+  updateVendorBank: (vendorId: string, input: VendorBankInput) => {
+    const vendor = adminVendors.find((v) => v.id === vendorId);
+    if (!vendor) return Promise.reject(new Error(`mock: no vendor ${vendorId}`));
+    if (input.bankIban !== null && !isValidSheba(input.bankIban)) {
+      return Promise.reject(
+        new Error('Not a valid Sheba number — the check digits do not match.'),
+      );
+    }
+    vendor.bankAccountHolder = input.bankAccountHolder;
+    vendor.bankIban = input.bankIban === null ? null : normaliseSheba(input.bankIban);
+    vendor.bankName = input.bankName;
+    return delay(undefined);
+  },
+
+  assignVendorOperator: (vendorId: string, userId: string) => {
+    const vendor = adminVendors.find((v) => v.id === vendorId);
+    if (!vendor) return Promise.reject(new Error(`mock: no vendor ${vendorId}`));
+    if (!vendor.operators.some((o) => o.user.id === userId)) {
+      const user = fx.users.find((u) => u.id === userId);
+      vendor.operators.push({
+        id: `vendor-operator-${vendor.operators.length + 1}`,
+        user: {
+          id: userId,
+          displayName: user?.displayName ?? 'Unknown',
+          samAccountName: user?.samAccountName ?? 'unknown',
+        },
+      });
+    }
+    return delay(undefined);
+  },
+
+  removeVendorOperator: (vendorId: string, userId: string) => {
+    const vendor = adminVendors.find((v) => v.id === vendorId);
+    if (!vendor) return Promise.reject(new Error(`mock: no vendor ${vendorId}`));
+    vendor.operators = vendor.operators.filter((o) => o.user.id !== userId);
+    return delay(undefined);
   },
 };

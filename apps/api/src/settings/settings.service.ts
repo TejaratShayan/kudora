@@ -62,6 +62,10 @@ export const SETTING_KEYS = {
   /** Master switch for the per-pair spendable cap. */
   antiTradingEnabled: 'antiTrading.enabled',
   antiTradingPairCap: 'antiTrading.pairSpendableCapPerSeason',
+  /** Supplier settlement — what a Kudo is worth in Toman, and the floor. */
+  payoutEnabled: 'payout.enabled',
+  payoutTomanPerKudo: 'payout.tomanPerKudo',
+  payoutMinimumCoins: 'payout.minimumCoins',
 } as const;
 
 @Injectable()

@@ -102,13 +102,19 @@ in the shell:
 | Employee | `/app` | the Wall |
 | HR | `/hr` | reward queue |
 | Administrator | `/admin` | settings, plus a **Configure** group (labels, catalogue, suppliers, surveys, allowances, moderation, access) |
-| Café staff | `/counter` | the counter, and nothing else |
+| Café staff | `/counter` | the counter, plus its own wallet and history |
 
-The café restriction is structural: its tree contains one screen, `/me` is
-never fetched for it, and `VoucherLookup` — the only shape the counter
-consumes — carries no balance, no user id, no department. Roles resolve to
-panels in `stores/session.ts`; `CAFE_OPERATOR` is checked last because it is
-a restriction, not a promotion.
+The café restriction is structural rather than a matter of care: `/me` is never
+fetched for that panel, and `VoucherLookup` — the shape the scanner consumes —
+carries no balance, no user id, no department. Roles resolve to panels in
+`stores/session.ts`; `CAFE_OPERATOR` is checked last because it is a
+restriction, not a promotion.
+
+That tree grew from one screen to three when the café gained a wallet, and the
+constraint was kept rather than dropped. The two new screens show the
+**supplier's** own money and its own sales — never an employee balance — the
+bank account arrives from the server already masked, and the scanner stays the
+index route so a shared counter device idles on the screen it exists for.
 
 The wall has three directions (Notes / Ledger / Board) — three readings of the
 same feed, switchable, all sharing one rule: the amount is small and quiet.

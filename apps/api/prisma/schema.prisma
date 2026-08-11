@@ -343,6 +343,9 @@ model User {
   roleOverrides         RoleOverride[]
   streak                Streak?
   vouchersBurned        RedemptionVoucher[]      @relation("VoucherOperator")
+  vendorRoles           VendorOperator[]
+  payoutsRequested      VendorPayout[]           @relation("PayoutRequestedBy")
+  payoutsDecided        VendorPayout[]           @relation("PayoutDecidedBy")
   systemGrants          SystemGrant[]
   pairCreditsIn         PairCredit[]             @relation("PairReceiver")
   pairCreditsOut        PairCredit[]             @relation("PairSender")
@@ -846,12 +849,133 @@ model Vendor {
   defaultRequiresApproval  Boolean?
   defaultVoucherTtlMinutes Int?
 
+  /// ── Settlement ─────────────────────────────────────────────────────────────
+  /// Coins earned by this supplier and not yet paid out. A DERIVED CACHE of
+  /// VendorLedgerEntry, exactly as Wallet is of LedgerEntry (ADR-0001): the ledger
+  /// is the truth, this is what makes a balance readable without a sum over
+  /// history.
+  coinBalance Int @default(0)
+  /// Coins reserved by payout requests that have not been paid or refused. Held at
+  /// request time so two open requests cannot both promise the same balance.
+  heldBalance Int @default(0)
+
+  /// Where the money goes. Entered by an administrator, never by the café — the
+  /// counter device is shared, and an account number that staff can edit is an
+  /// account number that can be quietly changed.
+  bankAccountHolder String? @db.VarChar(120)
+  /// Iranian Sheba, stored normalised as IR + 24 digits. Checksum-validated on write.
+  bankIban          String? @db.VarChar(26)
+  bankName          String? @db.VarChar(80)
+
   createdAt DateTime @default(now()) @db.Timestamptz(3)
   updatedAt DateTime @updatedAt @db.Timestamptz(3)
 
-  rewards Reward[]
+  rewards   Reward[]
+  operators VendorOperator[]
+  ledger    VendorLedgerEntry[]
+  payouts   VendorPayout[]
 
   @@index([isActive, sortOrder])
+}
+
+/// Which café staff act for which supplier.
+///
+/// A join table rather than `User.vendorId`, because the question being asked is
+/// "who may see this supplier's money", and that is a property of the pair. A
+/// CAFE_OPERATOR with no row here can still burn vouchers — burning is not
+/// supplier-scoped — but has no wallet to look at.
+model VendorOperator {
+  id        String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  vendorId  String   @db.Uuid
+  userId    String   @db.Uuid
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+
+  vendor Vendor @relation(fields: [vendorId], references: [id], onDelete: Cascade)
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([vendorId, userId])
+  @@index([userId])
+}
+
+enum VendorLedgerType {
+  SALE // + a voucher for this supplier's reward was burned
+  PAYOUT_HOLD // - coins reserved by a payout request
+  PAYOUT // (0) hold converted to a paid settlement
+  PAYOUT_REFUND // + hold released by a rejected or cancelled request
+  ADJUST // ± manual correction, reason required
+}
+
+/// Append-only history of a supplier's coin movements.
+///
+/// Same contract as LedgerEntry and enforced the same way — by triggers, not by
+/// convention (see the raw-SQL note at the foot of this file). A settlement ledger
+/// that can be edited is not evidence of anything.
+model VendorLedgerEntry {
+  id           String           @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  vendorId     String           @db.Uuid
+  type         VendorLedgerType
+  delta        Int
+  balanceAfter Int
+  /// 'Redemption' | 'VendorPayout'
+  refType      String?          @db.VarChar(32)
+  refId        String?          @db.Uuid
+  /// Required by the service for ADJUST; the column is nullable because the other
+  /// types explain themselves.
+  note         String?          @db.VarChar(500)
+  actorId      String?          @db.Uuid
+  createdAt    DateTime         @default(now()) @db.Timestamptz(3)
+
+  vendor Vendor @relation(fields: [vendorId], references: [id], onDelete: Cascade)
+
+  @@index([vendorId, createdAt(sort: Desc)])
+}
+
+enum PayoutStatus {
+  REQUESTED
+  APPROVED
+  PAID
+  REJECTED
+  CANCELLED
+}
+
+/// A supplier's request to convert earned Kudos into money.
+model VendorPayout {
+  id       String       @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  vendorId String       @db.Uuid
+  status   PayoutStatus @default(REQUESTED)
+  coins    Int
+
+  /// FROZEN AT REQUEST TIME, both of them.
+  ///
+  /// Recomputing the amount at payment would let an administrator editing the rate
+  /// silently re-price requests already in the queue — including ones the café
+  /// submitted having read the old number off its own screen. Same rule as
+  /// Redemption.cost.
+  rateTomanPerKudo Int
+  amountToman      Int
+
+  /// Snapshot of the account named at request time, so the record says where the
+  /// money was meant to go even after the supplier's details are edited.
+  bankAccountHolder String? @db.VarChar(120)
+  bankIban          String? @db.VarChar(26)
+
+  requestedById    String  @db.Uuid
+  decidedById      String? @db.Uuid
+  decisionNote     String? @db.VarChar(500)
+  /// Bank transfer reference, recorded when the money actually leaves.
+  paymentReference String? @db.VarChar(120)
+
+  createdAt DateTime  @default(now()) @db.Timestamptz(3)
+  decidedAt DateTime? @db.Timestamptz(3)
+  paidAt    DateTime? @db.Timestamptz(3)
+  updatedAt DateTime  @updatedAt @db.Timestamptz(3)
+
+  vendor      Vendor @relation(fields: [vendorId], references: [id], onDelete: Cascade)
+  requestedBy User   @relation("PayoutRequestedBy", fields: [requestedById], references: [id])
+  decidedBy   User?  @relation("PayoutDecidedBy", fields: [decidedById], references: [id])
+
+  @@index([status, createdAt(sort: Desc)])
+  @@index([vendorId, createdAt(sort: Desc)])
 }
 
 model Reward {

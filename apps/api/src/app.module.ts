@@ -36,6 +36,7 @@ import { RedemptionsModule } from './redemptions/redemptions.module.js';
 import { RewardsModule } from './rewards/rewards.module.js';
 import { ModerationModule } from './moderation/moderation.module.js';
 import { SurveysModule } from './surveys/surveys.module.js';
+import { SettlementModule } from './settlement/settlement.module.js';
 import { VendorsModule } from './vendors/vendors.module.js';
 
 @Module({
@@ -108,6 +109,7 @@ import { VendorsModule } from './vendors/vendors.module.js';
     ModerationModule,
     SurveysModule,
     VendorsModule,
+    SettlementModule,
     SettingsModule,
     AuditModule,
     JobsModule,

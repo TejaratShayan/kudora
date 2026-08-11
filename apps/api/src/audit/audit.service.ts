@@ -62,6 +62,20 @@ export const AUDIT_ACTIONS = {
   redemptionCancelled: 'redemption.cancelled_by_user',
   redemptionExported: 'admin.redemption.exported',
   voucherBurned: 'cafe.voucher.burned',
+  /**
+   * Supplier settlement. These are the only events in the product that end with
+   * real money leaving a bank account, so every one of them is recorded — the
+   * request, the decision, the transfer, and any manual correction.
+   */
+  payoutRequested: 'settlement.payout.requested',
+  payoutCancelled: 'settlement.payout.cancelled',
+  payoutApproved: 'settlement.payout.approved',
+  payoutRejected: 'settlement.payout.rejected',
+  payoutPaid: 'settlement.payout.paid',
+  payoutAdjusted: 'settlement.vendor.adjusted',
+  vendorBankChanged: 'admin.vendor.bank_changed',
+  vendorOperatorAssigned: 'admin.vendor.operator_assigned',
+  vendorOperatorRemoved: 'admin.vendor.operator_removed',
   /** Feature 9 — surveys. Scoring is the event that awards badges and can pay Kudos. */
   surveyCreated: 'admin.survey.created',
   surveyStatusChanged: 'admin.survey.status_changed',

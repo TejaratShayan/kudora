@@ -24,6 +24,7 @@ import {
   ANTI_TRADING_DEFAULTS,
   CAFE_DEFAULTS,
   CELEBRATION_DEFAULTS,
+  PAYOUT_DEFAULTS,
   RECOGNITION_RULES,
 } from '@kudora/shared';
 
@@ -34,6 +35,7 @@ export const SETTING_GROUPS = [
   'antiTrading',
   'celebration',
   'cafe',
+  'payout',
   'moderation',
 ] as const;
 export type SettingGroup = (typeof SETTING_GROUPS)[number];
@@ -431,6 +433,48 @@ export const SETTING_DEFINITIONS: readonly SettingDefinition[] = [
     help: {
       en: 'Removed from the palette rather than offered and refused. Only meaningful while Servatjoo mode is on.',
       fa: 'از پالت حذف می‌شوند، نه اینکه نشان داده و بعد رد شوند. فقط وقتی مود ثروتجو روشن است معنا دارد.',
+    },
+  },
+
+  // ── supplier settlement ───────────────────────────────────────────────────
+  {
+    key: 'payout.enabled',
+    group: 'payout',
+    kind: 'boolean',
+    affectsMoney: true,
+    schema: z.boolean(),
+    fallback: PAYOUT_DEFAULTS.enabled,
+    label: { en: 'Supplier payouts', fa: 'تسویهٔ تأمین‌کننده' },
+    help: {
+      en: 'Lets a supplier convert the Kudos its counter has earned into money. Set the rate below before switching this on — a café should never submit a request against a number nobody chose.',
+      fa: 'به تأمین‌کننده اجازه می‌دهد کودوهای به‌دست‌آمده در باجه را به پول تبدیل کند. پیش از روشن‌کردن، نرخ زیر را تعیین کنید — کافه نباید بر مبنای عددی که کسی انتخاب نکرده درخواست بدهد.',
+    },
+  },
+  {
+    key: 'payout.tomanPerKudo',
+    group: 'payout',
+    kind: 'int',
+    affectsMoney: true,
+    schema: int(0, 10_000_000),
+    fallback: PAYOUT_DEFAULTS.tomanPerKudo,
+    label: { en: 'Toman per Kudo', fa: 'تومان به ازای هر کودو' },
+    help: {
+      en: 'What one Kudo is worth when a supplier settles. Requests already in the queue keep the rate they were made at — changing this never re-prices them.',
+      fa: 'ارزش هر کودو هنگام تسویهٔ تأمین‌کننده. درخواست‌هایی که در صف هستند نرخ زمان ثبت خود را نگه می‌دارند و این تغییر روی آن‌ها اثر ندارد.',
+    },
+  },
+  {
+    key: 'payout.minimumCoins',
+    group: 'payout',
+    kind: 'int',
+    unit: 'kudos',
+    affectsMoney: true,
+    schema: int(1, 1_000_000),
+    fallback: PAYOUT_DEFAULTS.minimumCoins,
+    label: { en: 'Minimum payout', fa: 'حداقل مبلغ تسویه' },
+    help: {
+      en: 'The smallest request a supplier may submit. Below this a transfer costs more in bank fees and admin time than it moves.',
+      fa: 'کوچک‌ترین درخواستی که تأمین‌کننده می‌تواند ثبت کند. کمتر از این، هزینهٔ کارمزد و وقت اداری از خودِ مبلغ بیشتر می‌شود.',
     },
   },
 ] as const;

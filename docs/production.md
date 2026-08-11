@@ -54,6 +54,11 @@ This order matters once, on the first deployment:
 5. Set the money rules in **Admin → Settings** (allowance, caps) and build
    the catalogue before announcing anything — an empty store teaches people
    not to come back.
+6. If suppliers will be paid for what they sell: set `payout.tomanPerKudo`
+   and the minimum, add each supplier's Sheba in **Admin → Suppliers →
+   Bank account**, link its counter staff, and only then switch
+   `payout.enabled` on. In that order — a café must never be able to submit
+   a request against a rate nobody chose.
 
 ## 4. Web
 
