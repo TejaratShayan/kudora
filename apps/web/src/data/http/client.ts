@@ -59,6 +59,8 @@ import type {
   PayoutStatus,
   VendorBankInput,
   VendorLedgerRow,
+  PersonDates,
+  UpdateDatesInput,
 } from '../types';
 
 /**
@@ -342,6 +344,24 @@ export const httpClient: KudoraApi = {
     }),
 
   getProfile: (userId: string) => request<ProfileBundle>(`/users/${userId}/profile`),
+
+  getMyDates: () => request<PersonDates>('/me/dates'),
+
+  updateMyDates: (input: UpdateDatesInput) =>
+    request<PersonDates>('/me/dates', { method: 'PATCH', body: JSON.stringify(input) }),
+
+  getPersonDates: (userId: string) => request<PersonDates>(`/admin/users/${userId}/dates`),
+
+  updatePersonDates: (userId: string, input: UpdateDatesInput) =>
+    request<PersonDates>(`/admin/users/${userId}/dates`, {
+      method: 'PATCH',
+      body: JSON.stringify(input),
+    }),
+
+  getPeople: (query: string, department?: string) =>
+    request<UserSummary[]>(
+      `/users${qs({ q: query, limit: 500, ...(department === undefined ? {} : { department }) })}`,
+    ),
 
   /**
    * PUT with the raw bytes and the file's own type. NOT multipart: there is exactly

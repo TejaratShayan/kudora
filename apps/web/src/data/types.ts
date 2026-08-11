@@ -986,3 +986,29 @@ export interface VendorBankInput {
   bankIban: string | null;
   bankName: string | null;
 }
+
+
+/* ── Date corrections ────────────────────────────────────────────────────── */
+
+/**
+ * Both the directory value and the correction, so the editor can show what AD
+ * said as well as what somebody typed. `birthday` / `joinedAt` are what sync
+ * wrote; the `*Override` columns are the correction that outlives it.
+ */
+export interface PersonDates {
+  id: string;
+  displayName: string;
+  birthday: string | null;
+  birthdayOverride: string | null;
+  birthdaySource: 'DIRECTORY' | 'ADMIN';
+  joinedAt: string;
+  joinedAtOverride: string | null;
+  joinedAtSource: 'DIRECTORY' | 'ADMIN';
+  showBirthday: boolean;
+}
+
+export interface UpdateDatesInput {
+  birthday?: string | null;
+  joinedAt?: string | null;
+  showBirthday?: boolean;
+}

@@ -83,6 +83,11 @@ export const AUDIT_ACTIONS = {
   tagCreated: 'admin.tag.created',
   tagChanged: 'admin.tag.changed',
   tagDeactivated: 'admin.tag.deactivated',
+  /**
+   * Both dates pay Kudos — an anniversary award and the prorated first
+   * allowance — so a correction to either is a money event, not an edit.
+   */
+  personDatesChanged: 'people.dates.changed',
   userJoined: 'directory.user.joined',
   userDeactivated: 'directory.user.deactivated',
   userReactivated: 'directory.user.reactivated',

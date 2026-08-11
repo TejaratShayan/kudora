@@ -29,6 +29,7 @@ import type {
   ModerationConfig,
   PayoutStatus,
   VendorBankInput,
+  UpdateDatesInput,
 } from './types';
 
 /**
@@ -63,6 +64,8 @@ export const qk = {
   surveys: ['surveys'] as const,
   departments: ['departments'] as const,
   moderation: ['moderation'] as const,
+  people: (q: string, department: string) => ['people', q, department] as const,
+  personDates: (userId: string) => ['person-dates', userId] as const,
   counterWallet: ['counter', 'wallet'] as const,
   counterSales: ['counter', 'sales'] as const,
   counterLedger: ['counter', 'ledger'] as const,
@@ -895,5 +898,53 @@ export function useVendorOperator() {
         ? api.assignVendorOperator(vendorId, userId)
         : api.removeVendorOperator(vendorId, userId),
     onSuccess: () => void qc.invalidateQueries({ queryKey: qk.adminVendors }),
+  });
+}
+
+
+/**
+ * The company directory.
+ *
+ * `keepPreviousData` so the grid does not blink to a skeleton on every
+ * keystroke — a list that empties and refills while you type reads as broken
+ * even when it is fast.
+ */
+export function usePeople(query: string, department: string) {
+  return useQuery({
+    queryKey: qk.people(query, department),
+    queryFn: () => api.getPeople(query, department === '' ? undefined : department),
+    placeholderData: (previous) => previous,
+    staleTime: 60_000,
+  });
+}
+
+
+/**
+ * Birthday and joining date.
+ *
+ * `mine` picks the endpoint: the self one cannot carry a joining date at all, so
+ * the choice of hook IS the permission model rather than a flag the UI could get
+ * wrong.
+ */
+export function usePersonDates(userId: string, mine: boolean) {
+  return useQuery({
+    queryKey: qk.personDates(userId),
+    queryFn: () => (mine ? api.getMyDates() : api.getPersonDates(userId)),
+    ...ADMIN_QUERY_OPTIONS,
+  });
+}
+
+export function useUpdatePersonDates(userId: string, mine: boolean) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (input: UpdateDatesInput) =>
+      mine ? api.updateMyDates(input) : api.updatePersonDates(userId, input),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: qk.personDates(userId) });
+      // The profile header prints years of service from the joining date, and
+      // the celebrations rail reads both.
+      void qc.invalidateQueries({ queryKey: qk.profile(userId) });
+      void qc.invalidateQueries({ queryKey: qk.celebrations });
+    },
   });
 }

@@ -57,6 +57,8 @@ import type {
   PayoutStatus,
   VendorBankInput,
   VendorLedgerRow,
+  PersonDates,
+  UpdateDatesInput,
 } from './types';
 import { mockClient } from './mock/client';
 import { httpClient } from './http/client';
@@ -242,6 +244,25 @@ export interface KudoraApi {
   updateAllowanceRule(id: string, input: UpdateAllowanceRuleInput): Promise<AllowanceRuleDto>;
   deleteAllowanceRule(id: string): Promise<void>;
   getProfile(userId: string): Promise<ProfileBundle>;
+
+  /**
+   * Everybody, for the directory screen. The same endpoint the recipient picker
+   * searches — one question asked with a different limit, so the exclusions
+   * (service accounts, leavers) cannot drift between the two.
+   */
+  getPeople(query: string, department?: string): Promise<UserSummary[]>;
+
+  /**
+   * Birthday and joining date, with the directory values alongside.
+   *
+   * Two endpoints rather than one with a permission branch: a joining date is an
+   * employment fact that decides anniversary awards and the prorated first
+   * allowance, so it is HR's to set and the self-service shape does not carry it.
+   */
+  getMyDates(): Promise<PersonDates>;
+  updateMyDates(input: UpdateDatesInput): Promise<PersonDates>;
+  getPersonDates(userId: string): Promise<PersonDates>;
+  updatePersonDates(userId: string, input: UpdateDatesInput): Promise<PersonDates>;
 
   /** Raw image bytes. The server decides the format from the magic bytes. */
   uploadAvatar(file: Blob): Promise<AvatarUploadResult>;

@@ -64,6 +64,8 @@ import type {
   PayoutStatus,
   VendorBankInput,
   VendorLedgerRow,
+  PersonDates,
+  UpdateDatesInput,
   VendorLedgerType,
 } from '../types';
 import * as fx from './fixtures';
@@ -134,6 +136,44 @@ function writeAvatars(next: Record<string, string>): void {
   } catch {
     /* private mode, or a picture larger than the storage quota */
   }
+}
+
+/**
+ * Date corrections, keyed by person.
+ *
+ * Modelled with the same two-column split the database uses — a directory value
+ * and an override that sync never touches — because collapsing them here would
+ * hide the one behaviour worth demonstrating: withdrawing a correction restores
+ * what the directory said rather than blanking the field.
+ */
+const dateOverrides = new Map<string, { birthday?: string | null; joinedAt?: string | null; showBirthday?: boolean }>();
+
+function datesFor(userId: string): PersonDates {
+  const user = fx.usersById.get(userId);
+  const detail = fx.userDetail(1);
+  const override = dateOverrides.get(userId) ?? {};
+  return {
+    id: userId,
+    displayName: user?.displayName ?? detail.displayName,
+    birthday: '1990-01-01',
+    birthdayOverride: override.birthday ?? null,
+    birthdaySource: override.birthday == null ? 'DIRECTORY' : 'ADMIN',
+    joinedAt: '2023-04-16',
+    joinedAtOverride: override.joinedAt ?? null,
+    joinedAtSource: override.joinedAt == null ? 'DIRECTORY' : 'ADMIN',
+    showBirthday: override.showBirthday ?? true,
+  };
+}
+
+function applyDates(userId: string, input: UpdateDatesInput): PersonDates {
+  const current = dateOverrides.get(userId) ?? {};
+  dateOverrides.set(userId, {
+    ...current,
+    ...(input.birthday === undefined ? {} : { birthday: input.birthday }),
+    ...(input.joinedAt === undefined ? {} : { joinedAt: input.joinedAt }),
+    ...(input.showBirthday === undefined ? {} : { showBirthday: input.showBirthday }),
+  });
+  return datesFor(userId);
 }
 
 /** The avatar to show for a person: their upload if there is one, else theirs. */
@@ -915,6 +955,42 @@ export const mockClient: KudoraApi = {
             (u.title ?? '').toLowerCase().includes(q),
         )
         .slice(0, 8),
+      120,
+    );
+  },
+
+  getMyDates: () => delay(datesFor(meId())),
+
+  updateMyDates: (input: UpdateDatesInput) => {
+    // No joinedAt here, matching the server: the shape simply does not carry it.
+    const { joinedAt: _ignored, ...selfEditable } = input;
+    void _ignored;
+    return delay(applyDates(meId(), selfEditable));
+  },
+
+  getPersonDates: (userId: string) => delay(datesFor(userId)),
+
+  updatePersonDates: (userId: string, input: UpdateDatesInput) => {
+    if (input.joinedAt != null && new Date(input.joinedAt).getTime() > Date.now()) {
+      return Promise.reject(new Error('A joining date cannot be in the future.'));
+    }
+    return delay(applyDates(userId, input));
+  },
+
+  getPeople(query: string, department?: string): Promise<UserSummary[]> {
+    const q = query.trim().toLowerCase();
+    return delay(
+      fx.users
+        .map(withAvatar)
+        .filter((u) => department === undefined || u.department?.slug === department)
+        .filter(
+          (u) =>
+            q === '' ||
+            u.displayName.toLowerCase().includes(q) ||
+            u.samAccountName.toLowerCase().includes(q) ||
+            (u.title ?? '').toLowerCase().includes(q),
+        )
+        .sort((a, b) => a.displayName.localeCompare(b.displayName, 'fa')),
       120,
     );
   },

@@ -32,6 +32,7 @@ const NotFoundPage = lazy(() => import('@/routes/NotFoundPage'));
 const WallPage = lazy(() => import('@/routes/wall/WallPage'));
 const GivePage = lazy(() => import('@/routes/give/GivePage'));
 const ProfilePage = lazy(() => import('@/routes/profile/ProfilePage'));
+const PeoplePage = lazy(() => import('@/routes/people/PeoplePage'));
 const CelebrationsPage = lazy(() => import('@/routes/celebrations/CelebrationsPage'));
 const NotificationsPage = lazy(() => import('@/routes/notifications/NotificationsPage'));
 const LeaderboardPage = lazy(() => import('@/routes/leaderboard/LeaderboardPage'));
@@ -69,6 +70,9 @@ export const router = createBrowserRouter([
       { index: true, element: <WallPage /> },
       { path: 'give', element: <GivePage /> },
       { path: 'me', element: <ProfilePage /> },
+      // The index lists everybody; the child is one person. Same noun, and the
+      // list is how you reach a colleague whose name you do not already know.
+      { path: 'people', element: <PeoplePage /> },
       { path: 'people/:userId', element: <ProfilePage /> },
       { path: 'celebrations', element: <CelebrationsPage /> },
       { path: 'notifications', element: <NotificationsPage /> },

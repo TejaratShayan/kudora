@@ -50,6 +50,7 @@ export const en = {
     give: 'Give kudos',
     profile: 'Profile',
     celebrations: 'Celebrations',
+    people: 'People',
     leaderboards: 'Leaderboards',
     surveys: 'Surveys',
     explorer: 'Explorer',
@@ -377,6 +378,33 @@ export const en = {
     month: 'Month',
     year: 'Year',
     none: 'No date chosen',
+  },
+
+  people: {
+    title: 'People',
+    subtitle:
+      'Everyone who works here. You cannot thank somebody you have never been introduced to — so here is everybody.',
+    searchPlaceholder: 'Search by name, username or job title',
+    department: 'Team',
+    allDepartments: 'Every team',
+    count_one: '{{formatted}} person',
+    count_other: '{{formatted}} people',
+    empty: 'Nobody matches that',
+    emptyBody: 'Try a shorter search, or a different team.',
+  },
+
+  dates: {
+    title: 'Dates',
+    summary: 'Birthday and joining date, as the directory has them.',
+    edit: 'Correct',
+    birthday: 'Birthday',
+    joined: 'Joined the company',
+    joinedHint:
+      'Decides anniversary awards and the first month’s allowance, so only HR can change it.',
+    showBirthday: 'Show my birthday to colleagues',
+    showBirthdayHint: 'Anniversaries stay visible either way — those are a work fact.',
+    restore: 'Use the directory value instead',
+    done: 'Done',
   },
 
   counter: {

@@ -11,7 +11,16 @@ import { Button } from '@/components/primitives/Button';
 import { toast } from '@/components/primitives/Toast';
 import { SectionHeading } from '@/components/primitives/PageHeader';
 import { FeedSkeleton } from '@/components/primitives/Skeleton';
-import { useMe, useModeration, useProfile, useSendEmoji } from '@/data/queries';
+import {
+  useMe,
+  useModeration,
+  usePersonDates,
+  useProfile,
+  useSendEmoji,
+  useUpdatePersonDates,
+} from '@/data/queries';
+import { DateField } from '@/components/primitives/DateField';
+import { Toggle } from '@/components/primitives/form';
 import { useSessionStore } from '@/stores/session';
 import type { ProfileBundle, RecognitionDto } from '@/data/types';
 
@@ -52,6 +61,7 @@ export default function ProfilePage() {
       <HeaderCard profile={data} isMe={isMe} />
       {!isMe && <EmojiThrower userId={data.user.id} name={data.user.displayName} />}
       <Details profile={data} className="mt-6" />
+      <DatesEditor userId={targetId} isMe={isMe} className="mt-6" />
       <TagMix mix={data.tagMix} className="mt-8" />
       {data.badges.length > 0 && <Badges profile={data} className="mt-8" />}
       <CapNotice profile={data} className="mt-8" />
@@ -168,6 +178,125 @@ function EmojiThrower({ userId, name }: { userId: string; name: string }) {
             {emoji}
           </Button>
         ))}
+      </div>
+    </section>
+  );
+}
+
+/**
+ * Correcting the two dates the directory gets wrong.
+ *
+ * Lives on the profile rather than in an admin screen, because that is where
+ * somebody notices the mistake — an HR admin looking at a colleague's page and
+ * seeing the wrong joining date can fix it there, rather than remembering a
+ * separate tool exists.
+ *
+ * Who sees what is decided by the hook, not by hiding controls: on your own
+ * profile it calls the self endpoint, which has no joining-date field at all.
+ * A joining date pays Kudos through anniversary awards and the prorated first
+ * allowance, so it is HR's to set.
+ */
+function DatesEditor({
+  userId,
+  isMe,
+  className,
+}: {
+  userId: string;
+  isMe: boolean;
+  className?: string;
+}) {
+  const { t } = useTranslation();
+  const session = useSessionStore((s) => s.session);
+  const roles = session?.user.roles ?? [];
+  const canCorrectOthers = roles.includes('HR_ADMIN') || roles.includes('SUPER_ADMIN');
+  const mine = isMe && !canCorrectOthers;
+  const mayEdit = isMe || canCorrectOthers;
+
+  const dates = usePersonDates(userId, mine);
+  const save = useUpdatePersonDates(userId, mine);
+  const [open, setOpen] = useState(false);
+
+  if (!mayEdit || dates.data === undefined) return null;
+  const value = dates.data;
+
+  const effectiveBirthday = value.birthdayOverride ?? value.birthday;
+  const effectiveJoined = value.joinedAtOverride ?? value.joinedAt;
+
+  return (
+    <section className={className}>
+      <SectionHeading rank="label" className="mb-3">
+        {t('dates.title')}
+      </SectionHeading>
+      <div className="card px-5 py-4">
+        {!open ? (
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <p className="text-md text-muted">{t('dates.summary')}</p>
+            <Button size="sm" onClick={() => setOpen(true)}>
+              {t('dates.edit')}
+            </Button>
+          </div>
+        ) : (
+          <div className="grid gap-5">
+            <div>
+              <label className="block text-sm font-semibold text-ink" htmlFor="birthday-field">
+                {t('dates.birthday')}
+              </label>
+              <DateField
+                id="birthday-field"
+                value={effectiveBirthday ?? ''}
+                onChange={(birthday) => save.mutate({ birthday })}
+                maxYear={new Date().getUTCFullYear()}
+              />
+              {value.birthdaySource === 'ADMIN' && (
+                <button
+                  type="button"
+                  className="mt-1 text-sm text-accent-strong underline"
+                  onClick={() => save.mutate({ birthday: null })}
+                >
+                  {t('dates.restore')}
+                </button>
+              )}
+            </div>
+
+            {isMe && (
+              <Toggle
+                checked={value.showBirthday}
+                onChange={(showBirthday) => save.mutate({ showBirthday })}
+                label={t('dates.showBirthday')}
+                hint={t('dates.showBirthdayHint')}
+              />
+            )}
+
+            {canCorrectOthers && (
+              <div>
+                <label className="block text-sm font-semibold text-ink" htmlFor="joined-field">
+                  {t('dates.joined')}
+                </label>
+                <DateField
+                  id="joined-field"
+                  value={effectiveJoined}
+                  onChange={(joinedAt) => save.mutate({ joinedAt })}
+                />
+                <p className="mt-1 text-sm text-muted">{t('dates.joinedHint')}</p>
+                {value.joinedAtSource === 'ADMIN' && (
+                  <button
+                    type="button"
+                    className="mt-1 text-sm text-accent-strong underline"
+                    onClick={() => save.mutate({ joinedAt: null })}
+                  >
+                    {t('dates.restore')}
+                  </button>
+                )}
+              </div>
+            )}
+
+            <div>
+              <Button size="sm" variant="ghost" onClick={() => setOpen(false)}>
+                {t('dates.done')}
+              </Button>
+            </div>
+          </div>
+        )}
       </div>
     </section>
   );

@@ -42,6 +42,7 @@ export const PANEL_NAV: Record<Panel, NavGroup[]> = {
     {
       key: 'explore',
       items: [
+        { to: '/app/people', key: 'people' },
         { to: '/app/leaderboard', key: 'leaderboards' },
         { to: '/app/surveys', key: 'surveys' },
         /**
