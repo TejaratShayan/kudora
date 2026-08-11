@@ -7,6 +7,7 @@ import { NavRows } from './NavRows';
 import { BalanceCard } from './BalanceCard';
 import { PanelSwitcher } from './PanelSwitcher';
 import { LocaleSwitcher } from './LocaleSwitcher';
+import { ThemeSwitcher } from './ThemeSwitcher';
 import { useSessionStore } from '@/stores/session';
 import type { Panel } from '@/stores/session';
 import type { NavGroup } from '@/app/panels';
@@ -37,7 +38,7 @@ export function Sidebar({ panel, groups, me }: SidebarProps) {
   const isCafe = panel === 'cafe';
 
   return (
-    <aside className="flex w-59 shrink-0 flex-col gap-4.5 border-e border-[#e6dfd6] bg-surface-alt px-3.5 py-5">
+    <aside className="flex w-59 shrink-0 flex-col gap-4.5 border-e border-line-2 bg-surface-alt px-3.5 py-5">
       <Brand panel={panel} />
 
       {!isCafe && me && <BalanceCard me={me} />}
@@ -46,9 +47,10 @@ export function Sidebar({ panel, groups, me }: SidebarProps) {
         <NavRows groups={groups} />
       </div>
 
-      <div className="flex flex-col gap-3 border-t border-[#e6dfd6] pt-3.5">
+      <div className="flex flex-col gap-3 border-t border-line-2 pt-3.5">
         <PanelSwitcher current={panel} />
         <LocaleSwitcher />
+        <ThemeSwitcher />
 
         {isCafe || !session ? (
           <div className="px-1">

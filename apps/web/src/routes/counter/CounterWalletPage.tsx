@@ -200,7 +200,7 @@ const PAYOUT_STATUS_STYLE: Record<PayoutDto['status'], string> = {
   APPROVED: 'bg-warn-soft text-warn',
   REQUESTED: 'bg-warn-soft text-warn',
   REJECTED: 'bg-danger-soft text-danger',
-  CANCELLED: 'bg-[#f2efe9] text-muted',
+  CANCELLED: 'bg-surface-alt text-muted',
 };
 
 function PayoutRow({

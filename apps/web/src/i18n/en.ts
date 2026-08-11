@@ -416,6 +416,13 @@ export const en = {
     forbidden: 'That reply contains a word this workspace does not allow.',
   },
 
+  theme: {
+    label: 'Appearance',
+    light: 'Light',
+    dark: 'Dark',
+    system: 'Auto',
+  },
+
   counter: {
     title: 'Counter',
     subtitle: 'Scan a customer code. No balances, no details — just the order.',

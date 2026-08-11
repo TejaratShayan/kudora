@@ -141,7 +141,7 @@ export default function WallPage() {
                 'pressable rounded-bar border px-3 py-1.5 text-sm font-semibold',
                 filter === option.key
                   ? 'border-accent-strong bg-accent-strong text-on-accent'
-                  : 'border-line-input bg-surface text-[#5c554e] hover:border-accent',
+                  : 'border-line-input bg-surface text-muted hover:border-accent',
               )}
             >
               {t(`wall.filter.${option.key}`)}

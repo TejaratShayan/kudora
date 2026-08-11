@@ -1,6 +1,16 @@
 import { describe, expect, it } from 'vitest';
 
-import { palette, onAccent, tagPalette, avatarTints, typeScale } from './design-tokens.js';
+import {
+  avatarTints,
+  darkAvatarTints,
+  darkPalette,
+  darkTagPalette,
+  onAccent,
+  onAccentDark,
+  palette,
+  tagPalette,
+  typeScale,
+} from './design-tokens.js';
 
 /**
  * The palette's accessibility contract, computed rather than remembered.
@@ -116,6 +126,108 @@ describe('control boundaries (WCAG 1.4.11)', () => {
     for (const token of ['line', 'lineSoft', 'line2'] as const) {
       expect(ratio(palette[token], palette.surface)).toBeLessThan(3);
     }
+  });
+});
+
+/**
+ * The whole contract again, against the dark palette.
+ *
+ * Written as a second pass over the SAME assertions rather than a new set: the
+ * point of a second theme is that it answers the same questions, and two lists
+ * of rules would drift the first time somebody tightens one of them. If a dark
+ * value ever fails here the answer is to fix the value, never to soften the
+ * assertion for one theme.
+ */
+describe('the dark palette answers the same contract', () => {
+  const DARK_GROUNDS = {
+    surface: darkPalette.surface,
+    bg: darkPalette.bg,
+    surfaceAlt: darkPalette.surfaceAlt,
+    surfaceHead: darkPalette.surfaceHead,
+    accentSoft: darkPalette.accentSoft,
+    warnSoft: darkPalette.warnSoft,
+  } as const;
+
+  for (const token of ['ink', 'inkStrong', 'muted', 'muted2', 'muted3'] as const) {
+    for (const [groundName, ground] of Object.entries(DARK_GROUNDS)) {
+      it(`${token} on ${groundName} clears AA`, () => {
+        expect(ratio(darkPalette[token], ground)).toBeGreaterThanOrEqual(4.5);
+      });
+    }
+  }
+
+  it('muted4 stays disabled-text only here too', () => {
+    expect(ratio(darkPalette.muted4, darkPalette.surface)).toBeLessThan(4.5);
+    expect(ratio(darkPalette.muted4, darkPalette.surface)).toBeGreaterThanOrEqual(3);
+  });
+
+  it('accentStrong is legible as small text on every dark ground', () => {
+    for (const ground of Object.values(DARK_GROUNDS)) {
+      expect(ratio(darkPalette.accentStrong, ground)).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+
+  /**
+   * The inversion, asserted rather than assumed: in dark the fill is light, so
+   * the label on it is dark. `onAccent` is the one token whose value is a
+   * function of the theme.
+   */
+  it('the dark label is legible on both fill greens', () => {
+    expect(ratio(onAccentDark, darkPalette.accentStrong)).toBeGreaterThanOrEqual(4.5);
+    expect(ratio(onAccentDark, darkPalette.accentHover)).toBeGreaterThanOrEqual(4.5);
+  });
+
+  /**
+   * `accent` gets DARKER in the dark theme while everything else gets lighter,
+   * because its job is to sit in the 3–4.5 band against its ground. A brighter
+   * green here would quietly become text-legible while still carrying a comment
+   * saying it is not.
+   */
+  it('accent is still a 3:1 token, and is therefore darker not brighter', () => {
+    expect(ratio(darkPalette.accent, darkPalette.surface)).toBeLessThan(4.5);
+    expect(ratio(darkPalette.accent, darkPalette.surface)).toBeGreaterThanOrEqual(3);
+    expect(ratio(onAccentDark, darkPalette.accent)).toBeLessThan(4.5);
+    expect(ratio(darkPalette.ink, darkPalette.accent)).toBeLessThan(4.5);
+  });
+
+  it('lineInput clears 3:1 on every dark ground', () => {
+    for (const ground of Object.values(DARK_GROUNDS)) {
+      expect(ratio(darkPalette.lineInput, ground)).toBeGreaterThanOrEqual(3);
+    }
+  });
+
+  it('decorative rules stay soft in the dark too', () => {
+    for (const token of ['line', 'lineSoft', 'line2'] as const) {
+      expect(ratio(darkPalette[token], darkPalette.surface)).toBeLessThan(3);
+    }
+  });
+
+  it('warn and danger carry text on their own tints', () => {
+    expect(ratio(darkPalette.warn, darkPalette.warnSoft)).toBeGreaterThanOrEqual(4.5);
+    expect(ratio(darkPalette.danger, darkPalette.dangerSoft)).toBeGreaterThanOrEqual(4.5);
+    expect(ratio(darkPalette.warn, darkPalette.surface)).toBeGreaterThanOrEqual(4.5);
+    expect(ratio(darkPalette.danger, darkPalette.surface)).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it('every dark tag and avatar foreground clears AA on its own tint', () => {
+    for (const [slug, { bg, fg }] of Object.entries(darkTagPalette)) {
+      expect(ratio(fg, bg), `dark tag ${slug}`).toBeGreaterThanOrEqual(4.5);
+    }
+    darkAvatarTints.forEach(({ bg, fg }, i) => {
+      expect(ratio(fg, bg), `dark tint ${i}`).toBeGreaterThanOrEqual(4.5);
+    });
+  });
+
+  it('the dark tints are distinct from one another, and there are eight', () => {
+    expect(new Set(darkAvatarTints.map((t) => t.bg)).size).toBe(darkAvatarTints.length);
+    expect(darkAvatarTints.length).toBe(avatarTints.length);
+  });
+
+  it('the two themes name exactly the same tokens', () => {
+    // A key present in one and missing in the other is a variable that falls
+    // back to the wrong theme's value at runtime, which is invisible in review.
+    expect(Object.keys(darkPalette).sort()).toEqual(Object.keys(palette).sort());
+    expect(Object.keys(darkTagPalette).sort()).toEqual(Object.keys(tagPalette).sort());
   });
 });
 

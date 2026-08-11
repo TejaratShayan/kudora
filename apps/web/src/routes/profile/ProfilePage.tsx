@@ -88,7 +88,10 @@ function HeaderCard({ profile, isMe }: { profile: ProfileBundle; isMe: boolean }
           product and a grey rectangle would read as one that failed to load. */}
       <div
         className="h-19"
-        style={{ background: 'linear-gradient(120deg, #eef4f1, #f6efe6)' }}
+        style={{
+          background:
+            'linear-gradient(120deg, var(--color-accent-soft), var(--color-surface-alt))',
+        }}
         aria-hidden="true"
       />
 
@@ -353,7 +356,7 @@ function TagMix({ mix, className }: { mix: Record<string, number>; className?: s
         {rows.map(([slug, share]) => (
           <div key={slug} className="flex items-center gap-3">
             <span className="w-[130px] shrink-0 truncate text-base text-ink">{slug}</span>
-            <span className="h-2 min-w-0 flex-1 overflow-hidden rounded-bar bg-[#eee8e0]">
+            <span className="h-2 min-w-0 flex-1 overflow-hidden rounded-bar bg-line">
               <span
                 className="block h-full rounded-bar bg-accent transition-[width] duration-progress"
                 style={{ inlineSize: `${Math.round(share * 100)}%` }}
@@ -433,7 +436,7 @@ function CapNotice({ profile, className }: { profile: ProfileBundle; className?:
 
   return (
     <section className={className}>
-      <div className="rounded-card border border-[#f0e2c4] bg-warn-soft px-4 py-3.5">
+      <div className="rounded-card border border-warn-line bg-warn-soft px-4 py-3.5">
         <h2 className="text-base font-[650] text-warn">{t('profile.capTitle')}</h2>
         <p className="mt-1 max-w-[62ch] text-base leading-[1.5] text-warn">
           {t('profile.capBody', {

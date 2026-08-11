@@ -177,6 +177,105 @@ export const avatarTints = [
   /** 4.54 */ { bg: '#f1e6ee', fg: '#8f5779' },
 ] as const;
 
+
+/**
+ * ─────────────────────────────────────────────────────────────────────────────
+ * THE DARK PALETTE
+ *
+ * DESIGN.md said for months that dark mode was a deliberate non-goal because
+ * "the approved design is light-only". That was an honest statement of scope,
+ * not a claim that dark is wrong — and the request has now been made, so here
+ * it is, built to the same standard rather than by lightening the light one.
+ *
+ * Every value below was chosen by COMPUTATION against the same contract the
+ * light palette answers to, and `design-tokens.test.ts` runs that contract twice
+ * — once per theme. A dark palette that quietly fails AA is worse than no dark
+ * palette, because it ships looking deliberate.
+ *
+ * ── Two things invert, and only two ─────────────────────────────────────────
+ *
+ * 1. `onAccent`. In light, the only legible label on a green fill is white. In
+ *    dark, `accentStrong` is a LIGHT green, so the label on it has to be dark.
+ *    That is why `onAccent` moved into the palette instead of staying a module
+ *    constant: it is the one token whose value is a function of the theme.
+ *
+ * 2. `accent` gets DARKER while everything else gets lighter. It is the
+ *    3:1 decorative token — borders, tints, figures at 24px and up — and its
+ *    job is to sit in the 3–4.5 band against the ground it is on. Against a
+ *    dark ground that means a deeper green, not a brighter one. #238560
+ *    measures 3.71 on `surface` and keeps both `ink` and the dark label below
+ *    AA against it, which is what makes it decorative by construction rather
+ *    than by convention.
+ *
+ * The character is kept: this is warm dark, not black. The greys carry the same
+ * ochre cast as the paper palette, so the app reads as the same product with
+ * the lights off rather than as a different one.
+ * ─────────────────────────────────────────────────────────────────────────────
+ */
+export const darkPalette = {
+  desk: '#100e0c',
+  bg: '#17140f',
+  surface: '#201c17',
+  surfaceAlt: '#1b1813',
+  surfaceHead: '#252019',
+
+  /** 14.80 on surface. */
+  ink: '#f4efe7',
+  inkStrong: '#fdfaf4',
+
+  /** The informational ramp: 9.82 / 7.92 / 6.28 on surface. */
+  muted: '#cdc4b7',
+  muted2: '#bab0a2',
+  muted3: '#a79c8e',
+  /** 3.59 on surface — below AA on purpose, disabled text only, as in light. */
+  muted4: '#7c7264',
+
+  line: '#302a23',
+  lineSoft: '#282219',
+  line2: '#342e26',
+  /** 4.55 on surface: the one line that bounds a control and must clear 3:1. */
+  lineInput: '#8d8375',
+
+  /** 3.71 on surface. Never small text, never a fill under a label. */
+  accent: '#238560',
+  /** 9.01 on surface: the green that carries text and fills under a dark label. */
+  accentStrong: '#63d1a2',
+  accentHover: '#84e0b8',
+  accentSoft: '#16261f',
+  accentLine: '#2c483b',
+
+  warn: '#e5b769',
+  warnSoft: '#251d10',
+  warnLine: '#3f3219',
+
+  danger: '#ef9c86',
+  dangerSoft: '#271a16',
+} as const;
+
+/** Dark: a dark label on a light green fill — the inverse of the light theme. */
+export const onAccentDark = '#0e1a14';
+
+/** Tag pairs for the dark theme. Same slugs, same rule: 4.5:1 on their own tint. */
+export const darkTagPalette = {
+  /** 8.34 */ ownership: { bg: '#2b2318', fg: '#e5b769' },
+  /** 7.70 */ mentoring: { bg: '#241d2e', fg: '#c3a6e8' },
+  /** 8.77 */ craft: { bg: '#2a2318', fg: '#dcc07a' },
+  /** 8.39 */ customer: { bg: '#16261f', fg: '#63d1a2' },
+  /** 8.47 */ teamwork: { bg: '#1a2a2f', fg: '#7fd0e0' },
+} as const;
+
+/** Eight distinct dark tints, in the same hue order as the light ones. */
+export const darkAvatarTints = [
+  /** 8.45 */ { bg: '#1d2a24', fg: '#84d3ae' },
+  /** 9.07 */ { bg: '#2a2119', fg: '#e9bd82' },
+  /** 7.87 */ { bg: '#251f2f', fg: '#c4abe9' },
+  /** 8.09 */ { bg: '#2b1f26', fg: '#eaa6c2' },
+  /** 8.35 */ { bg: '#22262e', fg: '#a9c2e8' },
+  /** 8.98 */ { bg: '#2a2418', fg: '#dfc37e' },
+  /** 8.45 */ { bg: '#1f2a1f', fg: '#a8ce93' },
+  /** 8.16 */ { bg: '#2c1f28', fg: '#e7a8cd' },
+] as const;
+
 export const typography = {
   /**
    * Latin UI. Figtree is a low-contrast geometric sans that holds up at 11.5px,

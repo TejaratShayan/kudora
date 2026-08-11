@@ -85,7 +85,7 @@ export default function CounterPage() {
       {state.kind === 'busy' && (
         <div className="mt-6 rounded-sheet border border-line bg-surface px-7 py-15 text-center shadow-card">
           <span
-            className="spinner mx-auto block size-13 rounded-full border-[3px] border-[#eee8e0] border-t-accent"
+            className="spinner mx-auto block size-13 rounded-full border-[3px] border-line border-t-accent"
             aria-hidden="true"
           />
           <p className="mt-4 text-lg font-semibold text-ink" role="status">
@@ -110,7 +110,7 @@ export default function CounterPage() {
       )}
 
       {state.kind === 'bad' && (
-        <div className="mt-6 rounded-sheet border border-[#ecd9d3] bg-surface px-7 py-7 text-center shadow-card">
+        <div className="mt-6 rounded-sheet border border-danger/30 bg-surface px-7 py-7 text-center shadow-card">
           {/*
             Three failures, three sentences. "Expired", "already served" and
             "never existed" mean three different things to the customer standing
@@ -126,7 +126,7 @@ export default function CounterPage() {
       {state.kind === 'idle' && (
         <div className="mt-6 rounded-sheet border border-line bg-surface px-7 py-7 shadow-card">
           <div
-            className="grid h-52 place-items-center rounded-panel border-2 border-dashed border-line-input bg-[#faf7f3]"
+            className="grid h-52 place-items-center rounded-panel border-2 border-dashed border-line-input bg-surface-alt"
             aria-hidden="true"
           >
             <span className="text-sm text-muted-2">{t('counter.viewfinder')}</span>

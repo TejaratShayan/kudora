@@ -30,6 +30,8 @@ import {
   messageLayout,
   voucherCode,
   avatarTints,
+  darkPalette,
+  onAccentDark,
 } from '@kudora/shared';
 
 import {
@@ -134,14 +136,33 @@ blank();
 /* ── Runtime layer ────────────────────────────────────────────────────────── */
 
 /**
- * One scheme, declared explicitly.
+ * Two schemes, and the light one is still the default.
  *
- * The handoff is a single light design and says its colours are final. There is
- * no dark palette in it, so there is none here — inventing one would be shipping
- * a scheme nobody approved. `color-scheme: light` is set so the browser stops
- * darkening form controls and scrollbars under an OS preference this page cannot
- * honour, which is the one visible way a light-only app gets that wrong.
+ * The handoff is a single light design and dark mode was a documented non-goal
+ * for months. It was then asked for, so it exists — built to the same contract
+ * rather than by lightening the light values, and `design-tokens.test.ts` runs
+ * the whole contrast contract twice, once per palette.
+ *
+ * ── How a theme is chosen ───────────────────────────────────────────────────
+ *
+ * `[data-theme]` on <html> is the explicit choice and always wins.
+ * `prefers-color-scheme` applies only when no choice has been made — expressed
+ * as `:root:not([data-theme='light'])` so that somebody who has explicitly
+ * chosen light keeps light on a machine set to dark. Getting that guard wrong is
+ * the classic bug where the toggle appears to do nothing at night.
+ *
+ * `color-scheme` is set per theme so the browser paints form controls,
+ * scrollbars and the canvas to match rather than leaving white scrollbars down
+ * the side of a dark page.
  */
+const darkVars = (): string[] => [
+  `  color-scheme: dark;`,
+  ...Object.entries(darkPalette).map(([key, hex]) => `  --color-${kebab(key)}: ${hex};`),
+  `  --color-on-accent: ${onAccentDark};`,
+  ...tagVars(true),
+  ...avatarVars(true),
+];
+
 push(
   '/*',
   ' * Indexed colour SETS: looked up at runtime by tag slug and by avatar hash, so',
@@ -152,6 +173,22 @@ push(
   ...tagVars(),
   ...avatarVars(),
   `  --k-avatar-count: ${avatarTints.length};`,
+  '}',
+  '',
+  '/* The OS preference, honoured only when nobody has chosen explicitly. */',
+  '@media (prefers-color-scheme: dark) {',
+  "  :root:not([data-theme='light']) {",
+  ...darkVars().map((line) => `  ${line}`),
+  '  }',
+  '}',
+  '',
+  '/* An explicit choice, which beats the OS in both directions. */',
+  "[data-theme='dark'] {",
+  ...darkVars(),
+  '}',
+  '',
+  "[data-theme='light'] {",
+  '  color-scheme: light;',
   '}',
   '',
 );

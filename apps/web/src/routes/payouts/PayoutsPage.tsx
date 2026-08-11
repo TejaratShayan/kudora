@@ -131,7 +131,7 @@ function PayoutCard({ payout }: { payout: PayoutDto }) {
       </p>
 
       {payout.decisionNote !== null && (
-        <p className="mt-2 rounded-panel bg-[#f7f4ef] px-3 py-2 text-sm text-ink">
+        <p className="mt-2 rounded-panel bg-surface-alt px-3 py-2 text-sm text-ink">
           {payout.decisionNote}
         </p>
       )}

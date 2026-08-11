@@ -157,3 +157,123 @@
   --k-avatar-7-fg: #8f5779;
   --k-avatar-count: 8;
 }
+
+/* The OS preference, honoured only when nobody has chosen explicitly. */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    color-scheme: dark;
+    --color-desk: #100e0c;
+    --color-bg: #17140f;
+    --color-surface: #201c17;
+    --color-surface-alt: #1b1813;
+    --color-surface-head: #252019;
+    --color-ink: #f4efe7;
+    --color-ink-strong: #fdfaf4;
+    --color-muted: #cdc4b7;
+    --color-muted-2: #bab0a2;
+    --color-muted-3: #a79c8e;
+    --color-muted-4: #7c7264;
+    --color-line: #302a23;
+    --color-line-soft: #282219;
+    --color-line-2: #342e26;
+    --color-line-input: #8d8375;
+    --color-accent: #238560;
+    --color-accent-strong: #63d1a2;
+    --color-accent-hover: #84e0b8;
+    --color-accent-soft: #16261f;
+    --color-accent-line: #2c483b;
+    --color-warn: #e5b769;
+    --color-warn-soft: #251d10;
+    --color-warn-line: #3f3219;
+    --color-danger: #ef9c86;
+    --color-danger-soft: #271a16;
+    --color-on-accent: #0e1a14;
+    --k-tag-ownership-bg: #2b2318;
+    --k-tag-ownership-fg: #e5b769;
+    --k-tag-mentoring-bg: #241d2e;
+    --k-tag-mentoring-fg: #c3a6e8;
+    --k-tag-craft-bg: #2a2318;
+    --k-tag-craft-fg: #dcc07a;
+    --k-tag-customer-bg: #16261f;
+    --k-tag-customer-fg: #63d1a2;
+    --k-tag-teamwork-bg: #1a2a2f;
+    --k-tag-teamwork-fg: #7fd0e0;
+    --k-avatar-0-bg: #1d2a24;
+    --k-avatar-0-fg: #84d3ae;
+    --k-avatar-1-bg: #2a2119;
+    --k-avatar-1-fg: #e9bd82;
+    --k-avatar-2-bg: #251f2f;
+    --k-avatar-2-fg: #c4abe9;
+    --k-avatar-3-bg: #2b1f26;
+    --k-avatar-3-fg: #eaa6c2;
+    --k-avatar-4-bg: #22262e;
+    --k-avatar-4-fg: #a9c2e8;
+    --k-avatar-5-bg: #2a2418;
+    --k-avatar-5-fg: #dfc37e;
+    --k-avatar-6-bg: #1f2a1f;
+    --k-avatar-6-fg: #a8ce93;
+    --k-avatar-7-bg: #2c1f28;
+    --k-avatar-7-fg: #e7a8cd;
+  }
+}
+
+/* An explicit choice, which beats the OS in both directions. */
+[data-theme='dark'] {
+  color-scheme: dark;
+  --color-desk: #100e0c;
+  --color-bg: #17140f;
+  --color-surface: #201c17;
+  --color-surface-alt: #1b1813;
+  --color-surface-head: #252019;
+  --color-ink: #f4efe7;
+  --color-ink-strong: #fdfaf4;
+  --color-muted: #cdc4b7;
+  --color-muted-2: #bab0a2;
+  --color-muted-3: #a79c8e;
+  --color-muted-4: #7c7264;
+  --color-line: #302a23;
+  --color-line-soft: #282219;
+  --color-line-2: #342e26;
+  --color-line-input: #8d8375;
+  --color-accent: #238560;
+  --color-accent-strong: #63d1a2;
+  --color-accent-hover: #84e0b8;
+  --color-accent-soft: #16261f;
+  --color-accent-line: #2c483b;
+  --color-warn: #e5b769;
+  --color-warn-soft: #251d10;
+  --color-warn-line: #3f3219;
+  --color-danger: #ef9c86;
+  --color-danger-soft: #271a16;
+  --color-on-accent: #0e1a14;
+  --k-tag-ownership-bg: #2b2318;
+  --k-tag-ownership-fg: #e5b769;
+  --k-tag-mentoring-bg: #241d2e;
+  --k-tag-mentoring-fg: #c3a6e8;
+  --k-tag-craft-bg: #2a2318;
+  --k-tag-craft-fg: #dcc07a;
+  --k-tag-customer-bg: #16261f;
+  --k-tag-customer-fg: #63d1a2;
+  --k-tag-teamwork-bg: #1a2a2f;
+  --k-tag-teamwork-fg: #7fd0e0;
+  --k-avatar-0-bg: #1d2a24;
+  --k-avatar-0-fg: #84d3ae;
+  --k-avatar-1-bg: #2a2119;
+  --k-avatar-1-fg: #e9bd82;
+  --k-avatar-2-bg: #251f2f;
+  --k-avatar-2-fg: #c4abe9;
+  --k-avatar-3-bg: #2b1f26;
+  --k-avatar-3-fg: #eaa6c2;
+  --k-avatar-4-bg: #22262e;
+  --k-avatar-4-fg: #a9c2e8;
+  --k-avatar-5-bg: #2a2418;
+  --k-avatar-5-fg: #dfc37e;
+  --k-avatar-6-bg: #1f2a1f;
+  --k-avatar-6-fg: #a8ce93;
+  --k-avatar-7-bg: #2c1f28;
+  --k-avatar-7-fg: #e7a8cd;
+}
+
+[data-theme='light'] {
+  color-scheme: light;
+}

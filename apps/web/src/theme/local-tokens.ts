@@ -13,7 +13,9 @@
  * Tailwind utilities / CSS variables instead.
  */
 
-import { palette, tagPalette, avatarTints } from '@kudora/shared';
+import {
+  darkAvatarTints,
+  darkTagPalette, palette, tagPalette, avatarTints } from '@kudora/shared';
 
 /**
  * Shadows.
@@ -84,8 +86,8 @@ export const semantic = {
  * chip in the give flow. Emitting them as CSS variables means the runtime looks
  * a tag up by slug and never carries a hex through props.
  */
-export const tagVars = (): string[] =>
-  Object.entries(tagPalette).flatMap(([slug, { bg, fg }]) => [
+export const tagVars = (dark = false): string[] =>
+  Object.entries(dark ? darkTagPalette : tagPalette).flatMap(([slug, { bg, fg }]) => [
     `  --k-tag-${slug}-bg: ${bg};`,
     `  --k-tag-${slug}-fg: ${fg};`,
   ]);
@@ -95,8 +97,8 @@ export const tagVars = (): string[] =>
  * placeholder for one — only a minority of the directory has a photo — so these
  * need real variety. A person is hashed to one index and keeps it everywhere.
  */
-export const avatarVars = (): string[] =>
-  avatarTints.flatMap(({ bg, fg }, i) => [
+export const avatarVars = (dark = false): string[] =>
+  (dark ? darkAvatarTints : avatarTints).flatMap(({ bg, fg }, i) => [
     `  --k-avatar-${i}-bg: ${bg};`,
     `  --k-avatar-${i}-fg: ${fg};`,
   ]);

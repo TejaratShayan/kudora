@@ -199,7 +199,7 @@ const STATUS_STYLE: Record<RedemptionStatus, string> = {
   APPROVED: 'bg-accent-soft text-accent-strong',
   REQUESTED: 'bg-warn-soft text-warn',
   REJECTED: 'bg-danger-soft text-danger',
-  CANCELLED: 'bg-[#f2efe9] text-muted',
+  CANCELLED: 'bg-surface-alt text-muted',
 };
 
 function HistoryRow({ row }: { row: MyRedemptionDto }) {

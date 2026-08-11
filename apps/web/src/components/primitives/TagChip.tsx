@@ -50,7 +50,7 @@ export function TagChip({
    * viewer telling five soft pastels apart.
    */
   const style =
-    onToggle && !selected ? { background: 'var(--color-surface)', color: '#5c554e' } : tint;
+    onToggle && !selected ? { background: 'var(--color-surface)', color: 'var(--color-muted)' } : tint;
 
   const content = (
     <>

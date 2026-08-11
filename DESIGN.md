@@ -94,8 +94,26 @@ Paper. One card (`surface` on a `line` hairline, `0 1px 2px @ 4%`), one
 wall-card variant (radius 16, lifts on hover — border firms, shadow to 7%),
 one field style (border recolours to accent + 3px glow on focus; the border
 change is the WCAG-compliant part, the glow is findability). Depth comes from
-the hairline and spacing; there is no elevation ladder, no glass, no dark
-scheme — the handoff is a single light design and says colours are final.
+the hairline and spacing; there is no elevation ladder and no glass.
+
+**There is now a dark scheme.** It was a documented non-goal for months — the
+handoff is a single light design and says its colours are final — and was then
+asked for, so it exists and is built to the same standard rather than by
+lightening the light values. `design-tokens.test.ts` runs the entire contrast
+contract twice, once per palette, including the deliberate exemptions.
+
+Two tokens invert and only two. `on-accent` becomes dark, because the fill it
+sits on is a light green in dark mode. And `accent` gets DARKER while every
+other token gets lighter: it is the 3:1 decorative token whose job is to sit
+between 3 and 4.5 against its own ground, and against a dark ground that means
+a deeper green. A brighter one would quietly become text-legible while carrying
+a comment saying it is not.
+
+The scheme is chosen by `data-theme` on `<html>` (explicit, wins always) or
+`prefers-color-scheme` (only when nothing is set), guarded so that choosing
+light on a dark machine keeps light — the classic "the toggle does nothing at
+night" bug. The switcher offers three options rather than two, because a
+two-state control cannot answer what it should show before anybody touches it.
 
 The segmented control is a sunken `#efe9e1` track with the active segment
 lifted out as a white chip. The prototype's `#e3ddd4` track exists only in its

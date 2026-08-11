@@ -28,7 +28,7 @@ const TONES: Record<CardTone, string> = {
   wall: 'wall-card',
   accent: 'bg-accent-soft border border-accent-line rounded-card',
   warn: 'bg-warn-soft border border-warn-line rounded-card',
-  danger: 'bg-danger-soft border border-[#ecd9d3] rounded-card',
+  danger: 'bg-danger-soft border border-danger/30 rounded-card',
 };
 
 export const Card = forwardRef<HTMLDivElement, CardProps>(function Card(

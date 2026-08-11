@@ -439,7 +439,7 @@ function Results({ surveyId }: { surveyId: string }) {
                     <span className={cn('w-16 shrink-0 text-xs text-muted-2', mono)}>
                       {t(`surveys.scale.${bucket.value}`)}
                     </span>
-                    <span className="h-2 min-w-0 flex-1 overflow-hidden rounded-[6px] bg-[#eee8e0]">
+                    <span className="h-2 min-w-0 flex-1 overflow-hidden rounded-[6px] bg-line">
                       <span
                         className="block h-full rounded-[6px] bg-accent"
                         style={{ inlineSize: `${Math.round((bucket.count / total) * 100)}%` }}

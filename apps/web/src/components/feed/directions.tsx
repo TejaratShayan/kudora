@@ -76,7 +76,7 @@ export function NotesDirection({ items, profileBase, onCheer }: DirectionProps) 
                       userId={item.sender.id}
                       base={profileBase}
                     />{' '}
-                    <span className="text-[#9c9289]">{t('wall.thanked')}</span>{' '}
+                    <span className="text-muted-3">{t('wall.thanked')}</span>{' '}
                     <PersonLink
                       name={item.receiver.displayName}
                       userId={item.receiver.id}
@@ -206,7 +206,18 @@ export function LedgerDirection({ items, profileBase }: DirectionProps) {
  * they exist so a wall of short notes reads as a pin board rather than as a
  * table with the lines removed.
  */
-const BOARD_TINTS = ['#fffdf9', '#fdfaf5', '#fbfaf6', '#fdf8f3'];
+/**
+ * Four barely-different paper shades, so a board of cards reads as pinned notes
+ * rather than a table. They are CSS variables rather than literals because the
+ * dark theme needs four equally-close DARK shades — four near-whites on a dark
+ * board would be four glowing rectangles.
+ */
+const BOARD_TINTS = [
+  'var(--k-board-0)',
+  'var(--k-board-1)',
+  'var(--k-board-2)',
+  'var(--k-board-3)',
+];
 
 export function BoardDirection({ items, profileBase }: DirectionProps) {
   const locale = useLocale();

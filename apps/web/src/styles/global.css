@@ -256,7 +256,8 @@ html[lang='fa'] .label-caps {
     border-color var(--duration-hover) var(--ease-kudora);
 
   &:hover {
-    border-color: #e0d7cb;
+    /* A token, so the hover boundary follows the theme. */
+    border-color: var(--color-line-2);
     box-shadow: var(--shadow-lift);
   }
 }
@@ -293,7 +294,8 @@ html[lang='fa'] .label-caps {
   display: inline-flex;
   gap: 2px;
   padding: 3px;
-  background-color: #efe9e1;
+  /* The sunken track. Tokenised so dark mode does not keep a beige groove. */
+  background-color: var(--color-surface-alt);
   border-radius: var(--radius-bar);
 }
 
@@ -303,7 +305,7 @@ html[lang='fa'] .label-caps {
   padding-inline: calc(var(--spacing) * 2.5);
   font-size: var(--text-sm);
   font-weight: 600;
-  color: #5c554e;
+  color: var(--color-muted);
   white-space: nowrap;
   transition: background-color var(--duration-hover) var(--ease-kudora);
 
@@ -541,4 +543,34 @@ html[lang='fa'] .label-caps {
 html[lang='fa'] .message-body {
   line-height: 1.85;
   font-size: var(--text-2xl);
+}
+
+/*
+ * Board tints: four near-identical paper shades for the wall's Board direction.
+ *
+ * Defined here rather than in the generated theme because they are a layout
+ * texture, not part of the palette contract — nothing sets text directly on
+ * them without also setting a `surface`-grade token.
+ */
+:root {
+  --k-board-0: #fffdf9;
+  --k-board-1: #fdfaf5;
+  --k-board-2: #fbfaf6;
+  --k-board-3: #fdf8f3;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    --k-board-0: #232019;
+    --k-board-1: #211d18;
+    --k-board-2: #1f1c18;
+    --k-board-3: #241f18;
+  }
+}
+
+[data-theme='dark'] {
+  --k-board-0: #232019;
+  --k-board-1: #211d18;
+  --k-board-2: #1f1c18;
+  --k-board-3: #241f18;
 }

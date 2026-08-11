@@ -99,7 +99,7 @@ function SurveyCard({ survey }: { survey: SurveyDto }) {
           </div>
 
           {replies !== null && (
-            <div className="mt-2 h-2 overflow-hidden rounded-[6px] bg-[#eee8e0]" aria-hidden="true">
+            <div className="mt-2 h-2 overflow-hidden rounded-[6px] bg-line" aria-hidden="true">
               <div
                 className="h-full rounded-[6px] bg-warn transition-[width] duration-progress"
                 style={{ inlineSize: `${Math.min(100, (replies / threshold) * 100).toFixed(1)}%` }}
