@@ -22,17 +22,20 @@ happen. Items marked **(you)** cannot be done from inside the repo.
 
 ## 2. Data stores
 
-- [ ] Set `REDIS_PASSWORD` and use the `redis://:password@host` URL form.
-  The container requires auth once the variable is set
-  (`docker-compose.yml`); an open Redis holds the queue that moves
-  everybody's allowance.
+Postgres is the only data store. There is no cache, broker or queue to
+provision, secure or back up separately — the job queue and the login
+throttle are tables, so a database backup is a complete backup.
+
 - [ ] Set `APP_DB_PASSWORD` before first volume init so
   `infra/postgres/init/02-app-role.sh` creates the DML-only `kudora_app`
   role. Point the runtime `DATABASE_URL` at it; keep migrations on the
   owner URL. The ledger's append-only trigger plus real grants beats the
   trigger alone.
-- [ ] `pnpm db:deploy` — 16 migrations, all hand-reviewed, none destructive
+- [ ] `pnpm db:deploy` — 17 migrations, all hand-reviewed, none destructive
   (checked by `pnpm check:migrations` in CI).
+- [ ] Decide `JOBS_ENABLED`. True everywhere is safe (claims are race-free
+  via `FOR UPDATE SKIP LOCKED`); setting it false on all but one replica
+  just keeps the nightly sync's logs in one place.
 
 ## 3. First boot order
 
@@ -63,7 +66,7 @@ This order matters once, on the first deployment:
 ## 5. Known-good state at handoff
 
 - `pnpm verify` green: migrations · secrets scan · lint · typecheck ·
-  **791 tests** (381 shared, 23 web, 387 api)
+  the full suite (381 shared, 23 web, api integration)
 - Both production builds compile (`web` 455ms bundle, `api` tsc clean)
 - Forbidden words enforced server-side with the same matcher the browser runs
 - Refresh rotation race-safe; voucher codes CSPRNG; login throttled

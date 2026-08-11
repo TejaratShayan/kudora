@@ -16,10 +16,10 @@ import { classifyEntry } from '../ldap/ad-classify.js';
 import { normaliseLoginName } from '../ldap/ldap-filter.js';
 import { LdapService } from '../ldap/ldap.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
-import { RedisService } from '../redis/redis.service.js';
 import { SETTING_KEYS, SettingsService } from '../settings/settings.service.js';
 import { CsrfService } from './csrf.service.js';
 import { PrincipalService } from './principal.service.js';
+import { RateLimitService } from './rate-limit.service.js';
 import { RoleResolverService } from './role-resolver.service.js';
 import { TokenService } from './token.service.js';
 import type { RequestFingerprint } from '../audit/audit.service.js';
@@ -38,6 +38,14 @@ export interface SessionTokens {
 const DEFAULT_LOGIN_MAX_ATTEMPTS = 10;
 const DEFAULT_LOGIN_WINDOW_SECONDS = 300;
 
+/**
+ * Lower-cased, because AD treats `A.Alizadeh` and `a.alizadeh` as the same account
+ * and a case-sensitive counter would hand an attacker a fresh budget per spelling.
+ */
+function loginKey(username: string): string {
+  return `auth:login:${username.toLowerCase()}`;
+}
+
 @Injectable()
 export class AuthService {
   private readonly logger = new Logger(AuthService.name);
@@ -45,7 +53,7 @@ export class AuthService {
   constructor(
     private readonly config: AppConfigService,
     private readonly prisma: PrismaService,
-    private readonly redis: RedisService,
+    private readonly rateLimit: RateLimitService,
     private readonly settings: SettingsService,
     private readonly ldap: LdapService,
     private readonly provisioning: UserProvisioningService,
@@ -440,7 +448,7 @@ export class AuthService {
    * person fat-fingers their password. AD has its own lockout policy underneath;
    * this exists to stop us relaying a password-spray at it.
    *
-   * The counter fails open when Redis is unavailable — see RedisService.
+   * The counter fails open when it cannot be taken — see RateLimitService.
    */
   private async enforceLoginRateLimit(
     username: string,
@@ -451,10 +459,7 @@ export class AuthService {
       this.settings.getInt(SETTING_KEYS.loginWindowSeconds, DEFAULT_LOGIN_WINDOW_SECONDS),
     ]);
 
-    const count = await this.redis.incrementWindow(
-      `auth:login:${username.toLowerCase()}`,
-      windowSeconds,
-    );
+    const count = await this.rateLimit.hit(loginKey(username), windowSeconds);
 
     if (count > max) {
       await this.audit.record({
@@ -472,7 +477,7 @@ export class AuthService {
   }
 
   private async clearLoginRateLimit(username: string): Promise<void> {
-    await this.redis.del(`auth:login:${username.toLowerCase()}`);
+    await this.rateLimit.reset(loginKey(username));
   }
 
   private async recordFailure(

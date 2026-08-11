@@ -13,19 +13,39 @@
  *      moment the sync runs.
  *
  * The cost is one indexed primary-key lookup per request, cut further by a short
- * Redis cache. The cache is invalidated explicitly on every role change, so the TTL
- * only matters for changes made outside the API.
+ * cache. The cache is invalidated explicitly on every role change, so the TTL only
+ * matters for changes made outside the API.
+ *
+ * ── The cache is process-local, and that is a deliberate trade ────────────────
+ *
+ * It used to be Redis, shared by every replica, so `invalidate()` was global and
+ * instant. In one process a Map is the same thing; across several, a demotion is
+ * visible immediately on the replica that performed it and within the TTL
+ * everywhere else. That is why the TTL is short and why it is measured in
+ * seconds rather than minutes — it is now a revocation bound, not just a
+ * freshness hint. SettingsService already made the same trade for the same
+ * reason (see its `TTL_MS`).
+ *
+ * If Kudora ever runs enough replicas for those few seconds to matter, the fix is
+ * Postgres LISTEN/NOTIFY on a `principal-invalidated` channel, not a second data
+ * store: one dedicated connection, and invalidation is global again.
  */
 import { Injectable } from '@nestjs/common';
 
 import { AppException } from '../common/errors.js';
 import { PrismaService } from '../prisma/prisma.service.js';
-import { RedisService } from '../redis/redis.service.js';
 import { RoleResolverService } from './role-resolver.service.js';
 import type { AuthenticatedUser } from '../contracts/auth.contracts.js';
 
 /** Short enough that an out-of-band change is visible quickly; long enough to help. */
-const PRINCIPAL_CACHE_TTL_SECONDS = 20;
+const PRINCIPAL_CACHE_TTL_MS = 20_000;
+
+/**
+ * Bounded so a directory the size of a large company cannot turn a cache into a
+ * memory leak. Eviction is oldest-inserted-first, which for a request-driven
+ * cache of ~72 people will effectively never fire.
+ */
+const PRINCIPAL_CACHE_MAX_ENTRIES = 2_000;
 
 export interface Principal {
   readonly user: AuthenticatedUser;
@@ -37,18 +57,21 @@ export interface Principal {
 
 @Injectable()
 export class PrincipalService {
+  private readonly cache = new Map<string, { user: AuthenticatedUser; expiresAt: number }>();
+
   constructor(
     private readonly prisma: PrismaService,
-    private readonly redis: RedisService,
     private readonly roles: RoleResolverService,
   ) {}
 
-  private cacheKey(userId: string): string {
-    return `auth:principal:${userId}`;
-  }
-
-  async invalidate(userId: string): Promise<void> {
-    await this.redis.del(this.cacheKey(userId));
+  /**
+   * Deliberately still returns a promise. Invalidation used to be a network round
+   * trip and becomes one again the day this is LISTEN/NOTIFY; keeping the shape
+   * spares every call site a rewrite for an implementation detail.
+   */
+  invalidate(userId: string): Promise<void> {
+    this.cache.delete(userId);
+    return Promise.resolve();
   }
 
   /**
@@ -59,10 +82,10 @@ export class PrincipalService {
    * is allowed to make.
    */
   async load(userId: string): Promise<AuthenticatedUser> {
-    const cached = await this.redis.getJson<AuthenticatedUser>(this.cacheKey(userId));
-    if (cached !== null) {
-      if (!cached.isActive) throw new AppException('ACCOUNT_DISABLED', 'This account is deactivated.');
-      return cached;
+    const cached = this.cache.get(userId);
+    if (cached !== undefined && cached.expiresAt > Date.now()) {
+      if (!cached.user.isActive) throw new AppException('ACCOUNT_DISABLED', 'This account is deactivated.');
+      return cached.user;
     }
 
     const row = await this.prisma.db.user.findUnique({
@@ -114,7 +137,15 @@ export class PrincipalService {
       isActive: row.isActive,
     };
 
-    await this.redis.setJson(this.cacheKey(userId), user, PRINCIPAL_CACHE_TTL_SECONDS);
+    this.remember(userId, user);
     return user;
+  }
+
+  private remember(userId: string, user: AuthenticatedUser): void {
+    if (this.cache.size >= PRINCIPAL_CACHE_MAX_ENTRIES) {
+      const oldest = this.cache.keys().next();
+      if (!oldest.done) this.cache.delete(oldest.value);
+    }
+    this.cache.set(userId, { user, expiresAt: Date.now() + PRINCIPAL_CACHE_TTL_MS });
   }
 }

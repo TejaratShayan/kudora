@@ -5,6 +5,8 @@ import { AuthController } from './auth.controller.js';
 import { AuthService } from './auth.service.js';
 import { CsrfService } from './csrf.service.js';
 import { PrincipalService } from './principal.service.js';
+import { RateLimitPruneJob } from './rate-limit-prune.job.js';
+import { RateLimitService } from './rate-limit.service.js';
 import { RoleResolverService } from './role-resolver.service.js';
 import { TokenService } from './token.service.js';
 import { CsrfGuard } from './guards/csrf.guard.js';
@@ -26,6 +28,8 @@ import { RolesGuard } from './guards/roles.guard.js';
     CsrfService,
     PrincipalService,
     RoleResolverService,
+    RateLimitService,
+    RateLimitPruneJob,
     JwtAuthGuard,
     RolesGuard,
     CsrfGuard,
@@ -36,6 +40,7 @@ import { RolesGuard } from './guards/roles.guard.js';
     CsrfService,
     PrincipalService,
     RoleResolverService,
+    RateLimitService,
     JwtAuthGuard,
     RolesGuard,
     CsrfGuard,

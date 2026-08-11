@@ -7,9 +7,7 @@
  * read the mappings and trigger a sync, which is operational rather than privileged.
  */
 import { Body, Controller, Delete, Get, Param, Patch, Post, Query, Req } from '@nestjs/common';
-import { InjectQueue } from '@nestjs/bullmq';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
-import type { Queue } from 'bullmq';
 import type { Request } from 'express';
 
 import { fingerprintOf } from '../audit/audit.service.js';
@@ -21,9 +19,10 @@ import {
   RevokeRoleOverrideDto,
   UpdateRoleMappingDto,
 } from '../contracts/admin.contracts.js';
-import { QUEUE_LDAP_SYNC } from '../queue/queue.module.js';
+import { JobsService } from '../jobs/jobs.service.js';
+import { JobsWorker } from '../jobs/jobs.worker.js';
+import { JOB_DIRECTORY_SYNC } from '../sync/ldap-sync.job.js';
 import { AccessAdminService } from './access-admin.service.js';
-import type { LdapSyncJobData } from '../sync/ldap-sync.processor.js';
 import type { Principal } from '../auth/principal.service.js';
 
 @ApiTags('admin')
@@ -31,7 +30,8 @@ import type { Principal } from '../auth/principal.service.js';
 export class AccessAdminController {
   constructor(
     private readonly admin: AccessAdminService,
-    @InjectQueue(QUEUE_LDAP_SYNC) private readonly syncQueue: Queue<LdapSyncJobData>,
+    private readonly jobs: JobsService,
+    private readonly worker: JobsWorker,
   ) {}
 
   @Roles('SUPER_ADMIN', 'HR_ADMIN')
@@ -130,10 +130,13 @@ export class AccessAdminController {
   @Post('directory/sync')
   @ApiOperation({ summary: 'Queue an immediate directory sync' })
   async triggerSync(@CurrentUser() principal: Principal): Promise<{ jobId: string | null }> {
-    const job = await this.syncQueue.add('manual-directory-sync', {
-      trigger: 'manual',
-      actorId: principal.user.id,
+    const { id } = await this.jobs.enqueue({
+      name: JOB_DIRECTORY_SYNC,
+      data: { trigger: 'manual', actorId: principal.user.id },
     });
-    return { jobId: job.id ?? null };
+    // Poke the worker so the admin who pressed the button does not wait out a
+    // poll interval before anything visibly happens.
+    this.worker.notify();
+    return { jobId: id };
   }
 }

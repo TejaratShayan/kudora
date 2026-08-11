@@ -121,8 +121,9 @@ async function bootstrap(): Promise<void> {
    */
   app.useBodyParser('raw', { type: ['image/png', 'image/jpeg'], limit: '3mb' });
 
-  // Nest's own shutdown hooks drive PrismaService/RedisService `onModuleDestroy`,
-  // so SIGTERM drains the database pool instead of severing it.
+  // Nest's own shutdown hooks drive PrismaService/JobsWorker `onModuleDestroy`, so
+  // SIGTERM drains the database pool and lets the running job finish instead of
+  // severing both.
   app.enableShutdownHooks();
 
   const swagger = new DocumentBuilder()

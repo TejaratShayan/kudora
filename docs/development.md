@@ -12,7 +12,7 @@ Requires **Node 24** (`nvm use`), **pnpm 11** (`corepack enable pnpm`) and Docke
 ```bash
 cp .env.example .env      # 1. configure (see "Directory" below)
 pnpm install              # 2. install workspace
-pnpm infra:up             # 3. postgres 18 + redis, health-gated
+pnpm infra:up             # 3. postgres 18, health-gated
 pnpm db:deploy            # 4. apply migrations
 pnpm db:seed              # 5. seed ~500 recognitions across 7 periods
 ```
@@ -22,7 +22,6 @@ Or all five at once: `pnpm setup`.
 | Service | URL |
 |---|---|
 | Postgres | `localhost:55433` |
-| Redis | `localhost:56379` |
 | phpLDAPadmin (`--profile ldap`) | http://localhost:58081 |
 
 Ports are non-default deliberately, so Kudora never collides with another local stack.

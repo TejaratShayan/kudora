@@ -69,7 +69,7 @@ export class SettingsService {
   private readonly logger = new Logger(SettingsService.name);
 
   /**
-   * Process-local memo with a short TTL rather than a Redis cache. Settings are
+   * Process-local memo with a short TTL rather than a shared cache. Settings are
    * read on nearly every coin movement, and a 5-second staleness window on an
    * admin edit is a far better trade than a network round trip per read. An admin
    * write calls `invalidate()`, so the visible latency is normally zero.

@@ -65,8 +65,11 @@ export class AppConfigService {
     return { url: this.env.DATABASE_URL } as const;
   }
 
-  get redis() {
-    return { url: this.env.REDIS_URL, prefix: this.env.REDIS_PREFIX } as const;
+  get jobs() {
+    return {
+      enabled: this.env.JOBS_ENABLED,
+      pollIntervalMs: this.env.JOBS_POLL_INTERVAL_MS,
+    } as const;
   }
 
   get auth() {

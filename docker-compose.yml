@@ -1,6 +1,6 @@
 # Kudora — local development stack.
 #
-#   docker compose up -d                   postgres + redis
+#   docker compose up -d                   postgres
 #   docker compose --profile ldap up -d     ...plus seeded OpenLDAP + phpLDAPadmin
 #
 # Auth runs against the real Active Directory by default (see .env); the ldap
@@ -55,35 +55,6 @@ services:
       timeout: 5s
       retries: 12
       start_period: 15s
-
-  redis:
-    image: redis:8.10-alpine
-    container_name: kudora-redis
-    restart: unless-stopped
-    # BullMQ requires eviction to be disabled: an evicted job key is a silently
-    # lost allowance grant or period rollover. noeviction makes overload loud.
-    # OPT-IN AUTH. With REDIS_PASSWORD unset the container runs open, which
-    # keeps every existing dev setup working; set it in .env and both the
-    # server and the healthcheck pick it up. Production MUST set it: an open
-    # Redis on a reachable network is remote code execution with extra steps
-    # (CONFIG SET dir + MODULE LOAD are the classic routes), and this one holds
-    # the job queue that moves everybody's allowance.
-    command: >
-      redis-server
-      --appendonly yes
-      --maxmemory 512mb
-      --maxmemory-policy noeviction
-      ${REDIS_PASSWORD:+--requirepass ${REDIS_PASSWORD}}
-    ports:
-      - '${REDIS_PORT:-6379}:6379'
-    volumes:
-      - redisdata:/data
-    healthcheck:
-      test: ['CMD-SHELL', 'redis-cli ${REDIS_PASSWORD:+-a ${REDIS_PASSWORD}} ping']
-      interval: 5s
-      timeout: 3s
-      retries: 12
-      start_period: 5s
 
   # Offline stand-in for the corporate directory.
   #
@@ -154,6 +125,5 @@ services:
 
 volumes:
   pgdata:
-  redisdata:
   ldapdata:
   ldapconfig:

@@ -36,8 +36,9 @@ const port = z.coerce.number().int().min(1).max(65_535);
 const positiveInt = z.coerce.number().int().positive();
 
 /**
- * A cron expression, validated loosely on shape only. BullMQ (via cron-parser) is
- * the real authority; this catches typos like an empty string or a 4-field pattern.
+ * A cron expression, validated loosely on shape only. cron-parser is the real
+ * authority (see src/jobs/jobs.scheduler.ts); this catches typos like an empty
+ * string or a 4-field pattern before they reach it.
  */
 const cron = z
   .string()
@@ -112,10 +113,15 @@ export const envSchema = z.object({
   SHADOW_DATABASE_URL: optionalString,
   TEST_DATABASE_URL: optionalString,
 
-  // ── Redis ──────────────────────────────────────────────────────────────────
-  REDIS_PORT: port.default(6379),
-  REDIS_URL: z.string().startsWith('redis'),
-  REDIS_PREFIX: z.string().min(1).default('kudora'),
+  // ── Background jobs ────────────────────────────────────────────────────────
+  // The queue lives in Postgres (see src/jobs). There is no broker to configure.
+  //
+  // JOBS_ENABLED exists for the deployment that runs several API replicas behind
+  // a load balancer and wants exactly one of them doing background work. Leaving
+  // it true everywhere is also correct — the claim is race-free — but concentrating
+  // the nightly sync on one process makes its logs easier to follow.
+  JOBS_ENABLED: bool(true),
+  JOBS_POLL_INTERVAL_MS: positiveInt.default(5_000),
 
   // ── Auth ───────────────────────────────────────────────────────────────────
   JWT_ACCESS_SECRET: z.string().min(32, 'must be at least 32 characters'),

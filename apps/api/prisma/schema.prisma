@@ -1420,6 +1420,80 @@ model ReconciliationRun {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
+// Background work
+//
+// Kudora runs no Redis. Both things Redis was doing here — the job queue and the
+// login throttle — are transactional problems that Postgres already solves, and
+// solves better: a job and the rows it writes commit or roll back together, which
+// no external broker can offer. See docs/adr/0006-postgres-is-the-only-data-store.md.
+// ─────────────────────────────────────────────────────────────────────────────
+
+enum JobStatus {
+  PENDING
+  RUNNING
+  SUCCEEDED
+  FAILED
+}
+
+/// One unit of background work.
+///
+/// Claimed with `FOR UPDATE SKIP LOCKED`, so N replicas polling the same queue
+/// hand out distinct rows without coordinating — the standard Postgres queue,
+/// and the reason a broker is not needed at this size.
+model Job {
+  id String @id @default(dbgenerated("uuidv7()")) @db.Uuid
+
+  /// Which handler runs this row. The worker claims only names it has a handler
+  /// registered for, so an unrecognised name waits rather than failing — a rolling
+  /// deploy where one replica is older must not consume and dead-letter the work.
+  name   String    @db.VarChar(64)
+  data   Json      @default("{}")
+  status JobStatus @default(PENDING)
+
+  /// Due time. A row is invisible to the worker until now() reaches it, which is
+  /// what makes both scheduling and retry backoff the same mechanism.
+  runAt       DateTime @default(now()) @db.Timestamptz(3)
+  attempts    Int      @default(0)
+  maxAttempts Int      @default(3)
+
+  /// Set at claim time. A RUNNING row whose lease has expired is assumed to belong
+  /// to a process that died mid-job and is returned to PENDING — without this, a
+  /// SIGKILL during the nightly sync would strand the job as RUNNING forever.
+  leaseUntil DateTime? @db.Timestamptz(3)
+  lockedBy   String?   @db.VarChar(128)
+
+  startedAt  DateTime? @db.Timestamptz(3)
+  finishedAt DateTime? @db.Timestamptz(3)
+  result     Json?
+  error      String?
+
+  /// Idempotency key. Scheduled runs use `<name>:<occurrence>`, so every replica
+  /// racing to enqueue the same 02:00 occurrence produces exactly one row — the
+  /// unique index is the arbiter, not a leader election.
+  dedupeKey String? @unique @db.VarChar(200)
+
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+
+  @@index([status, runAt])
+  @@index([status, leaseUntil])
+  @@index([name, status, createdAt(sort: Desc)])
+}
+
+/// Fixed-window counter behind the login throttle.
+///
+/// The window start is quantised by the caller, so the primary key IS the window
+/// and an increment is a single upsert — no read-modify-write, therefore no race
+/// between two replicas checking the same username at the same instant.
+model RateLimitCounter {
+  key         String   @db.VarChar(200)
+  windowStart DateTime @db.Timestamptz(3)
+  count       Int      @default(0)
+
+  @@id([key, windowStart])
+  @@index([windowStart])
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
 // Raw-SQL migration follow-ups (cannot be expressed in Prisma schema):
 //
 //   1. Full-text search over recognition messages (§6.4 free-text filter):

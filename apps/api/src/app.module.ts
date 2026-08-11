@@ -28,8 +28,7 @@ import { HealthModule } from './health/health.module.js';
 import { CelebrationsModule } from './celebrations/celebrations.module.js';
 import { RecognitionsModule } from './recognitions/recognitions.module.js';
 import { PrismaModule } from './prisma/prisma.module.js';
-import { QueueModule } from './queue/queue.module.js';
-import { RedisModule } from './redis/redis.module.js';
+import { JobsModule } from './jobs/jobs.module.js';
 import { SettingsModule } from './settings/settings.module.js';
 import { LdapSyncModule } from './sync/ldap-sync.module.js';
 import { ProfilesModule } from './profiles/profiles.module.js';
@@ -109,10 +108,9 @@ import { VendorsModule } from './vendors/vendors.module.js';
     ModerationModule,
     SurveysModule,
     VendorsModule,
-    RedisModule,
     SettingsModule,
     AuditModule,
-    QueueModule,
+    JobsModule,
 
     DirectoryModule,
     AuthModule,

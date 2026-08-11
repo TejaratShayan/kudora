@@ -18,7 +18,7 @@ export class HealthController {
   @Public()
   @Get()
   @ApiOperation({
-    summary: 'Readiness: checks Postgres and Redis',
+    summary: 'Readiness: checks Postgres',
     description: 'Returns 503 when a dependency is down so a load balancer removes this instance.',
   })
   async check(@Res({ passthrough: true }) response: Response): Promise<HealthReport> {
@@ -34,7 +34,7 @@ export class HealthController {
   @Get('live')
   @ApiOperation({
     summary: 'Liveness: is the process itself running',
-    description: 'Touches no dependency, so a Redis outage cannot trigger a restart loop.',
+    description: 'Touches no dependency, so a database blip cannot trigger a restart loop.',
   })
   live(): { status: 'ok'; uptimeSeconds: number } {
     return { status: 'ok', uptimeSeconds: Math.floor(process.uptime()) };
