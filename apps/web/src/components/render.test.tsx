@@ -31,6 +31,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { initI18n } from '@/i18n';
 import { Avatar } from '@/components/Avatar';
+import { Bidi } from '@/components/primitives/Bidi';
 import { DateField } from '@/components/primitives/DateField';
 import { Button } from '@/components/primitives/Button';
 import { EmptyState } from '@/components/primitives/EmptyState';
@@ -124,6 +125,13 @@ describe('renders without a DOM', () => {
     expect(html).not.toContain('August');
     // 25 Mordad 1405 is the same day as 2026-08-16 — the year shown is Jalali.
     expect(html).toContain('1405');
+  });
+
+  it('isolates a Latin name so the bidi algorithm cannot rearrange it', () => {
+    const html = renderToStaticMarkup(<Bidi>Kaveh D.</Bidi>);
+    // Rendered in a Persian paragraph WITHOUT this, the trailing full stop is
+    // directionally neutral and moves to the left of the name: ".Kaveh D".
+    expect(html).toBe('<bdi>Kaveh D.</bdi>');
   });
 
   it('EmptyState is an invitation, not an error', () => {

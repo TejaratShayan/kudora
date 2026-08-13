@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { Bidi } from '@/components/primitives/Bidi';
 import { cn } from '@/lib/cn';
 import { useLocale } from '@/stores/ui';
 import { formatKudos, numericFontClass } from '@/lib/format';
@@ -413,7 +414,7 @@ export default function AllowancesPage() {
                         : 'border-line-input bg-surface text-ink hover:border-accent',
                     )}
                   >
-                    {person.displayName}
+                    <Bidi>{person.displayName}</Bidi>
                   </button>
                 ))}
               </div>

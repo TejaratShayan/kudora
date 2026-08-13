@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next';
 
+import { Bidi } from '@/components/primitives/Bidi';
 import { cn } from '@/lib/cn';
 import { useLocale } from '@/stores/ui';
 import { formatKudos, formatNumber, numericFontClass } from '@/lib/format';
@@ -91,7 +92,7 @@ function Board({
             </span>
             <Avatar user={row.user} size={26} decorative />
             <span className="min-w-0 flex-1 truncate text-base font-[550] text-ink">
-              {row.user.displayName}
+              <Bidi>{row.user.displayName}</Bidi>
             </span>
             <span className={cn('shrink-0 text-base font-semibold text-accent-strong', mono)}>
               <bdi>{formatKudos(valueOf(row), locale)}</bdi>

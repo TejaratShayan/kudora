@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 
+import { Bidi } from '@/components/primitives/Bidi';
 import { cn } from '@/lib/cn';
 import { useLocale } from '@/stores/ui';
 import { formatNumber, numericFontClass } from '@/lib/format';
@@ -322,7 +323,7 @@ export default function AccessPage() {
                         : 'border-line-input bg-surface text-ink hover:border-accent',
                     )}
                   >
-                    {person.displayName}
+                    <Bidi>{person.displayName}</Bidi>
                   </button>
                 ))}
               </div>

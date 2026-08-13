@@ -114,7 +114,7 @@ function PayoutCard({ payout }: { payout: PayoutDto }) {
             {formatDateTime(payout.createdAt, locale)}
           </p>
         </div>
-        <div className="text-right">
+        <div className="text-end">
           <p className={cn('text-xl font-bold text-ink', mono)}>
             {formatToman(payout.amountToman, locale)}
           </p>

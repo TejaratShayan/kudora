@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
 
+import { Bidi } from '@/components/primitives/Bidi';
 import { cn } from '@/lib/cn';
 import { Card } from '@/components/primitives/Card';
 import { Avatar } from '@/components/Avatar';
@@ -81,7 +82,7 @@ export default function ExplorerPage() {
                   <td className="px-4 py-3">
                     <Link to={`/people/${item.receiver.id}`} className="flex items-center gap-2">
                       <Avatar user={item.receiver} size={26} decorative />
-                      <span className="truncate">{item.receiver.displayName}</span>
+                      <span className="truncate"><Bidi>{item.receiver.displayName}</Bidi></span>
                     </Link>
                   </td>
                   <td className="max-w-sm px-4 py-3">
@@ -118,12 +119,12 @@ export default function ExplorerPage() {
               <Card className="p-4">
                 <p className="flex flex-wrap items-center gap-2 text-sm">
                   <Avatar user={item.sender} size={22} decorative />
-                  <span className="font-medium">{item.sender.displayName}</span>
+                  <span className="font-medium"><Bidi>{item.sender.displayName}</Bidi></span>
                   <span aria-hidden="true" className="text-muted-3">
                     →
                   </span>
                   <Avatar user={item.receiver} size={22} decorative />
-                  <span className="font-medium">{item.receiver.displayName}</span>
+                  <span className="font-medium"><Bidi>{item.receiver.displayName}</Bidi></span>
                   <time
                     dateTime={item.createdAt}
                     title={formatDateTime(item.createdAt, locale)}

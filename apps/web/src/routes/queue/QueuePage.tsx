@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next';
 
+import { Bidi } from '@/components/primitives/Bidi';
 import { cn } from '@/lib/cn';
 import { useLocale } from '@/stores/ui';
 import { formatKudos, numericFontClass } from '@/lib/format';
@@ -178,7 +179,7 @@ function QueueRow({
           size={26}
           decorative
         />
-        <span className="truncate text-base font-medium text-ink">{row.user.displayName}</span>
+        <span className="truncate text-base font-medium text-ink"><Bidi>{row.user.displayName}</Bidi></span>
       </div>
 
       <span className="min-w-0 flex-[1.6] truncate text-base text-ink">

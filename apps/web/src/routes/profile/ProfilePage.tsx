@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 
+import { Bidi } from '@/components/primitives/Bidi';
 import { cn } from '@/lib/cn';
 import { useLocale } from '@/stores/ui';
 import { formatDate, formatKudos, formatNumber, formatRelativeTime, numericFontClass } from '@/lib/format';
@@ -112,9 +113,11 @@ function HeaderCard({ profile, isMe }: { profile: ProfileBundle; isMe: boolean }
           />
         )}
         <h1 className="mt-3 text-4xl font-bold tracking-[-0.03em] text-ink">
-          {profile.user.displayName}
+          <Bidi>{profile.user.displayName}</Bidi>
         </h1>
-        <p className="mt-0.5 text-md text-muted">{profile.user.title ?? '—'}</p>
+        <p className="mt-0.5 text-md text-muted">
+          {profile.user.title === null ? '—' : <Bidi>{profile.user.title}</Bidi>}
+        </p>
 
         <dl className="mt-5 grid gap-3.5 border-t border-line-soft pt-4 [grid-template-columns:repeat(auto-fit,minmax(130px,1fr))]">
           {stats.map((stat) => (
@@ -311,7 +314,11 @@ function Details({ profile, className }: { profile: ProfileBundle; className?: s
 
   const rows = [
     { key: 'team', value: profile.user.department?.name[locale] ?? t('common.none') },
-    { key: 'role', value: profile.user.title ?? t('common.none') },
+    {
+      key: 'role',
+      value:
+        profile.user.title === null ? t('common.none') : <Bidi>{profile.user.title}</Bidi>,
+    },
     { key: 'joined', value: formatDate(profile.user.joinedAt, locale) },
     { key: 'manager', value: profile.user.manager?.displayName ?? t('common.none') },
   ];
@@ -493,7 +500,7 @@ function History({ profile, className }: { profile: ProfileBundle; className?: s
               <li key={item.id} className="flex items-start gap-4 px-5 py-3.5">
                 <div className="min-w-0 flex-1">
                   <p className="text-sm text-muted-2">
-                    {other.displayName}
+                    <Bidi>{other.displayName}</Bidi>
                     <span aria-hidden="true"> · </span>
                     <time dateTime={item.createdAt}>
                       {formatRelativeTime(item.createdAt, locale)}

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { Bidi } from '@/components/primitives/Bidi';
 import { Avatar } from '@/components/Avatar';
 import { Button } from '@/components/primitives/Button';
 import { cn } from '@/lib/cn';
@@ -87,7 +88,7 @@ export function Replies({
                   <Avatar user={comment.user} size={28} />
                   <div className="min-w-0 flex-1">
                     <p className="text-sm">
-                      <span className="font-semibold text-ink">{comment.user.displayName}</span>
+                      <span className="font-semibold text-ink"><Bidi>{comment.user.displayName}</Bidi></span>
                       <span className="text-muted-2">
                         {' · '}
                         {formatRelativeTime(comment.createdAt, locale)}

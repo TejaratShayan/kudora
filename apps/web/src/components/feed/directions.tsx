@@ -1,6 +1,7 @@
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
 
+import { Bidi } from '@/components/primitives/Bidi';
 import { cn } from '@/lib/cn';
 import { useLocale } from '@/stores/ui';
 import { formatKudos, formatNumber, formatRelativeTime, numericFontClass } from '@/lib/format';
@@ -259,7 +260,7 @@ export function BoardDirection({ items, profileBase }: DirectionProps) {
                 base={profileBase}
               />
               <span className="mx-1 text-muted-3">→</span>
-              {item.receiver.displayName}
+              <Bidi>{item.receiver.displayName}</Bidi>
             </span>
             <span className={cn('shrink-0 text-xs text-muted-3', mono)}>
               <bdi>{formatKudos(item.amount, locale)}</bdi>

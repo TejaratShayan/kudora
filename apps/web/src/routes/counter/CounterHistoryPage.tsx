@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next';
 
+import { Bidi } from '@/components/primitives/Bidi';
 import { Amount } from '@/components/primitives/Amount';
 import { EmptyState } from '@/components/primitives/EmptyState';
 import { Skeleton } from '@/components/primitives/Skeleton';
@@ -57,7 +58,7 @@ export default function CounterHistoryPage() {
                     {sale.reward.title[locale] || sale.reward.title.en}
                   </p>
                   <p className="truncate text-sm text-muted">
-                    {sale.user.displayName}
+                    <Bidi>{sale.user.displayName}</Bidi>
                     {sale.fulfilledAt !== null && ` · ${formatDateTime(sale.fulfilledAt, locale)}`}
                   </p>
                 </div>
@@ -85,7 +86,7 @@ export default function CounterHistoryPage() {
                   </p>
                   <p className="text-sm text-muted">{formatDateTime(row.createdAt, locale)}</p>
                 </div>
-                <div className="text-right">
+                <div className="text-end">
                   {/* A zero delta is a transition, not a movement — PAYOUT rows
                       exist to record that a hold became a payment. */}
                   <span

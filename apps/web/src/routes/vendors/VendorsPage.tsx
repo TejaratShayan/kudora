@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 
 import { isValidSheba, normaliseSheba } from '@kudora/shared';
 
+import { Bidi } from '@/components/primitives/Bidi';
 import { cn } from '@/lib/cn';
 import { numericFontClass } from '@/lib/format';
 import { useLocale } from '@/stores/ui';
@@ -168,7 +169,7 @@ function BankingDrawer({ vendor, onClose }: { vendor: AdminVendorDto; onClose: (
                 key={row.id}
                 className="flex items-center justify-between gap-3 rounded-panel border border-line px-3 py-2"
               >
-                <span className="text-md text-ink">{row.user.displayName}</span>
+                <span className="text-md text-ink"><Bidi>{row.user.displayName}</Bidi></span>
                 <Button
                   size="sm"
                   variant="danger"
@@ -198,7 +199,7 @@ function BankingDrawer({ vendor, onClose }: { vendor: AdminVendorDto; onClose: (
           <ul className="mt-2 grid gap-1.5">
             {(people.data ?? []).slice(0, 6).map((person) => (
               <li key={person.id} className="flex items-center justify-between gap-3">
-                <span className="text-md text-ink">{person.displayName}</span>
+                <span className="text-md text-ink"><Bidi>{person.displayName}</Bidi></span>
                 <Button
                   size="sm"
                   disabled={operator.isPending}

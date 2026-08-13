@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
 
+import { Bidi } from '@/components/primitives/Bidi';
 import { Avatar } from '@/components/Avatar';
 import { EmptyState } from '@/components/primitives/EmptyState';
 import { Skeleton } from '@/components/primitives/Skeleton';
@@ -122,15 +123,21 @@ function PersonCard({ person, locale }: { person: UserSummary; locale: 'en' | 'f
       >
         <Avatar user={person} size={44} />
         <div className="min-w-0">
-          <p className="truncate text-md font-semibold text-ink">{person.displayName}</p>
+          <p className="truncate text-md font-semibold text-ink"><Bidi>{person.displayName}</Bidi></p>
+          {/*
+            Two isolated runs with a neutral separator between them. A Latin job
+            title beside a Persian department is the exact case the bidi
+            algorithm reorders — without the isolation the dot drifts to the far
+            side and the two read as one scrambled phrase.
+          */}
           <p className="truncate text-sm text-muted">
-            {person.title ?? ''}
+            {person.title !== null && <Bidi>{person.title}</Bidi>}
             {person.title !== null && person.department !== null && (
               <span aria-hidden="true"> · </span>
             )}
-            {person.department === null
-              ? ''
-              : person.department.name[locale] || person.department.name.en}
+            {person.department !== null && (
+              <Bidi>{person.department.name[locale] || person.department.name.en}</Bidi>
+            )}
           </p>
         </div>
       </Link>

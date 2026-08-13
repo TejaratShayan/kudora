@@ -1,6 +1,7 @@
 import { Link, useLocation } from 'react-router';
 import { useTranslation } from 'react-i18next';
 
+import { Bidi } from '@/components/primitives/Bidi';
 import { cn } from '@/lib/cn';
 import { useLocale } from '@/stores/ui';
 import { formatDate, numericFontClass } from '@/lib/format';
@@ -58,7 +59,13 @@ export default function CelebrationsPage() {
       rows.push({
         key: `${day.date}-a-${entry.user.id}`,
         person: entry.user,
-        occasion: t('celebrations.anniversary', { years: entry.years }),
+        /*
+         * `count`, not `years`. The key is pluralised (`anniversary_one` /
+         * `anniversary_other`) and i18next selects the form from `count`
+         * specifically — given anything else it finds no base key and renders
+         * the literal string "celebrations.anniversary" on the page.
+         */
+        occasion: t('celebrations.anniversary', { count: entry.years }),
         date: day.date,
         today,
       });
@@ -102,7 +109,7 @@ export default function CelebrationsPage() {
                   decorative
                 />
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-md font-semibold text-ink">{row.person.displayName}</p>
+                  <p className="truncate text-md font-semibold text-ink"><Bidi>{row.person.displayName}</Bidi></p>
                   <p className="truncate text-sm text-muted">{row.occasion}</p>
                 </div>
 

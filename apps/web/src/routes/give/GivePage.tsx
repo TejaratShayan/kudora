@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 
+import { Bidi } from '@/components/primitives/Bidi';
 import { cn } from '@/lib/cn';
 import { useLocale } from '@/stores/ui';
 import { formatKudos, formatNumber, numericFontClass } from '@/lib/format';
@@ -209,7 +210,7 @@ export default function GivePage() {
                   )}
                 >
                   <Avatar user={person} size={22} decorative />
-                  <span className="truncate">{person.displayName}</span>
+                  <span className="truncate"><Bidi>{person.displayName}</Bidi></span>
                 </button>
               );
             })}
