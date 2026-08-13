@@ -11,6 +11,7 @@ import { NavIcon } from './NavIcon';
 import { NavRows } from './NavRows';
 import { PanelSwitcher } from './PanelSwitcher';
 import { LocaleSwitcher } from './LocaleSwitcher';
+import { ThemeSwitcher } from './ThemeSwitcher';
 import { mobileTabs, type NavGroup } from '@/app/panels';
 import { useSessionStore, type Panel } from '@/stores/session';
 import type { MeBundle } from '@/data/types';
@@ -72,14 +73,29 @@ export function MobileBars({ panel, groups, me, title }: MobileBarsProps) {
           />
           <div className="absolute inset-x-0 bottom-0 max-h-[76dvh] overflow-y-auto rounded-t-device bg-surface-alt px-4 pt-5 pb-24 shadow-sheet">
             <NavRows groups={groups} onNavigate={() => setMoreOpen(false)} />
-            <div className="mt-5 flex flex-col gap-3 border-t border-line-2 pt-4">
+            {/*
+              All three switchers, all `block`.
+
+              THEME WAS MISSING ENTIRELY: the sheet had panel and language but no
+              theme, so dark mode was unreachable on a phone — the control exists
+              only in the desktop sidebar, which never renders below `md`.
+
+              And `block` matters here even though these sit in a column. The
+              column is `items-stretch`, so a content-width `inline-flex` track
+              gets stretched to full width while its SEGMENTS stay small — a
+              full-width groove with the buttons huddled at one end, which is
+              exactly what the language row looked like.
+            */}
+            <div className="mt-5 flex flex-col gap-2.5 border-t border-line-2 pt-4">
               <PanelSwitcher current={panel} />
-              <LocaleSwitcher />
+              <LocaleSwitcher block />
+              <ThemeSwitcher block />
               <button
                 type="button"
                 onClick={() => void logout()}
-                className="pressable rounded-control py-2 text-start text-base font-semibold text-muted-2"
+                className="pressable mt-1 flex min-h-11 items-center gap-2 rounded-control px-1 text-start text-base font-semibold text-muted-2 hover:text-danger"
               >
+                <NavIcon name="signOut" size={18} />
                 {t('auth.signOut')}
               </button>
             </div>
