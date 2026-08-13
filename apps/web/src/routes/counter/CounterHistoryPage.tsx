@@ -33,7 +33,7 @@ export default function CounterHistoryPage() {
 
   if (sales.isPending) return <Skeleton className="h-64" />;
   if (sales.isError) {
-    return <EmptyState title={t('settlement.noVendor')} body={t('settlement.noVendorBody')} />;
+    return <EmptyState icon="vendors" tone="alert" title={t('settlement.noVendor')} body={t('settlement.noVendorBody')} />;
   }
 
   return (

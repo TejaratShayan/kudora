@@ -99,7 +99,7 @@ export default function PeoplePage() {
           ))}
         </div>
       ) : rows.length === 0 ? (
-        <EmptyState className="mt-5" title={t('people.empty')} body={t('people.emptyBody')} />
+        <EmptyState icon="search" className="mt-5" title={t('people.empty')} body={t('people.emptyBody')} />
       ) : (
         <ul className="mt-4 grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
           {rows.map((person) => (

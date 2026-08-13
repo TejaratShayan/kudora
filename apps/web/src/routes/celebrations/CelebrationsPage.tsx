@@ -85,7 +85,7 @@ export default function CelebrationsPage() {
         {isPending ? (
           <FeedSkeleton count={3} />
         ) : rows.length === 0 ? (
-          <EmptyState title={t('celebrations.emptyTitle')} body={t('celebrations.emptyBody')} />
+          <EmptyState icon="celebrations" title={t('celebrations.emptyTitle')} body={t('celebrations.emptyBody')} />
         ) : (
           <ul className="flex flex-col gap-2">
             {rows.map((row) => (

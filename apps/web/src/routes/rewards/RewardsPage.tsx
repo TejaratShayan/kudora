@@ -91,7 +91,7 @@ export default function RewardsPage() {
         <p className="mb-3 text-md text-muted">{t('rewards.yoursSub')}</p>
 
         {(mine.data ?? []).length === 0 ? (
-          <EmptyState title={t('rewards.noneTitle')} body={t('rewards.noneBody')} />
+          <EmptyState icon="rewards" title={t('rewards.noneTitle')} body={t('rewards.noneBody')} />
         ) : (
           <ul className="card divide-y divide-line-soft">
             {(mine.data ?? []).map((row) => (

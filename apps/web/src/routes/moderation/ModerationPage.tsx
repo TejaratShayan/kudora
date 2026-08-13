@@ -5,6 +5,7 @@ import { cn } from '@/lib/cn';
 import { Button } from '@/components/primitives/Button';
 import { PageHeader, SectionHeading } from '@/components/primitives/PageHeader';
 import { FeedSkeleton } from '@/components/primitives/Skeleton';
+import { NavIcon } from '@/components/shell/NavIcon';
 import { toast } from '@/components/primitives/Toast';
 import { Field, TextInput, Toggle } from '@/components/primitives/form';
 import { useModeration, useUpdateModeration } from '@/data/queries';
@@ -111,7 +112,7 @@ export default function ModerationPage() {
                 onChange={setWord}
               />
             </Field>
-            <Button variant="primary" disabled={word.trim().length === 0} onClick={addWord}>
+            <Button variant="primary" iconStart={<NavIcon name="plus" size={16} />} disabled={word.trim().length === 0} onClick={addWord}>
               {t('moderation.add')}
             </Button>
           </div>
@@ -135,7 +136,7 @@ export default function ModerationPage() {
                       }}
                       className="pressable grid size-5 place-items-center rounded-full text-muted-3 hover:text-danger"
                     >
-                      ×
+                      <NavIcon name="close" size={13} />
                     </button>
                   </span>
                 </li>
@@ -209,7 +210,7 @@ export default function ModerationPage() {
                 <Field label={t('moderation.addEmoji')} className="w-40">
                   <TextInput value={emoji} placeholder="🍌" onChange={setEmoji} />
                 </Field>
-                <Button variant="primary" disabled={emoji.trim().length === 0} onClick={addEmoji}>
+                <Button variant="primary" iconStart={<NavIcon name="plus" size={16} />} disabled={emoji.trim().length === 0} onClick={addEmoji}>
                   {t('moderation.add')}
                 </Button>
               </div>
@@ -235,7 +236,9 @@ export default function ModerationPage() {
                         )}
                       >
                         {entry}
-                        <span className="ms-1.5 text-sm text-muted-3">×</span>
+                        <span className="ms-1.5 inline-flex text-muted-3">
+                          <NavIcon name="close" size={13} />
+                        </span>
                       </button>
                     </li>
                   ))}

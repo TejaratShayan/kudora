@@ -47,7 +47,7 @@ export default function SurveysPage() {
         {isPending ? (
           <FeedSkeleton count={1} />
         ) : surveys.length === 0 ? (
-          <EmptyState title={t('surveys.emptyTitle')} body={t('surveys.emptyBody')} />
+          <EmptyState icon="surveys" title={t('surveys.emptyTitle')} body={t('surveys.emptyBody')} />
         ) : (
           surveys.map((survey) => <SurveyCard key={survey.id} survey={survey} />)
         )}

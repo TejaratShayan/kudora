@@ -68,7 +68,7 @@ export default function PayoutsPage() {
       {payouts.isPending ? (
         <Skeleton className="mt-5 h-40" />
       ) : payouts.data === undefined || payouts.data.length === 0 ? (
-        <EmptyState className="mt-5" title={t('payouts.empty')} body={t('payouts.emptyBody')} />
+        <EmptyState icon="payouts" className="mt-5" title={t('payouts.empty')} body={t('payouts.emptyBody')} />
       ) : (
         <ul className="mt-5 grid gap-3">
           {payouts.data.map((payout) => (

@@ -180,6 +180,8 @@ export default function ChangeLogPage() {
         <FeedSkeleton />
       ) : log.isError ? (
         <EmptyState
+          icon="alert"
+          tone="alert"
           title={t('changelog.errorTitle')}
           body={t('changelog.errorBody')}
           actionLabel={t('common.retry')}
@@ -187,6 +189,7 @@ export default function ChangeLogPage() {
         />
       ) : rows.length === 0 ? (
         <EmptyState
+          icon="changelog"
           title={t('changelog.emptyTitle')}
           body={filtered ? t('changelog.emptyFiltered') : t('changelog.emptyBody')}
           {...(filtered ? { actionLabel: t('changelog.clear'), onAction: clear } : {})}

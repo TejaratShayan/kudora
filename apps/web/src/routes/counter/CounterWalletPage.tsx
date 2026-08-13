@@ -43,7 +43,7 @@ export default function CounterWalletPage() {
 
   if (wallet.isPending) return <Skeleton className="h-64" />;
   if (wallet.isError || wallet.data === undefined) {
-    return <EmptyState title={t('settlement.unavailable')} body={t('settlement.unavailableBody')} />;
+    return <EmptyState icon="alert" tone="alert" title={t('settlement.unavailable')} body={t('settlement.unavailableBody')} />;
   }
 
   const w = wallet.data;
@@ -51,7 +51,7 @@ export default function CounterWalletPage() {
   if (w.vendor === null) {
     // Told plainly rather than shown an empty wallet: the fix belongs to an
     // administrator, and the message has to say whose job it is.
-    return <EmptyState title={t('settlement.noVendor')} body={t('settlement.noVendorBody')} />;
+    return <EmptyState icon="vendors" tone="alert" title={t('settlement.noVendor')} body={t('settlement.noVendorBody')} />;
   }
 
   const coins = Number(amount.replace(/[^\d]/g, ''));

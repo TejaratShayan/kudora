@@ -138,10 +138,15 @@ describe('renders without a DOM', () => {
 
   it('EmptyState is an invitation, not an error', () => {
     const html = renderToStaticMarkup(
-      <EmptyState title="هنوز چیزی نیست" body="اولین قدردانی را شما بفرستید." />,
+      <EmptyState icon="wall" title="هنوز چیزی نیست" body="اولین قدردانی را شما بفرستید." />,
     );
     expect(html).toContain('هنوز چیزی نیست');
     expect(html).not.toContain('text-danger');
+    // The screen's own mark, tinted: an empty wall wearing the wall's glyph says
+    // "this is the wall and nothing is on it", where a grey box says "broken".
+    expect(html).toContain('<svg');
+    expect(html).toContain('bg-accent-soft');
+    expect(html).not.toContain('bg-warn-soft');
   });
 
   it('a change-log row reads as a sentence, with both sides of the change', () => {

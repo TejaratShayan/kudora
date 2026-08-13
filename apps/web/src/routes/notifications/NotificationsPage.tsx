@@ -55,7 +55,7 @@ export default function NotificationsPage() {
         {isPending ? (
           <FeedSkeleton count={3} />
         ) : (data ?? []).length === 0 ? (
-          <EmptyState title={t('notifications.emptyTitle')} body={t('notifications.emptyBody')} />
+          <EmptyState icon="notifications" title={t('notifications.emptyTitle')} body={t('notifications.emptyBody')} />
         ) : (
           <ul className="card divide-y divide-line-soft">
             {(data ?? []).map((item) => (

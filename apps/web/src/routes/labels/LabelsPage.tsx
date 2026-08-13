@@ -5,6 +5,7 @@ import { cn } from '@/lib/cn';
 import { useLocale } from '@/stores/ui';
 import { formatNumber, numericFontClass } from '@/lib/format';
 import { Button } from '@/components/primitives/Button';
+import { NavIcon } from '@/components/shell/NavIcon';
 import { PageHeader } from '@/components/primitives/PageHeader';
 import { FeedSkeleton } from '@/components/primitives/Skeleton';
 import { TagChip } from '@/components/primitives/TagChip';
@@ -155,7 +156,7 @@ export default function LabelsPage() {
         title={t('labels.title')}
         subtitle={t('labels.subtitle')}
         action={
-          <Button variant="primary" onClick={openNew}>
+          <Button variant="primary" iconStart={<NavIcon name="plus" size={16} />} onClick={openNew}>
             {t('labels.new')}
           </Button>
         }

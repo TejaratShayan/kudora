@@ -6,6 +6,7 @@ import { useLocale } from '@/stores/ui';
 import { formatKudos, numericFontClass } from '@/lib/format';
 import { Avatar } from '@/components/Avatar';
 import { Button } from '@/components/primitives/Button';
+import { NavIcon } from '@/components/shell/NavIcon';
 import { PageHeader } from '@/components/primitives/PageHeader';
 import { EmptyState } from '@/components/primitives/EmptyState';
 import { FeedSkeleton } from '@/components/primitives/Skeleton';
@@ -87,10 +88,10 @@ export default function QueuePage() {
           <span className="text-md font-semibold text-ink">
             {t('queue.selectedCount', { count: liveSelected.length })}
           </span>
-          <Button size="sm" variant="primary" busy={bulk.isPending} onClick={() => decideSelected('APPROVE')}>
+          <Button size="sm" variant="primary" iconStart={<NavIcon name="check" size={15} />} busy={bulk.isPending} onClick={() => decideSelected('APPROVE')}>
             {t('queue.approveSelected')}
           </Button>
-          <Button size="sm" variant="danger" busy={bulk.isPending} onClick={() => decideSelected('REJECT')}>
+          <Button size="sm" variant="danger" iconStart={<NavIcon name="close" size={15} />} busy={bulk.isPending} onClick={() => decideSelected('REJECT')}>
             {t('queue.declineSelected')}
           </Button>
         </div>
@@ -100,7 +101,7 @@ export default function QueuePage() {
         {isPending ? (
           <FeedSkeleton count={3} />
         ) : rows.length === 0 ? (
-          <EmptyState title={t('queue.emptyTitle')} body={t('queue.emptyBody')} />
+          <EmptyState icon="queue" title={t('queue.emptyTitle')} body={t('queue.emptyBody')} />
         ) : (
           <div className="card overflow-hidden rounded-panel">
             <div className="flex gap-4 border-b border-line-2 bg-surface-head px-5 py-2.5">

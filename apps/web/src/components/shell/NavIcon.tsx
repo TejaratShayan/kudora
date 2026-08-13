@@ -65,6 +65,27 @@ const PATHS: Record<string, readonly string[]> = {
   ],
   more: ['M6 12h.01M12 12h.01M18 12h.01'],
   close: ['M6 6l12 12M18 6L6 18'],
+
+  /*
+   * ── Actions ───────────────────────────────────────────────────────────────
+   *
+   * The set below is not navigation: these mark what a control DOES, and they
+   * exist because the app had been spelling three of them with typographic
+   * characters. A remove button drawn as `×` is a MULTIPLICATION SIGN — it
+   * renders at whatever weight the text font decides, never matches the 1.7
+   * stroke beside it, and in the labels editor the very same character is also
+   * a real multiplier (`×2`). One glyph meaning two things on one screen is the
+   * reason these are drawn rather than typed.
+   */
+  search: ['M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14z', 'M16.1 16.1 20 20'],
+  plus: ['M12 5.5v13M5.5 12h13'],
+  check: ['M5 12.5l4.5 4.5L19 7.5'],
+  trash: ['M5.5 7h13', 'M9.5 7V5.2a1 1 0 0 1 1-1h3a1 1 0 0 1 1 1V7', 'M7 7l.9 11.6a1 1 0 0 0 1 .9h6.2a1 1 0 0 0 1-.9L17 7', 'M10.5 10.5v6M13.5 10.5v6'],
+  // An arrow leaving a tray, not entering it: this is the direction data goes.
+  export: ['M12 4.5v9.5', 'M8.5 10.5 12 14l3.5-3.5', 'M4.5 16.5v2a1 1 0 0 0 1 1h13a1 1 0 0 0 1-1v-2'],
+  refresh: ['M19.5 12a7.5 7.5 0 1 1-2.6-5.7', 'M19.5 4.5V9h-4.5'],
+  // A triangle, because a circle reads as information and this is not.
+  alert: ['M12 4.8 3.8 19h16.4z', 'M12 10v4', 'M12 16.6h.01'],
   // The IEC power glyph: a broken ring with a vertical bar.
   signOut: ['M12 3.5v7', 'M7.4 6.6a6.5 6.5 0 1 0 9.2 0'],
 };

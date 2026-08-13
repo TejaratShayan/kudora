@@ -142,6 +142,8 @@ export default function ExplorerPage() {
 
       {view === 'graph' && (
         <EmptyState
+          icon="alert"
+          tone="alert"
           title={t('explorer.graph')}
           body={t('errors.loadFailedBody')}
           actionLabel={t('explorer.table')}

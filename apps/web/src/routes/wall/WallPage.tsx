@@ -173,7 +173,7 @@ export default function WallPage() {
         {feed.isPending ? (
           <FeedSkeleton count={4} />
         ) : items.length === 0 ? (
-          <EmptyState title={t('wall.emptyTitle')} body={t('wall.emptyBody')} />
+          <EmptyState icon="wall" title={t('wall.emptyTitle')} body={t('wall.emptyBody')} />
         ) : direction === 'notes' ? (
           <NotesDirection {...directionProps} />
         ) : direction === 'ledger' ? (

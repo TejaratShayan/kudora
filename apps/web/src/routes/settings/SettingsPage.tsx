@@ -5,6 +5,7 @@ import { useLocale } from '@/stores/ui';
 import { formatDateTime } from '@/lib/format';
 import { PageHeader, SectionHeading } from '@/components/primitives/PageHeader';
 import { FeedSkeleton } from '@/components/primitives/Skeleton';
+import { NavIcon } from '@/components/shell/NavIcon';
 import { TagChip } from '@/components/primitives/TagChip';
 import { MoneyFlag, Pill, Toggle } from '@/components/primitives/form';
 import { Stepper } from '@/routes/catalogue/CataloguePage';
@@ -213,7 +214,7 @@ function TagsSection({ className }: { className?: string }) {
                 }}
                 className="pressable grid size-6 place-items-center rounded-full text-muted-3 hover:bg-surface-alt hover:text-danger"
               >
-                ×
+                <NavIcon name="close" size={14} />
               </button>
             </span>
           ))}

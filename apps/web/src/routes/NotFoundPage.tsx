@@ -10,6 +10,7 @@ export default function NotFoundPage() {
   return (
     <div className="page-shell max-w-2xl">
       <EmptyState
+        icon="search"
         title={t('errors.notFoundTitle')}
         body={t('errors.notFoundBody')}
         actionLabel={t('errors.boundaryHome')}

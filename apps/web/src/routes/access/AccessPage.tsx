@@ -8,6 +8,7 @@ import { cn } from '@/lib/cn';
 import { useLocale } from '@/stores/ui';
 import { formatNumber, numericFontClass } from '@/lib/format';
 import { Button } from '@/components/primitives/Button';
+import { NavIcon } from '@/components/shell/NavIcon';
 import { PageHeader, SectionHeading } from '@/components/primitives/PageHeader';
 import { FeedSkeleton } from '@/components/primitives/Skeleton';
 import { toast } from '@/components/primitives/Toast';
@@ -120,7 +121,7 @@ export default function AccessPage() {
         title={t('access.title')}
         subtitle={t('access.subtitle')}
         action={
-          <Button variant="primary" busy={syncing} onClick={() => void runSync()}>
+          <Button variant="primary" iconStart={<NavIcon name="refresh" size={16} />} busy={syncing} onClick={() => void runSync()}>
             {t('access.sync')}
           </Button>
         }
