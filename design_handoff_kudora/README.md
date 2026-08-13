@@ -10,7 +10,7 @@ This bundle covers the full product surface — ten screens across four role pan
 
 `Kudora Prototype.dc.html` is a **design reference created in HTML**. It is a working prototype showing intended look and behaviour — not production code to copy. Open it in a browser: the toolbar at the top switches role, language and device, and every screen is interactive against mock data.
 
-The task is to **recreate these designs in the target codebase's environment** using its established patterns. If no environment exists yet, `PROMPT.md` in this folder specifies React + TypeScript + Vite.
+The task is to **recreate these designs in the target codebase's environment** using its established patterns. Where no environment exists yet, the stack is React + TypeScript + Vite.
 
 ## Fidelity
 
@@ -321,4 +321,3 @@ No production assets are included. Reward and café imagery is stubbed with tint
 ## Files
 
 - `Kudora Prototype.dc.html` — the full interactive prototype. Open in a browser; use the toolbar to switch role, language and device.
-- `PROMPT.md` — a ready-to-paste brief for Claude Code covering stack, scope and rules.

@@ -30,7 +30,8 @@
     "ldap:export:dry": "node infra/ldap/export-from-ad.mjs --dry-run",
     "setup": "pnpm install && pnpm infra:up && pnpm db:deploy && pnpm db:seed",
     "check:migrations": "node scripts/check-migrations.mjs",
-    "verify": "pnpm check:migrations && pnpm check:secrets && pnpm lint && pnpm typecheck && pnpm test",
+    "check:runtime": "pnpm --filter @kudora/shared build && node scripts/check-runtime.mjs",
+    "verify": "pnpm check:migrations && pnpm check:secrets && pnpm check:runtime && pnpm lint && pnpm typecheck && pnpm test",
     "check:secrets": "node scripts/check-secrets.mjs",
     "lint:fix": "eslint . --fix"
   },

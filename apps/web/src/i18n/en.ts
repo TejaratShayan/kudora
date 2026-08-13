@@ -423,6 +423,10 @@ export const en = {
     system: 'Auto',
   },
 
+  footer: {
+    copyright: '© {{year}} TejaratShayan Company. All rights reserved.',
+  },
+
   counter: {
     title: 'Counter',
     subtitle: 'Scan a customer code. No balances, no details — just the order.',

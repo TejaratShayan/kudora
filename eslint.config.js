@@ -40,7 +40,10 @@ const IGNORED = [
   // happens to live in src/, and linting it is both slow and pointless.
   'apps/api/src/generated/**',
   'apps/web/dist/**',
-  '.claude/**',
+  // Hidden directories are editor state, VCS internals and local tool
+  // installs. None of it is project source, and linting a dot-directory means
+  // the type-aware rules try to resolve files no tsconfig has ever heard of.
+  '.*/**',
 ];
 
 export default tseslint.config(

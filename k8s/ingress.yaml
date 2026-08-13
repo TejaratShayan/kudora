@@ -1,0 +1,30 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: kudora
+  namespace: kudora
+  annotations:
+    cert-manager.io/cluster-issuer: letsencrypt-prod
+    # 2MB avatars plus multipart overhead. The default 1MB rejects them with a
+    # 413 that the browser reports as a bare network error.
+    nginx.ingress.kubernetes.io/proxy-body-size: "4m"
+    nginx.ingress.kubernetes.io/force-ssl-redirect: "true"
+spec:
+  ingressClassName: nginx
+  tls:
+    - hosts: [kudora.example.com]
+      secretName: kudora-tls
+  rules:
+    - host: kudora.example.com
+      http:
+        paths:
+          # ONE backend for everything, including /api. The web pod proxies to
+          # the API Service so the browser only ever sees one origin — the
+          # refresh cookie is SameSite=Strict and stops being sent the moment
+          # the API answers from somewhere else.
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: kudora-web
+                port: { number: 80 }

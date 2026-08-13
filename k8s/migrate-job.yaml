@@ -1,0 +1,42 @@
+# Migrations, run once per release.
+#
+# A Job rather than an init container, deliberately: an init container runs once
+# per POD, so three replicas race three migrations and a crash-looping pod
+# migrates on every restart. `prisma migrate deploy` is advisory-locked and would
+# survive that, but "survives" is not the same as "correct", and the failure mode
+# is a schema change applied while the previous version is still serving.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: kudora-migrate
+  namespace: kudora
+spec:
+  backoffLimit: 2
+  # Keep the pod around long enough to read its logs after a failed release.
+  ttlSecondsAfterFinished: 86400
+  template:
+    spec:
+      restartPolicy: Never
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: migrate
+          image: REGISTRY/kudora-migrate:TAG
+          envFrom:
+            - configMapRef: { name: kudora-config }
+            - secretRef: { name: kudora-secrets }
+          env:
+            # Migrations need DDL, so they connect as the OWNER — not the
+            # DML-only runtime role the API uses.
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef: { name: kudora-secrets, key: MIGRATION_DATABASE_URL }
+          resources:
+            requests: { cpu: 100m, memory: 256Mi }
+            limits: { memory: 512Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: ["ALL"] }

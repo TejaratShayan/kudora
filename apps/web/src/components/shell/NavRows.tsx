@@ -2,6 +2,7 @@ import { NavLink } from 'react-router';
 import { useTranslation } from 'react-i18next';
 
 import { cn } from '@/lib/cn';
+import { NavIcon } from './NavIcon';
 import { useLocale } from '@/stores/ui';
 import { numericFontClass, formatNumber } from '@/lib/format';
 import { useMe, useRedemptionQueue } from '@/data/queries';
@@ -91,7 +92,10 @@ export function NavRows({ groups, onNavigate }: { groups: NavGroup[]; onNavigate
                     )
                   }
                 >
-                  <span className="truncate">{t(`nav.${item.key}`)}</span>
+                  {/* The same glyph the mobile tab bar uses, so the two
+                      navigations read as one thing rather than two. */}
+                  <NavIcon name={item.key} size={18} />
+                  <span className="min-w-0 flex-1 truncate">{t(`nav.${item.key}`)}</span>
                   {item.badge === 'queue' && <QueueBadge />}
                   {item.badge === 'unread' && <UnreadBadge />}
                 </NavLink>

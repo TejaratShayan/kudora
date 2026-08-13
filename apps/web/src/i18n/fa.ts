@@ -414,6 +414,10 @@ export const fa: Resources = {
     system: 'خودکار',
   },
 
+  footer: {
+    copyright: '© {{year}} شرکت تجارت شایان. تمام حقوق محفوظ است.',
+  },
+
   counter: {
     title: 'صندوق',
     subtitle: 'کد مشتری را اسکن کنید. نه موجودی، نه اطلاعات شخصی — فقط سفارش.',

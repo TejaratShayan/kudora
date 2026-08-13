@@ -1,0 +1,75 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: kudora-config
+  namespace: kudora
+data:
+  NODE_ENV: "production"
+  API_PORT: "3000"
+  LOG_LEVEL: "info"
+
+  # Business-rule and presentation zone. Postgres itself runs in UTC — see the
+  # comment in company-time.ts; putting the DATABASE in local time shifted every
+  # stored instant by 3.5 hours and expired café vouchers before they were issued.
+  COMPANY_TIMEZONE: "Asia/Tehran"
+  DEFAULT_LOCALE: "en"
+
+  # One origin. The browser only ever talks to the web host; nginx proxies /api.
+  API_URL: "https://kudora.example.com/api/v1"
+  WEB_URL: "https://kudora.example.com"
+  CORS_ORIGINS: "https://kudora.example.com"
+
+  # Refresh cookies are Secure + SameSite=Strict behind TLS. Setting this false
+  # in production is the single change that would make sessions stealable.
+  COOKIE_SECURE: "true"
+  COOKIE_DOMAIN: "kudora.example.com"
+  JWT_ACCESS_TTL: "15m"
+  JWT_REFRESH_TTL: "30d"
+
+  # MUST stay unset/false. The API refuses to boot with it enabled under
+  # NODE_ENV=production, but it is listed here so its absence is visible.
+  DEV_AUTH_BYPASS: "false"
+
+  # Directory. The bind identity and password are in the Secret, never here.
+  LDAP_URL: "ldaps://PDC.tejaratshayan.com:636"
+  LDAP_TLS_REJECT_UNAUTHORIZED: "true"
+  LDAP_CA_BUNDLE: "/etc/kudora/ca/tejaratshayan-ca-bundle.crt"
+  LDAP_DOMAIN: "tejaratshayan.com"
+  LDAP_NETBIOS_DOMAIN: "TEJARATSHAYAN"
+  LDAP_BASE_DN: "DC=tejaratshayan,DC=com"
+  LDAP_USER_BASE_DN: "DC=tejaratshayan,DC=com"
+  LDAP_GROUP_BASE_DN: "DC=tejaratshayan,DC=com"
+  LDAP_SEARCH_FILTER: "(&(objectCategory=person)(objectClass=user)(sAMAccountName={{username}}))"
+  LDAP_SYNC_FILTER: "(&(objectCategory=person)(objectClass=user)(!(userAccountControl:1.2.840.113556.1.4.803:=2)))"
+  LDAP_PAGE_SIZE: "500"
+  LDAP_FOLLOW_REFERRALS: "false"
+  LDAP_CACHE_TTL: "300"
+  LDAP_SYNC_CRON: "0 2 * * *"
+
+  # Background jobs. Overridden per-deployment: false on the scaled API, true on
+  # the single worker replica.
+  JOBS_ENABLED: "false"
+  JOBS_POLL_INTERVAL_MS: "5000"
+
+  # Bootstrap values only. The Setting table is authoritative after first run,
+  # and the admin panel edits that — changing these later does nothing.
+  DEFAULT_MONTHLY_ALLOWANCE: "500"
+  MIN_RECOGNITION_AMOUNT: "5"
+  MAX_RECOGNITION_AMOUNT: "100"
+  MAX_RECOGNITIONS_PER_DAY: "15"
+  MAX_RECOGNITIONS_PER_RECIPIENT_PER_MONTH: "5"
+  RECOGNITION_EDIT_WINDOW_MINUTES: "5"
+  MESSAGE_MIN_LENGTH: "10"
+  MESSAGE_MAX_LENGTH: "500"
+  MAX_TAGS_PER_RECOGNITION: "3"
+  ALLOWANCE_ROLLOVER: "false"
+  EARNED_BALANCE_EXPIRY: "false"
+
+  PERIOD_ROLLOVER_CRON: "0 0 1 * *"
+  RECONCILIATION_CRON: "0 3 * * *"
+  LEADERBOARD_REBUILD_CRON: "0 4 * * *"
+  DIGEST_CRON: "0 9 * * 1"
+  NUDGE_CRON: "0 10 * * 3"
+
+  OTEL_ENABLED: "false"
+  OTEL_SERVICE_NAME: "kudora-api"

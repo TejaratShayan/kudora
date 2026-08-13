@@ -1,5 +1,7 @@
 import { fileURLToPath, URL } from 'node:url';
 
+import { createRequire } from 'node:module';
+
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
@@ -9,8 +11,25 @@ import tailwindcss from '@tailwindcss/vite';
  * on purpose. The theme lives in `src/styles/theme.generated.css`, which is
  * produced from `packages/shared/src/design-tokens.ts` by `pnpm theme:gen`.
  */
+/**
+ * The version in the footer comes from package.json, read at BUILD time.
+ *
+ * Not from an environment variable: a version that can be set by a ConfigMap is
+ * a version that can disagree with the bundle it labels, and the whole point of
+ * printing it is that somebody reporting a bug names the build they are looking
+ * at. Baked in, it cannot be wrong.
+ */
+const { version } = createRequire(import.meta.url)('./package.json') as { version: string };
+
 export default defineConfig({
   plugins: [react(), tailwindcss()],
+
+  define: {
+    __APP_VERSION__: JSON.stringify(version),
+    // Set by CI to the commit it built. Absent locally, which is why the footer
+    // renders the version alone rather than an empty separator.
+    __APP_COMMIT__: JSON.stringify(process.env['GIT_COMMIT']?.slice(0, 7) ?? ''),
+  },
 
   resolve: {
     alias: {

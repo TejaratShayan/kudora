@@ -31,11 +31,6 @@ test-results/
 npm-debug.log*
 pnpm-debug.log*
 
-# ── Local agent tooling ──────────────────────────────────────────────────────
-# 146 files of general-purpose design skills, not project code. Delete this line
-# if the team wants them shared.
-.claude/
-
 # ── Editor / OS ──────────────────────────────────────────────────────────────
 .DS_Store
 Thumbs.db

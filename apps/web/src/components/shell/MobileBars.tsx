@@ -7,6 +7,7 @@ import { useLocale } from '@/stores/ui';
 import { formatKudos, numericFontClass } from '@/lib/format';
 import { useEscape } from '@/lib/hooks';
 import { Brand } from './Brand';
+import { NavIcon } from './NavIcon';
 import { NavRows } from './NavRows';
 import { PanelSwitcher } from './PanelSwitcher';
 import { LocaleSwitcher } from './LocaleSwitcher';
@@ -86,7 +87,15 @@ export function MobileBars({ panel, groups, me, title }: MobileBarsProps) {
         </div>
       )}
 
-      <nav className="fixed inset-x-0 bottom-0 z-50 flex gap-1.5 border-t border-line-2 bg-surface-alt px-2 pt-2 pb-2.5 md:hidden">
+      {/*
+        `pb-[calc(...+safe-area)]` rather than a flat padding: on a phone with a
+        home indicator the bottom 34px belong to the system, and a bar that ends
+        at the viewport edge puts its tap targets underneath it.
+      */}
+      <nav
+        className="fixed inset-x-0 bottom-0 z-50 flex gap-1 border-t border-line-2 bg-surface-alt px-2 pt-1.5 md:hidden"
+        style={{ paddingBottom: 'calc(0.5rem + env(safe-area-inset-bottom))' }}
+      >
         {tabs.map((item) => (
           <NavLink
             key={item.to}
@@ -97,12 +106,18 @@ export function MobileBars({ panel, groups, me, title }: MobileBarsProps) {
               cn(
                 // 44px minimum, and `flex-1` so the targets tile the bar with no
                 // dead gaps between them.
-                'flex min-h-11 flex-1 items-center justify-center rounded-lg px-1 text-xs font-semibold',
+                'flex min-h-13 flex-1 flex-col items-center justify-center gap-0.5 rounded-lg px-0.5 py-1',
+                'text-2xs font-semibold',
                 isActive ? 'bg-accent-strong text-on-accent' : 'text-muted',
               )
             }
           >
-            <span className="truncate">{t(`nav.${item.key}`)}</span>
+            <NavIcon name={item.key} />
+            {/* The label stays. An icon-only bar asks people to learn a private
+                alphabet, and "wall" and "give" have no guessable glyph. */}
+            <span className="w-full truncate text-center leading-tight">
+              {t(`nav.${item.key}`)}
+            </span>
           </NavLink>
         ))}
 
@@ -112,11 +127,13 @@ export function MobileBars({ panel, groups, me, title }: MobileBarsProps) {
             onClick={() => setMoreOpen((open) => !open)}
             aria-expanded={moreOpen}
             className={cn(
-              'flex min-h-11 flex-1 items-center justify-center rounded-lg px-1 text-xs font-semibold',
+              'flex min-h-13 flex-1 flex-col items-center justify-center gap-0.5 rounded-lg px-0.5 py-1',
+              'text-2xs font-semibold',
               moreOpen ? 'bg-accent-strong text-on-accent' : 'text-muted',
             )}
           >
-            {t('nav.more')}
+            <NavIcon name="more" />
+            <span className="w-full truncate text-center leading-tight">{t('nav.more')}</span>
           </button>
         )}
       </nav>

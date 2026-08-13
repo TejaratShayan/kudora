@@ -1,0 +1,83 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: kudora
+  labels:
+    # Enforced, not merely audited: the images run as non-root with no
+    # capabilities, so there is nothing to gain by leaving the gate open.
+    pod-security.kubernetes.io/enforce: restricted
+    pod-security.kubernetes.io/enforce-version: latest
+---
+# Default deny. Every flow this app needs is opened explicitly below; anything
+# that is not listed cannot talk to anything, which is the only posture where
+# "what can reach the database" has a short answer.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny
+  namespace: kudora
+spec:
+  podSelector: {}
+  policyTypes: [Ingress, Egress]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: api
+  namespace: kudora
+spec:
+  podSelector:
+    matchLabels: { app: kudora-api }
+  policyTypes: [Ingress, Egress]
+  ingress:
+    # Only the web pod may call the API. Nothing reaches it from the ingress
+    # directly — the browser talks to one origin and nginx proxies.
+    - from:
+        - podSelector:
+            matchLabels: { app: kudora-web }
+      ports:
+        - port: 3000
+  egress:
+    # Postgres, the corporate directory over ldaps, and DNS. That is the whole
+    # list, and it is worth keeping that way.
+    - to:
+        - namespaceSelector: {}
+          podSelector:
+            matchLabels: { app: postgres }
+      ports:
+        - port: 5432
+    - ports:
+        - port: 636
+          protocol: TCP
+    - ports:
+        - port: 53
+          protocol: UDP
+        - port: 53
+          protocol: TCP
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: web
+  namespace: kudora
+spec:
+  podSelector:
+    matchLabels: { app: kudora-web }
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels: { name: ingress-nginx }
+      ports:
+        - port: 8080
+  egress:
+    - to:
+        - podSelector:
+            matchLabels: { app: kudora-api }
+      ports:
+        - port: 3000
+    - ports:
+        - port: 53
+          protocol: UDP
+        - port: 53
+          protocol: TCP

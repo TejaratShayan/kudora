@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { cn } from '@/lib/cn';
 import { Button } from '@/components/primitives/Button';
 import { LocaleSwitcher } from '@/components/shell/LocaleSwitcher';
+import { SiteFooter } from '@/components/shell/SiteFooter';
 import { API_MODE } from '@/data/client';
 import { DEMO_ACCOUNTS } from '@/data/mock/session';
 import { PANEL_HOME, panelFor, useSessionStore } from '@/stores/session';
@@ -142,6 +143,8 @@ export default function LoginPage() {
         </div>
 
         {API_MODE !== 'http' && <DemoAccounts onPick={setUsername} />}
+
+        <SiteFooter className="mt-8" />
       </div>
     </div>
   );

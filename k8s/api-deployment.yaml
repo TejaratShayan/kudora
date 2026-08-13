@@ -1,0 +1,140 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: kudora-api
+  namespace: kudora
+spec:
+  replicas: 2
+  revisionHistoryLimit: 3
+  selector:
+    matchLabels: { app: kudora-api }
+  strategy:
+    rollingUpdate: { maxSurge: 1, maxUnavailable: 0 }
+  template:
+    metadata:
+      labels: { app: kudora-api }
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        fsGroup: 1000
+        seccompProfile: { type: RuntimeDefault }
+      # SIGTERM drains the pool and lets the in-flight background job finish, so
+      # give it room. The default 30s is enough for HTTP but not for a directory
+      # sync that started a second before the rollout.
+      terminationGracePeriodSeconds: 60
+      containers:
+        - name: api
+          image: REGISTRY/kudora-api:TAG
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 3000
+              name: http
+          envFrom:
+            - configMapRef: { name: kudora-config }
+            - secretRef: { name: kudora-secrets }
+          env:
+            # Background work runs on the single worker replica, not here. Safe
+            # either way — claims use FOR UPDATE SKIP LOCKED — but it keeps the
+            # nightly sync's logs in one place.
+            - name: JOBS_ENABLED
+              value: "false"
+          volumeMounts:
+            - name: ldap-ca
+              mountPath: /etc/kudora/ca
+              readOnly: true
+          # Liveness touches NOTHING external, so a database blip cannot restart
+          # every pod at once and turn an outage into an outage plus a thundering
+          # herd of cold starts.
+          livenessProbe:
+            httpGet: { path: /v1/health/live, port: http }
+            initialDelaySeconds: 15
+            periodSeconds: 20
+            timeoutSeconds: 3
+            failureThreshold: 3
+          # Readiness DOES check Postgres, so a pod that has lost its database is
+          # taken out of the Service instead of serving 500s.
+          readinessProbe:
+            httpGet: { path: /v1/health, port: http }
+            initialDelaySeconds: 5
+            periodSeconds: 10
+            timeoutSeconds: 3
+            failureThreshold: 3
+          # Nest + Prisma + the LDAP client take a while to wake up. A startup
+          # probe means the slow first boot does not count as a liveness failure.
+          startupProbe:
+            httpGet: { path: /v1/health/live, port: http }
+            periodSeconds: 5
+            failureThreshold: 30
+          resources:
+            requests: { cpu: 100m, memory: 256Mi }
+            limits: { memory: 512Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: ["ALL"] }
+      volumes:
+        - name: ldap-ca
+          configMap: { name: kudora-ldap-ca }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: kudora-api
+  namespace: kudora
+spec:
+  selector: { app: kudora-api }
+  ports:
+    - port: 3000
+      targetPort: http
+      name: http
+---
+# The worker. One replica, and it is the only pod with JOBS_ENABLED=true.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: kudora-worker
+  namespace: kudora
+spec:
+  replicas: 1
+  # Recreate, not RollingUpdate: two workers briefly overlapping is harmless
+  # (the sync holds an advisory lock) but there is no reason to pay for it.
+  strategy: { type: Recreate }
+  selector:
+    matchLabels: { app: kudora-worker }
+  template:
+    metadata:
+      labels: { app: kudora-worker, "app.kubernetes.io/component": worker }
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        seccompProfile: { type: RuntimeDefault }
+      terminationGracePeriodSeconds: 120
+      containers:
+        - name: api
+          image: REGISTRY/kudora-api:TAG
+          envFrom:
+            - configMapRef: { name: kudora-config }
+            - secretRef: { name: kudora-secrets }
+          env:
+            - name: JOBS_ENABLED
+              value: "true"
+          volumeMounts:
+            - name: ldap-ca
+              mountPath: /etc/kudora/ca
+              readOnly: true
+          livenessProbe:
+            httpGet: { path: /v1/health/live, port: 3000 }
+            initialDelaySeconds: 15
+            periodSeconds: 20
+          resources:
+            requests: { cpu: 50m, memory: 256Mi }
+            limits: { memory: 512Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: ["ALL"] }
+      volumes:
+        - name: ldap-ca
+          configMap: { name: kudora-ldap-ca }

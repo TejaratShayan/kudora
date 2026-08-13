@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 
 import { Sidebar } from '@/components/shell/Sidebar';
 import { MobileBars } from '@/components/shell/MobileBars';
+import { SiteFooter } from '@/components/shell/SiteFooter';
 import { ToastViewport } from '@/components/primitives/Toast';
 import { FeedSkeleton } from '@/components/primitives/Skeleton';
 import { ErrorBoundary, ErrorScreen } from './ErrorBoundary';
@@ -166,6 +167,15 @@ export function AppShell({ panel }: { panel: Panel }) {
                 <Outlet />
               </Suspense>
             </ErrorBoundary>
+
+            {/*
+              Inside `main`, after the routed screen: the footer belongs to the
+              page content, so it scrolls with it and sits below whatever the
+              screen rendered rather than floating over a short one.
+            */}
+            <div className="page-shell pt-0 pb-6">
+              <SiteFooter />
+            </div>
           </main>
         </div>
       </div>
