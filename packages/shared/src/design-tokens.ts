@@ -101,22 +101,41 @@ export const palette = {
    * and figures at 24px or larger. 3.99 on white — which is AA for large text
    * and passes 1.4.11 for a component boundary, and nothing else.
    */
-  accent: '#2f8f6b',
+  /**
+   * THE BRAND PURPLE FAMILY, taken from the Kudora mark.
+   *
+   * The mark is a purple ground, teal arms and a gold spark. Purple is what the
+   * icon reads as at a glance, so it is what the interface is built from — and
+   * it happens to be the strongest of the three: 9.99:1 on white, which makes it
+   * legible as small text AND usable as a fill under a white label, something
+   * the old green needed two separate tokens to achieve.
+   *
+   * The mark's TEAL is deliberately not here. It fails two rules this palette
+   * enforces — 5.06:1 for ink on teal, where the accent token must stay under
+   * 4.5 so nobody can use it as a text background — and a second working colour
+   * would undo the one-accent discipline the rest of this file rests on. Teal
+   * lives in the logo, and only there.
+   *
+   * 3.94 on white: decorative, borders and tints and figures at 24px and up.
+   */
+  accent: '#7b78c4',
   /**
    * The green that carries text. Accent as SMALL text on a light ground, and the
    * only fill permitted under a white label. 5.43:1 in both directions, which is
    * the rare token that is safe read either way round.
    */
-  accentStrong: '#26775a',
+  /** The brand purple exactly, 9.99:1 on white. Carries text; takes white labels. */
+  accentStrong: '#3b3a80',
   /** Hover for a filled accent control. White on it is 7.45. */
-  accentHover: '#1e6047',
-  accentSoft: '#eef4f1',
-  accentLine: '#cfe3d9',
+  accentHover: '#2f2e63',
+  accentSoft: '#eeedf7',
+  accentLine: '#d7d5ee',
 
   /** Expiry, money-affecting flags, withheld results. 5.35 on surface. */
   warn: '#8a6420',
-  warnSoft: '#fbf3e2',
-  warnLine: '#f2e5ca',
+  /** Tints pulled toward the mark's gold (#e0a73a), which is the fill itself. */
+  warnSoft: '#fbf1dc',
+  warnLine: '#f0dcae',
 
   /** Declined, invalid. 5.42 on surface. */
   danger: '#a8503c',
@@ -243,15 +262,16 @@ export const darkPalette = {
   lineInput: '#78828e',
 
   /** 4.06 on surface. Never small text, never a fill under a label. */
-  accent: '#1f8a63',
+  accent: '#5560d8',
   /** 9.28 on surface: the green that carries text and fills under a dark label. */
-  accentStrong: '#4fd39f',
-  accentHover: '#74e0b5',
-  accentSoft: '#12241d',
-  accentLine: '#274539',
+  accentStrong: '#a5a2e8',
+  accentHover: '#c2c0f4',
+  accentSoft: '#1a1930',
+  accentLine: '#332f5c',
 
   /** 9.04 on surface. */
-  warn: '#e0b45f',
+  /** The mark's gold, unmodified — it clears 8.12:1 on the dark surface. */
+  warn: '#e0a73a',
   warnSoft: '#241c10',
   warnLine: '#3d3119',
 
@@ -261,7 +281,7 @@ export const darkPalette = {
 } as const;
 
 /** Dark: a dark label on a light green fill — the inverse of the light theme. */
-export const onAccentDark = '#08120d';
+export const onAccentDark = '#0d0c1a';
 
 /** Tag pairs for the dark theme. Same slugs, same rule: 4.5:1 on their own tint. */
 export const darkTagPalette = {

@@ -27,7 +27,17 @@ colour.
 
 ## 1. Palette
 
-A warm paper ground with a single green accent.
+A warm paper ground with a single purple accent, taken from the Kudora mark.
+
+The mark is a purple ground, teal arms and a gold spark. **Purple** is what the
+icon reads as at a glance, so it is what the interface is built from — and it is
+the strongest of the three at 9.99:1 on white, legible as small text and usable
+as a fill under a white label, which the old green needed two tokens to manage.
+**Gold** is the `warn` family, unmodified in the dark scheme where it clears
+8.12:1. **Teal is not in the palette at all**: it fails two rules this system
+enforces (ink on it measures 5.06:1, where the decorative accent must stay under
+4.5 so nobody can use it as a text ground), and a second working colour would
+undo the one-accent discipline. Teal lives in the logo, and only there.
 
 | Token | Value | Job |
 |---|---|---|
@@ -40,8 +50,8 @@ A warm paper ground with a single green accent.
 | `muted-4` | `#8b8178` | **disabled text only** — below AA by design |
 | `line*` | `#ebe4db` … | decorative hairlines |
 | `line-input` | `#8f857a` | control boundaries — the one line that must clear 3:1 |
-| `accent` | `#2f8f6b` | the brand green: borders, tints, fills, ≥24px figures |
-| `accent-strong` | `#26775a` | the green that carries text, and the only fill under white labels |
+| `accent` | `#7b78c4` | the brand purple, light: borders, tints, fills, ≥24px figures |
+| `accent-strong` | `#3b3a80` | the brand purple exactly — carries text, and takes white labels |
 | `warn` | `#8a6420` | expiry, money-affecting flags, withheld results |
 | `danger` | `#a8503c` | declines, invalid codes |
 
@@ -59,10 +69,10 @@ every foreground clears 4.5:1 on its own background, and the runtime looks
 them up by slug/hash — no hex ever travels through a prop, so an admin cannot
 configure an illegible label.
 
-**Hard rule:** the only permitted foreground on a green fill is white, and the
-only greens that may be a fill under it are `accent-strong` and
-`accent-hover`. There is no legible pairing with the brand green at small
-sizes; that is why `accent-strong` exists.
+**Hard rule:** the only permitted foreground on a purple fill is white, and the
+only purples that may be a fill under it are `accent-strong` and `accent-hover`.
+There is no legible pairing with the light accent at small sizes; that is why
+`accent-strong` exists.
 
 ## 2. Type
 

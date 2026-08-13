@@ -32,7 +32,16 @@ import {
   avatarTints,
   darkPalette,
   onAccentDark,
-} from '@kudora/shared';
+/*
+ * Imported from the SOURCE, not through the package name.
+ *
+ * `@kudora/shared` resolves to compiled output under Node, so importing it here
+ * would generate the theme from whatever was last built — which silently
+ * produced a stylesheet of the previous palette the first time the brand
+ * colours changed. The tokens are the input to this script; reading a stale
+ * copy of them defeats the whole point of generating rather than hand-writing.
+ */
+} from '../../../packages/shared/src/index.js';
 
 import {
   shadow,
