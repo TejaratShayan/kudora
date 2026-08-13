@@ -9,6 +9,9 @@ import type {
   BulkDecisionResult,
   AdminVendorDto,
   AllowanceBundle,
+  AuditActionGroup,
+  AuditFilters,
+  AuditPage,
   AllowanceOverrideDto,
   AllowancePreview,
   AllowanceRuleDto,
@@ -387,6 +390,14 @@ export const httpClient: KudoraApi = {
   restoreUser: async (userId: string) => {
     await request<unknown>(`/admin/users/${userId}/restore`, { method: 'POST' });
   },
+
+  getAuditActions: () => request<AuditActionGroup[]>('/admin/audit/actions'),
+
+  getAuditLog: (filters: AuditFilters, cursor?: string) =>
+    request<AuditPage>(`/admin/audit${qs({ ...filters, cursor })}`),
+
+  getEntityAudit: (entityType: string, entityId: string) =>
+    request<AuditPage>(`/admin/audit/entity/${encodeURIComponent(entityType)}/${encodeURIComponent(entityId)}`),
 
   getPeople: (query: string, department?: string) =>
     request<UserSummary[]>(

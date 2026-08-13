@@ -1,6 +1,7 @@
 import {
   applyPairCap,
   ANTI_TRADING_DEFAULTS,
+  AUDIT_ACTION_LIST,
   checkPayoutRequest,
   coinsToToman,
   isValidSheba,
@@ -17,6 +18,10 @@ import type {
   BulkDecisionResult,
   AdminVendorDto,
   AllowanceBundle,
+  AuditActionGroup,
+  AuditFilters,
+  AuditPage,
+  AuditRow,
   AllowanceOverrideDto,
   AllowancePreview,
   AllowanceRuleDto,
@@ -675,6 +680,143 @@ const SETTLED = 'That request has already been settled. Refresh the list.';
  */
 const suspended = new Map<string, { at: string; reason: string }>();
 
+/* ── The change log ───────────────────────────────────────────────────────── */
+
+/**
+ * A mock audit trail that the mock's own mutations append to.
+ *
+ * A static list of pretty rows would let the screen look finished while the
+ * filters, the paging and the empty state were never exercised. Here suspending
+ * somebody in the mock actually writes the row you then see in the change log,
+ * which is the behaviour worth checking before the API is wired up.
+ *
+ * Ids are ordered like the server's: newest first is the reverse of insertion.
+ */
+const auditTrail: AuditRow[] = [];
+let auditSeq = 0;
+
+function recordMock(entry: {
+  action: string;
+  entityType: string;
+  entityId?: string | null;
+  entityLabel?: string | null;
+  before?: unknown;
+  after?: unknown;
+  at?: string;
+}): void {
+  auditSeq += 1;
+  auditTrail.unshift({
+    id: `mock-audit-${String(auditSeq).padStart(6, '0')}`,
+    action: entry.action,
+    entityType: entry.entityType,
+    entityId: entry.entityId ?? null,
+    entityLabel: entry.entityLabel ?? null,
+    actor: { id: meId(), displayName: me().displayName, avatarUrl: null },
+    onBehalfOfId: null,
+    before: entry.before ?? null,
+    after: entry.after ?? null,
+    ip: '10.20.0.14',
+    userAgent: 'Mozilla/5.0 (Macintosh) Kudora/dev',
+    createdAt: entry.at ?? new Date().toISOString(),
+  });
+}
+
+/**
+ * Enough history to page through and filter. Deliberately mixed: money, access,
+ * configuration and a failed sign-in with no actor at all — the row that has to
+ * survive a join it does not participate in.
+ */
+(function seedTrail(): void {
+  const hoursAgo = (h: number): string => new Date(Date.now() - h * 3_600_000).toISOString();
+  const someone = (i: number) => fx.users[i % fx.users.length];
+
+  for (let i = 0; i < 64; i += 1) {
+    const user = someone(i);
+    const rotation = i % 8;
+    if (rotation === 0) {
+      recordMock({
+        action: 'auth.login.succeeded',
+        entityType: 'User',
+        entityId: user?.id ?? null,
+        entityLabel: user?.displayName ?? null,
+        at: hoursAgo(i * 3),
+      });
+    } else if (rotation === 1) {
+      recordMock({
+        action: 'admin.setting.changed',
+        entityType: 'Setting',
+        entityId: 'kudos.allowance.default',
+        before: { value: 100 },
+        after: { value: 120 },
+        at: hoursAgo(i * 3),
+      });
+    } else if (rotation === 2) {
+      recordMock({
+        action: 'settlement.payout.approved',
+        entityType: 'VendorPayout',
+        entityId: `mock-payout-${i}`,
+        after: { coins: 1200 + i * 10, amountToman: (1200 + i * 10) * 5000 },
+        at: hoursAgo(i * 3),
+      });
+    } else if (rotation === 3) {
+      recordMock({
+        action: 'admin.reward.stock_adjusted',
+        entityType: 'Reward',
+        entityId: fx.rewards[i % fx.rewards.length]?.id ?? null,
+        entityLabel: 'espresso-double',
+        before: { stock: 40 },
+        after: { stock: 36 },
+        at: hoursAgo(i * 3),
+      });
+    } else if (rotation === 4) {
+      recordMock({
+        action: 'people.dates.changed',
+        entityType: 'User',
+        entityId: user?.id ?? null,
+        entityLabel: user?.displayName ?? null,
+        before: { birthdayOverride: null },
+        after: { birthdayOverride: '1994-06-02T12:00:00.000Z' },
+        at: hoursAgo(i * 3),
+      });
+    } else if (rotation === 5) {
+      // No actor: the username typed may belong to nobody, and that is exactly
+      // the row worth being able to query for.
+      auditSeq += 1;
+      auditTrail.unshift({
+        id: `mock-audit-${String(auditSeq).padStart(6, '0')}`,
+        action: 'auth.login.failed',
+        entityType: 'User',
+        entityId: null,
+        entityLabel: null,
+        actor: null,
+        onBehalfOfId: null,
+        before: null,
+        after: { username: 'm.karimi', reason: 'bad_password' },
+        ip: '192.168.44.7',
+        userAgent: 'curl/8.6.0',
+        createdAt: hoursAgo(i * 3),
+      });
+    } else if (rotation === 6) {
+      recordMock({
+        action: 'admin.redemption.fulfilled',
+        entityType: 'Redemption',
+        entityId: `mock-redemption-${i}`,
+        at: hoursAgo(i * 3),
+      });
+    } else {
+      recordMock({
+        action: 'auth.roles.changed',
+        entityType: 'User',
+        entityId: user?.id ?? null,
+        entityLabel: user?.displayName ?? null,
+        before: { roles: ['EMPLOYEE'] },
+        after: { roles: ['EMPLOYEE', 'HR_ADMIN'] },
+        at: hoursAgo(i * 3),
+      });
+    }
+  }
+})();
+
 /** In-memory, like the rest of the admin mock: a reload starts the demo over. */
 interface MockPayout extends PayoutDto {
   vendorId: string;
@@ -1047,6 +1189,13 @@ export const mockClient: KudoraApi = {
       return Promise.reject(new Error('That account is already suspended.'));
     }
     suspended.set(userId, { at: new Date().toISOString(), reason });
+    recordMock({
+      action: 'admin.user.suspended',
+      entityType: 'User',
+      entityId: userId,
+      entityLabel: fx.usersById.get(userId)?.displayName ?? null,
+      after: { reason },
+    });
     return delay(undefined);
   },
 
@@ -1055,7 +1204,65 @@ export const mockClient: KudoraApi = {
       return Promise.reject(new Error('That account is not suspended.'));
     }
     suspended.delete(userId);
+    recordMock({
+      action: 'admin.user.restored',
+      entityType: 'User',
+      entityId: userId,
+      entityLabel: fx.usersById.get(userId)?.displayName ?? null,
+    });
     return delay(undefined);
+  },
+
+  getAuditActions(): Promise<AuditActionGroup[]> {
+    // Every action the trail could hold, grouped by prefix — the same contract
+    // the server offers, so a filter that finds nothing here is a filter that
+    // finds nothing there rather than a gap in the fixture.
+    const groups = new Map<string, Set<string>>();
+    for (const action of AUDIT_ACTION_LIST) {
+      const group = action.split('.')[0] ?? 'other';
+      groups.set(group, (groups.get(group) ?? new Set()).add(action));
+    }
+    return delay(
+      [...groups.entries()]
+        .map(([group, actions]) => ({ group, actions: [...actions].sort() }))
+        .sort((a, b) => a.group.localeCompare(b.group)),
+    );
+  },
+
+  getAuditLog(filters: AuditFilters, cursor?: string): Promise<AuditPage> {
+    const from = filters.from === undefined || filters.from === '' ? null : `${filters.from}T00:00:00.000Z`;
+    // Inclusive at both ends: "up to the 12th" means the whole of the 12th.
+    const to = filters.to === undefined || filters.to === '' ? null : `${filters.to}T23:59:59.999Z`;
+
+    const matched = auditTrail.filter((row) => {
+      if (filters.action !== undefined && filters.action !== '') {
+        const ok = filters.action.endsWith('.')
+          ? row.action.startsWith(filters.action)
+          : row.action === filters.action;
+        if (!ok) return false;
+      }
+      if (filters.entityType !== undefined && filters.entityType !== '' && row.entityType !== filters.entityType) {
+        return false;
+      }
+      if (filters.actorId !== undefined && filters.actorId !== '' && row.actor?.id !== filters.actorId) return false;
+      if (from !== null && row.createdAt < from) return false;
+      if (to !== null && row.createdAt > to) return false;
+      return true;
+    });
+
+    const start = cursor === undefined ? 0 : matched.findIndex((r) => r.id === cursor) + 1;
+    const page = matched.slice(start, start + 50);
+    return delay({
+      rows: page,
+      nextCursor: start + page.length < matched.length ? (page.at(-1)?.id ?? null) : null,
+    });
+  },
+
+  getEntityAudit(entityType: string, entityId: string): Promise<AuditPage> {
+    return delay({
+      rows: auditTrail.filter((r) => r.entityType === entityType && r.entityId === entityId).slice(0, 50),
+      nextCursor: null,
+    });
   },
 
   getPeople(query: string, department?: string): Promise<UserSummary[]> {

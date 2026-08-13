@@ -112,7 +112,14 @@ export const PANEL_NAV: Record<Panel, NavGroup[]> = {
     },
     {
       key: 'explore',
-      items: [{ to: '/admin/leaderboard', key: 'leaderboards' }],
+      items: [
+        { to: '/admin/leaderboard', key: 'leaderboards' },
+        /**
+         * "Explore" rather than "Manage": the change log is the one admin screen
+         * that cannot change anything. It records what the other twelve did.
+         */
+        { to: '/admin/changelog', key: 'changelog' },
+      ],
     },
   ],
 

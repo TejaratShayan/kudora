@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { AUDIT_ACTION_LIST } from '@kudora/shared';
 
 import { initI18n, i18n } from './index';
 import { en } from './en';
@@ -38,6 +39,29 @@ describe('resources', () => {
     };
 
     walk(en, fa);
+  });
+
+  /**
+   * The change log renders one sentence per recorded action, keyed off a string
+   * the API writes. Miss one and the screen shows a raw
+   * `admin.reward.stock_adjusted` to whoever is trying to work out what
+   * happened — a failure that only appears once that action first occurs, which
+   * may be months after the code shipped.
+   *
+   * Asserting against the shared constant is the whole reason it moved out of
+   * the API: there is one list, and both sides answer to it. `fa` is covered by
+   * the key-parity test above.
+   */
+  it('every audit action has a readable sentence', () => {
+    const missing = AUDIT_ACTION_LIST.filter(
+      (action) => en.audit.action[action.replaceAll('.', '_') as keyof typeof en.audit.action] === undefined,
+    );
+    expect(missing).toEqual([]);
+  });
+
+  it('defines no audit sentence for an action nothing can write', () => {
+    const known = new Set(AUDIT_ACTION_LIST.map((a) => a.replaceAll('.', '_')));
+    expect(Object.keys(en.audit.action).filter((key) => !known.has(key))).toEqual([]);
   });
 });
 

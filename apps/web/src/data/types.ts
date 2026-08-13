@@ -1027,3 +1027,52 @@ export interface SuspendedUserDto {
   suspendedReason: string | null;
   suspendedBy: { id: string; displayName: string } | null;
 }
+
+
+/* ── The change log ──────────────────────────────────────────────────────── */
+
+/**
+ * One recorded change.
+ *
+ * `actor` is nullable and that is the interesting case, not an oversight: a
+ * failed sign-in has no authenticated actor, and the username that was typed may
+ * belong to nobody at all. `entityLabel` is the server's best effort at a
+ * readable name for the subject — null when the record has since been deleted,
+ * which an audit trail is expected to outlive.
+ */
+export interface AuditRow {
+  id: string;
+  action: string;
+  entityType: string;
+  entityId: string | null;
+  entityLabel: string | null;
+  actor: { id: string; displayName: string; avatarUrl: string | null } | null;
+  onBehalfOfId: string | null;
+  before: unknown;
+  after: unknown;
+  ip: string | null;
+  userAgent: string | null;
+  createdAt: string;
+}
+
+/** Keyset paging: `nextCursor` is null at the end, never an empty page. */
+export interface AuditPage {
+  rows: AuditRow[];
+  nextCursor: string | null;
+}
+
+export interface AuditActionGroup {
+  group: string;
+  actions: string[];
+}
+
+export interface AuditFilters {
+  /** An exact action, or a prefix ending in a dot (`admin.`). */
+  action?: string;
+  actorId?: string;
+  entityType?: string;
+  entityId?: string;
+  /** ISO days, inclusive at both ends. */
+  from?: string;
+  to?: string;
+}

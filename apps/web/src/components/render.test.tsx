@@ -37,6 +37,8 @@ import { Button } from '@/components/primitives/Button';
 import { EmptyState } from '@/components/primitives/EmptyState';
 import { TagChip } from '@/components/primitives/TagChip';
 import { BalanceCard } from '@/components/shell/BalanceCard';
+import { LogRow, diff } from '@/routes/changelog/ChangeLogPage';
+import type { AuditRow } from '@/data/types';
 import { NotesDirection, LedgerDirection, BoardDirection } from '@/components/feed/directions';
 import * as fx from '@/data/mock/fixtures';
 
@@ -140,5 +142,65 @@ describe('renders without a DOM', () => {
     );
     expect(html).toContain('هنوز چیزی نیست');
     expect(html).not.toContain('text-danger');
+  });
+
+  it('a change-log row reads as a sentence, with both sides of the change', () => {
+    const row: AuditRow = {
+      id: 'a1',
+      action: 'admin.setting.changed',
+      entityType: 'Setting',
+      entityId: 'kudos.allowance.default',
+      entityLabel: null,
+      actor: { id: fx.users[0]!.id, displayName: fx.users[0]!.displayName, avatarUrl: null },
+      onBehalfOfId: null,
+      before: { value: 100, note: 'same' },
+      after: { value: 120, note: 'same' },
+      ip: '10.0.0.4',
+      userAgent: 'vitest',
+      createdAt: new Date().toISOString(),
+    };
+
+    const html = renderToStaticMarkup(<LogRow row={row} expanded onToggle={() => undefined} />);
+    // Translated, not the raw dotted action string.
+    expect(html).toContain('تنظیمی را تغییر داد');
+    expect(html).not.toContain('admin.setting.changed');
+    // Both numbers, which is the whole reason the writers record before AND after.
+    expect(html).toContain('100');
+    expect(html).toContain('120');
+    // An unchanged field is noise on a screen read during an incident.
+    expect(html).not.toContain('note');
+  });
+
+  it('a change-log row with no actor says so rather than showing a blank', () => {
+    const row: AuditRow = {
+      id: 'a2',
+      action: 'auth.login.failed',
+      entityType: 'User',
+      entityId: null,
+      entityLabel: null,
+      // The interesting case: nobody was authenticated, and the username typed
+      // may belong to nobody at all.
+      actor: null,
+      onBehalfOfId: null,
+      before: null,
+      after: { username: 'm.karimi', reason: 'bad_password' },
+      ip: '192.168.1.9',
+      userAgent: 'curl/8',
+      createdAt: new Date().toISOString(),
+    };
+
+    const html = renderToStaticMarkup(<LogRow row={row} expanded={false} onToggle={() => undefined} />);
+    expect(html).toContain('بدون حساب واردشده');
+    expect(html).toContain('تلاش ناموفق برای ورود');
+  });
+
+  it('the diff keeps a field that appears on only one side', () => {
+    // Set for the first time, and cleared: both are changes somebody came to
+    // see, and an intersection of the two key sets would hide exactly those.
+    expect(diff({}, { birthdayOverride: '1994-06-02' })).toEqual([
+      { key: 'birthdayOverride', before: '—', after: '1994-06-02' },
+    ]);
+    expect(diff({ reason: 'Away' }, {})).toEqual([{ key: 'reason', before: 'Away', after: '—' }]);
+    expect(diff(null, null)).toEqual([]);
   });
 });

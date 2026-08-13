@@ -8,6 +8,8 @@ import {
 
 import { api } from './client';
 import type {
+  AuditFilters,
+  AuditPage,
   CreateRecognitionInput,
   FeedQuery,
   MeBundle,
@@ -66,6 +68,10 @@ export const qk = {
   moderation: ['moderation'] as const,
   people: (q: string, department: string) => ['people', q, department] as const,
   suspendedUsers: ['admin', 'suspended'] as const,
+  auditActions: ['admin', 'audit', 'actions'] as const,
+  audit: (filters: AuditFilters) => ['admin', 'audit', filters] as const,
+  entityAudit: (entityType: string, entityId: string) =>
+    ['admin', 'audit', 'entity', entityType, entityId] as const,
   personDates: (userId: string) => ['person-dates', userId] as const,
   comments: (recognitionId: string) => ['comments', recognitionId] as const,
   counterWallet: ['counter', 'wallet'] as const,
@@ -1031,5 +1037,52 @@ export function useRestoreUser() {
       void qc.invalidateQueries({ queryKey: ['people'] });
       void qc.invalidateQueries({ queryKey: qk.leaderboard });
     },
+  });
+}
+
+
+/* ── the change log ───────────────────────────────────────────────────────── */
+
+/**
+ * The filter vocabulary. Fixed for the life of the build — it comes from a
+ * constant compiled into both sides, not from the table — so it is fetched once
+ * and never refetched.
+ */
+export function useAuditActions() {
+  return useQuery({
+    queryKey: qk.auditActions,
+    queryFn: () => api.getAuditActions(),
+    staleTime: Infinity,
+    retry: false,
+  });
+}
+
+/**
+ * The trail itself, paged.
+ *
+ * `staleTime: 0` and a refetch on focus, unlike every other admin screen: this
+ * is the one place somebody sits watching for something to arrive, and an audit
+ * trail that shows a cached page during an incident is worse than no screen.
+ * Keyset paging makes the refetch cheap — it re-reads the first page, not all of
+ * them.
+ */
+export function useAuditLog(filters: AuditFilters) {
+  return useInfiniteQuery({
+    queryKey: qk.audit(filters),
+    queryFn: ({ pageParam }) => api.getAuditLog(filters, pageParam ?? undefined),
+    initialPageParam: null as string | null,
+    getNextPageParam: (last: AuditPage) => last.nextCursor,
+    staleTime: 0,
+    retry: false,
+  });
+}
+
+/** Everything that ever happened to one record. */
+export function useEntityAudit(entityType: string, entityId: string, enabled = true) {
+  return useQuery({
+    queryKey: qk.entityAudit(entityType, entityId),
+    queryFn: () => api.getEntityAudit(entityType, entityId),
+    enabled,
+    retry: false,
   });
 }

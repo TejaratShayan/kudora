@@ -10,6 +10,9 @@ import type {
   AllowancePreview,
   AllowanceRuleDto,
   AdminSurveyDto,
+  AuditActionGroup,
+  AuditFilters,
+  AuditPage,
   AuthSession,
   CreateAllowanceRuleInput,
   CreateRewardInput,
@@ -258,6 +261,18 @@ export interface KudoraApi {
   getSuspendedUsers(): Promise<SuspendedUserDto[]>;
   suspendUser(userId: string, reason: string): Promise<void>;
   restoreUser(userId: string): Promise<void>;
+
+  /**
+   * The change log.
+   *
+   * The filter vocabulary comes from the server's own constant rather than from
+   * a distinct scan of the table, so an action that has never yet happened is
+   * still filterable — which is the day somebody needs it.
+   */
+  getAuditActions(): Promise<AuditActionGroup[]>;
+  getAuditLog(filters: AuditFilters, cursor?: string): Promise<AuditPage>;
+  /** Everything that ever happened to one record, newest first. */
+  getEntityAudit(entityType: string, entityId: string): Promise<AuditPage>;
 
   /**
    * Birthday and joining date, with the directory values alongside.

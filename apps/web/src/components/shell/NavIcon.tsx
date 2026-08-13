@@ -55,6 +55,14 @@ const PATHS: Record<string, readonly string[]> = {
   counter: ['M4.5 5.5h5v5h-5zM14.5 5.5h5v5h-5zM4.5 13.5h5v5h-5z', 'M14.5 13.5h2v2h-2zM17.5 16.5h2v2h-2z'],
   counterWallet: ['M4 7.5h13.5A1.5 1.5 0 0 1 19 9v8a1.5 1.5 0 0 1-1.5 1.5H5.5A1.5 1.5 0 0 1 4 17z', 'M4 7.5V6a1.5 1.5 0 0 1 1.5-1.5H15', 'M16 13.2h.01'],
   counterHistory: ['M12 20a8 8 0 1 0-7.7-10', 'M4 5v4h4', 'M12 8.5V12l2.5 1.6'],
+  // A timeline: events strung down a line, which is what a change log is.
+  changelog: [
+    'M7.5 4.5v15',
+    'M8.7 7a1.2 1.2 0 1 0-2.4 0 1.2 1.2 0 0 0 2.4 0z',
+    'M8.7 12a1.2 1.2 0 1 0-2.4 0 1.2 1.2 0 0 0 2.4 0z',
+    'M8.7 17a1.2 1.2 0 1 0-2.4 0 1.2 1.2 0 0 0 2.4 0z',
+    'M11.5 7h8M11.5 12h6M11.5 17h7',
+  ],
   more: ['M6 12h.01M12 12h.01M18 12h.01'],
   close: ['M6 6l12 12M18 6L6 18'],
   // The IEC power glyph: a broken ring with a vertical bar.
