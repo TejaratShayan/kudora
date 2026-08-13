@@ -56,6 +56,7 @@ const PATHS: Record<string, readonly string[]> = {
   counterWallet: ['M4 7.5h13.5A1.5 1.5 0 0 1 19 9v8a1.5 1.5 0 0 1-1.5 1.5H5.5A1.5 1.5 0 0 1 4 17z', 'M4 7.5V6a1.5 1.5 0 0 1 1.5-1.5H15', 'M16 13.2h.01'],
   counterHistory: ['M12 20a8 8 0 1 0-7.7-10', 'M4 5v4h4', 'M12 8.5V12l2.5 1.6'],
   more: ['M6 12h.01M12 12h.01M18 12h.01'],
+  close: ['M6 6l12 12M18 6L6 18'],
   // The IEC power glyph: a broken ring with a vertical bar.
   signOut: ['M12 3.5v7', 'M7.4 6.6a6.5 6.5 0 1 0 9.2 0'],
 };

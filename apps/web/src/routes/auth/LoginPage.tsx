@@ -59,12 +59,14 @@ export default function LoginPage() {
       <div className="w-full max-w-[400px]">
         <div className="mb-5 flex items-center justify-between">
           <div className="flex items-center gap-2.5">
-            <span
+            <img
+              src="/brand/kudora-icon-1024.svg"
+              alt=""
               aria-hidden="true"
-              className="grid size-7 place-items-center rounded-lg bg-accent-strong text-lg font-bold text-on-accent"
-            >
-              K
-            </span>
+              width={30}
+              height={30}
+              className="rounded-[9px]"
+            />
             <span className="text-3xl font-bold tracking-tight text-ink">{t('brand.name')}</span>
           </div>
           <LocaleSwitcher />

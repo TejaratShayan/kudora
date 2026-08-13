@@ -39,3 +39,22 @@ createRoot(container).render(
     </ErrorBoundary>
   </StrictMode>,
 );
+
+/*
+ * The service worker, registered after load.
+ *
+ * Deliberately not awaited and deliberately not blocking: registration failing
+ * costs the offline shell and the install prompt, and nothing else. An app that
+ * refuses to start because a worker did not register would be trading its whole
+ * function for an enhancement.
+ *
+ * Only in production builds — a worker caching a dev bundle serves yesterday's
+ * code back to the person editing it, which is a genuinely maddening hour.
+ */
+if ('serviceWorker' in navigator && import.meta.env.PROD) {
+  window.addEventListener('load', () => {
+    void navigator.serviceWorker.register('/sw.js').catch(() => {
+      /* No offline shell and no install prompt. The app works regardless. */
+    });
+  });
+}

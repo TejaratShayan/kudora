@@ -427,6 +427,13 @@ export const en = {
     copyright: '© {{year}} TejaratShayan Company. All rights reserved.',
   },
 
+  install: {
+    title: 'Add Kudora to your home screen',
+    body: 'Opens full screen, starts faster, and works when the signal does not.',
+    iosBody: 'Tap Share, then “Add to Home Screen”.',
+    action: 'Install',
+  },
+
   counter: {
     title: 'Counter',
     subtitle: 'Scan a customer code. No balances, no details — just the order.',

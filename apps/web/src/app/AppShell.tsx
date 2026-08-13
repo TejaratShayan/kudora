@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 
 import { Sidebar } from '@/components/shell/Sidebar';
 import { MobileBars } from '@/components/shell/MobileBars';
+import { InstallPrompt } from '@/components/shell/InstallPrompt';
 import { SiteFooter } from '@/components/shell/SiteFooter';
 import { ToastViewport } from '@/components/primitives/Toast';
 import { FeedSkeleton } from '@/components/primitives/Skeleton';
@@ -122,6 +123,8 @@ export function AppShell({ panel }: { panel: Panel }) {
         and put back what this removes.
       */}
       <div className="mx-auto flex min-h-dvh w-full max-w-[1360px] flex-col bg-bg md:my-6 md:min-h-[600px] md:rounded-wall md:border md:border-line-input md:shadow-frame">
+        <InstallPrompt />
+
         <MobileBars
           panel={panel}
           groups={groups}

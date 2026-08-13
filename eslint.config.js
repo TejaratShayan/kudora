@@ -40,6 +40,10 @@ const IGNORED = [
   // happens to live in src/, and linting it is both slow and pointless.
   'apps/api/src/generated/**',
   'apps/web/dist/**',
+  // The service worker is served verbatim from public/ and runs in a worker
+  // scope with its own globals. It is not part of any tsconfig, deliberately —
+  // it never goes through the bundler.
+  'apps/web/public/**',
   // Hidden directories are editor state, VCS internals and local tool
   // installs. None of it is project source, and linting a dot-directory means
   // the type-aware rules try to resolve files no tsconfig has ever heard of.

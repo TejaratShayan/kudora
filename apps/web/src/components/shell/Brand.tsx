@@ -25,19 +25,25 @@ export function Brand({
 
   return (
     <div className="flex items-center gap-2.5">
-      <span
+      {/*
+       * The real mark, not a letter in a green box.
+       *
+       * The app icon rather than the bare glyph, because it carries its own
+       * ground: the mark is white-on-purple and would vanish against the light
+       * sidebar, while a themed pair would need swapping on every scheme change.
+       * One asset, correct in both.
+       *
+       * WCAG 1.4.3 exempts logotypes from contrast, which is why the brand's own
+       * purple and gold are used here and nowhere else in the interface.
+       */}
+      <img
+        src="/brand/kudora-icon-1024.svg"
+        alt=""
         aria-hidden="true"
-        /*
-         * The brand green, not `accent-strong`, and this is the one place that
-         * is correct. WCAG 1.4.3 exempts logotypes from contrast, the glyph is
-         * `aria-hidden`, and the wordmark beside it carries the name in ink —
-         * so the mark is free to be the actual brand colour rather than the
-         * darkened one that exists for text.
-         */
-        className="grid size-6.5 shrink-0 place-items-center rounded-lg bg-accent text-md font-extrabold text-on-accent"
-      >
-        K
-      </span>
+        width={26}
+        height={26}
+        className="shrink-0 rounded-lg"
+      />
       <span className="min-w-0">
         <span className="block truncate text-[16px] font-bold tracking-[-0.02em] text-ink">
           {t('brand.name')}
