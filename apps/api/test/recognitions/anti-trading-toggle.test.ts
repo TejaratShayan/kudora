@@ -82,6 +82,27 @@ describe('settings reach the send path', () => {
 
   // ── the forbidden-word list reaches the send path ─────────────────────────
 
+  it('REFUSES KUDOS SENT TO A SUSPENDED ACCOUNT', async () => {
+    await prisma.user.update({
+      where: { id: receiver.id },
+      data: { suspendedAt: new Date(), suspendedReason: 'Under review' },
+    });
+
+    /*
+     * `isActive` is untouched here, which is the point: the directory still
+     * believes this person is fine, and only the suspension column says
+     * otherwise. Checking `isActive` alone — as the send path did — would let
+     * Kudos flow to somebody an administrator locked out this morning.
+     */
+    await expect(send(25)).rejects.toThrow(/deactivated account/i);
+
+    await prisma.user.update({
+      where: { id: receiver.id },
+      data: { suspendedAt: null, suspendedReason: null },
+    });
+    await expect(send(25)).resolves.toBeDefined();
+  });
+
   it('blocks a send containing a forbidden word, whole-word only', async () => {
     await setSetting('moderation.forbiddenWords', ['rubbish']);
 

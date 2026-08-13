@@ -250,57 +250,75 @@ enum Channel {
 /// 11% have a photo. Fields are nullable to match, and generated initials avatars
 /// are the normal case rather than a fallback.
 model User {
-  id                  String       @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  id                String       @id @default(dbgenerated("uuidv7()")) @db.Uuid
   /// AD objectGUID, base64. The ONLY stable join key: sAMAccountName changes on
   /// rename and the DN changes whenever a user is moved between OUs.
-  ldapUid             String       @unique
+  ldapUid           String       @unique
   /// AD login name. Unique today, but treated as mutable — never used as a FK.
-  samAccountName      String       @unique
-  userPrincipalName   String?      @unique
+  samAccountName    String       @unique
+  userPrincipalName String?      @unique
   /// Current DN. Re-resolved on every sync; used to match `manager` references.
-  distinguishedName   String       @unique
+  distinguishedName String       @unique
   /// Nullable: 15 of 140 enabled accounts have no mail attribute. Email
   /// notifications silently skip these users rather than failing the send.
-  email               String?      @unique
-  displayName         String
-  avatarUrl           String?
+  email             String?      @unique
+  displayName       String
+  avatarUrl         String?
   /// Only ~8% of the directory has thumbnailPhoto, so generated initials avatars
   /// are the norm, not the fallback. See DESIGN.md §1.
-  hasDirectoryPhoto   Boolean      @default(false)
+  hasDirectoryPhoto Boolean      @default(false)
   /// Which of the two the app should render, and who may write `avatarUrl`.
   /// The nightly sync is forbidden from touching an UPLOAD.
-  avatarSource        AvatarSource @default(NONE)
-  avatarUpdatedAt     DateTime?    @db.Timestamptz(3)
-  title               String?
+  avatarSource      AvatarSource @default(NONE)
+  avatarUpdatedAt   DateTime?    @db.Timestamptz(3)
+  title             String?
   /// Verbatim AD `department` string, kept for audit and for re-running mapping.
-  departmentRaw       String?
+  departmentRaw     String?
   /// Canonical department, resolved through DepartmentAlias. Null is expected.
-  departmentId        String?      @db.Uuid
-  managerId           String?      @db.Uuid
+  departmentId      String?      @db.Uuid
+  managerId         String?      @db.Uuid
   /// AD `manager` DN. Stored raw so sync can resolve managers in any order, and
   /// so a manager outside the sync scope does not silently drop the link.
-  managerDn           String?
-  roles               Role[]       @default([EMPLOYEE])
-  isActive            Boolean      @default(true)
+  managerDn         String?
+  roles             Role[]       @default([EMPLOYEE])
+  /// Directory value. The nightly sync sets this true whenever the account is
+  /// present and enabled in AD, and false when it disappears.
+  isActive          Boolean      @default(true)
+
+  /// Suspension by an administrator, which the directory knows nothing about.
+  ///
+  /// A SEPARATE COLUMN from `isActive`, and for the same reason the date
+  /// overrides are separate: sync writes `isActive` true on every run that finds
+  /// the account, so a suspension stored there would be undone at 02:00 the
+  /// following morning. Somebody suspended for cause would quietly be able to
+  /// sign in again by breakfast.
+  ///
+  /// Effective access is `isActive AND suspendedAt IS NULL`. Both are checked
+  /// everywhere the other is.
+  suspendedAt     DateTime? @db.Timestamptz(3)
+  suspendedById   String?   @db.Uuid
+  /// Shown to nobody but an administrator. Required by the service.
+  suspendedReason String?   @db.VarChar(500)
+
   /// Directory value. Sync writes THIS column only.
-  joinedAt            DateTime     @db.Timestamptz(3)
+  joinedAt            DateTime   @db.Timestamptz(3)
   /// Directory value. Often missing or wrong — 42% of the live directory has no
   /// department, and dates are worse. Sync writes THIS column only.
-  birthday            DateTime?    @db.Date
+  birthday            DateTime?  @db.Date
   /// Admin corrections. These win over the directory columns and are never touched
   /// by sync, which is the whole point: correcting someone's birthday must not be
   /// undone at 02:00 the next morning.
-  birthdayOverride    DateTime?    @db.Date
-  joinedAtOverride    DateTime?    @db.Timestamptz(3)
-  birthdaySource      DateSource   @default(DIRECTORY)
-  joinedAtSource      DateSource   @default(DIRECTORY)
+  birthdayOverride    DateTime?  @db.Date
+  joinedAtOverride    DateTime?  @db.Timestamptz(3)
+  birthdaySource      DateSource @default(DIRECTORY)
+  joinedAtSource      DateSource @default(DIRECTORY)
   /// Feature 8 opt-out. Anniversaries stay visible (they are a work fact); a
   /// birthday is personal, so it is opt-outable and the grant still pays.
-  showBirthday        Boolean      @default(true)
-  locale              String       @default("en")
-  timezone            String       @default("Asia/Tehran")
+  showBirthday        Boolean    @default(true)
+  locale              String     @default("en")
+  timezone            String     @default("Asia/Tehran")
   /// §9 — opt out of public leaderboards where policy allows.
-  hideFromLeaderboard Boolean      @default(false)
+  hideFromLeaderboard Boolean    @default(false)
   /// Not a person. The café counter login, the bootstrap administrator — logins
   /// that represent a capability rather than a colleague.
   ///
@@ -310,10 +328,10 @@ model User {
   /// wall. The directory sync never sets it: AD service accounts are filtered out
   /// before provisioning (ADR-0002), so the only rows carrying it are created
   /// locally.
-  isServiceAccount    Boolean      @default(false)
-  lastSyncedAt        DateTime?    @db.Timestamptz(3)
-  createdAt           DateTime     @default(now()) @db.Timestamptz(3)
-  updatedAt           DateTime     @updatedAt @db.Timestamptz(3)
+  isServiceAccount    Boolean    @default(false)
+  lastSyncedAt        DateTime?  @db.Timestamptz(3)
+  createdAt           DateTime   @default(now()) @db.Timestamptz(3)
+  updatedAt           DateTime   @updatedAt @db.Timestamptz(3)
 
   manager User?       @relation("Reports", fields: [managerId], references: [id], onDelete: SetNull)
   reports User[]      @relation("Reports")
@@ -346,6 +364,8 @@ model User {
   vendorRoles           VendorOperator[]
   payoutsRequested      VendorPayout[]           @relation("PayoutRequestedBy")
   payoutsDecided        VendorPayout[]           @relation("PayoutDecidedBy")
+  suspensionsIssued     User[]                   @relation("Suspender")
+  suspendedBy           User?                    @relation("Suspender", fields: [suspendedById], references: [id], onDelete: SetNull)
   systemGrants          SystemGrant[]
   pairCreditsIn         PairCredit[]             @relation("PairReceiver")
   pairCreditsOut        PairCredit[]             @relation("PairSender")

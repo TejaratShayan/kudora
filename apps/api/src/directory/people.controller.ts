@@ -65,8 +65,13 @@ function toSummary(row: UserRow) {
  * `isServiceAccount` is excluded everywhere in this file. Of 140 enabled
  * directory entries only 72 are humans (ADR-0002); a picker that offers
  * HealthMailbox as a recognition recipient is not a search, it is a trap.
+ *
+ * `suspendedAt` is the administrator's own switch, separate from the directory's
+ * `isActive` because sync overwrites that one on every run. Both are checked
+ * together everywhere, which is the entire reason this constant exists rather
+ * than each query spelling the condition out and one of them forgetting.
  */
-const PEOPLE_ONLY = { isActive: true, isServiceAccount: false } as const;
+const PEOPLE_ONLY = { isActive: true, isServiceAccount: false, suspendedAt: null } as const;
 
 @ApiTags('directory')
 @Controller()

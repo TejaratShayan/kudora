@@ -103,6 +103,7 @@ export class PrincipalService {
         timezone: true,
         roles: true,
         isActive: true,
+        suspendedAt: true,
         dept: { select: { slug: true } },
       },
     });
@@ -112,7 +113,19 @@ export class PrincipalService {
       // deleted, which should not happen (we soft-deactivate). Treat as unknown.
       throw new AppException('ACCOUNT_UNKNOWN', 'This account no longer exists.');
     }
-    if (!row.isActive) {
+    /*
+     * A suspension has to bite HERE, not only at login.
+     *
+     * Access tokens live fifteen minutes and are verified without touching the
+     * database; this is the one place every authenticated request reloads the
+     * person. Checking only at sign-in would leave somebody suspended for cause
+     * with a working session until their token expired — and the refresh that
+     * followed would have been the first thing to notice.
+     *
+     * The process-local cache is invalidated on suspension for the same reason,
+     * so the window is the cache TTL rather than the token lifetime.
+     */
+    if (!row.isActive || row.suspendedAt !== null) {
       throw new AppException('ACCOUNT_DISABLED', 'This account is deactivated.');
     }
 

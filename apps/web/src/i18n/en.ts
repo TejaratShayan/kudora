@@ -434,6 +434,24 @@ export const en = {
     action: 'Install',
   },
 
+  suspension: {
+    title: 'Suspended accounts',
+    body: 'Suspending blocks sign-in, ends any open session, hides the person from search and the leaderboard, and refuses Kudos sent to them. Nothing is deleted — their history stays, and it can be lifted.',
+    find: 'Find somebody to suspend',
+    suspend: 'Suspend',
+    confirmTitle: 'Suspend',
+    confirmBody: 'They will be signed out and will not be able to sign in again until this is lifted.',
+    reasonLabel: 'Reason',
+    reasonPlaceholder: 'e.g. Left the company, awaiting offboarding',
+    reasonHint: 'Read by whoever decides later whether to restore the account.',
+    confirm: 'Suspend account',
+    done: '{{name}} is suspended.',
+    currentTitle: 'Currently suspended',
+    none: 'Nobody is suspended.',
+    by: 'by {{name}}',
+    restore: 'Lift suspension',
+  },
+
   counter: {
     title: 'Counter',
     subtitle: 'Scan a customer code. No balances, no details — just the order.',

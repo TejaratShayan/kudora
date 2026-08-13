@@ -43,6 +43,11 @@ const PROTECTED = [
   'VendorLedgerEntry_no_delete',
   'VendorLedgerEntry_no_truncate',
   'kudora_vendor_ledger_append_only',
+  // Partial index behind every "who can I send to" query. Prisma cannot express
+  // the WHERE clause and would replace it with a full index.
+  'User_available_idx',
+  // A suspension with no reason is an unexplained lockout.
+  'User_suspension_is_explained',
 ];
 
 /** Statements that are always wrong in this codebase. */

@@ -23,7 +23,7 @@
  * the date — "undo my correction" and "this person has no birthday" are
  * different requests, and only the first is expressible here.
  */
-import { Body, Controller, Get, Param, Patch, Req } from '@nestjs/common';
+import { Body, Controller, Get, Param, Patch, Post, Req } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import type { Request } from 'express';
 
@@ -32,7 +32,12 @@ import { CurrentUser, Roles } from '../auth/auth.decorators.js';
 import { AppException } from '../common/errors.js';
 import { ApiZodBody } from '../common/openapi/zod-api.decorators.js';
 import { PrismaService } from '../prisma/prisma.service.js';
-import { UpdateMyDatesDto, UpdatePersonDatesDto } from '../contracts/people.contracts.js';
+import {
+  SuspendUserDto,
+  UpdateMyDatesDto,
+  UpdatePersonDatesDto,
+} from '../contracts/people.contracts.js';
+import { PrincipalService } from '../auth/principal.service.js';
 import type { Principal } from '../auth/principal.service.js';
 
 /** Midday UTC, so no timezone can shift a date-only value onto the previous day. */
@@ -58,6 +63,7 @@ export class PeopleAdminController {
   constructor(
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
+    private readonly principals: PrincipalService,
   ) {}
 
   @Get('me/dates')
@@ -189,3 +195,140 @@ export class PeopleAdminController {
     return updated;
   }
 }
+
+/**
+ * Suspending and restoring an account.
+ *
+ * ── Why this is not `isActive` ───────────────────────────────────────────────
+ *
+ * `isActive` belongs to the directory: the nightly sync sets it true on every
+ * run that finds the account in AD. A suspension written there would be undone
+ * by breakfast, so it lives in `suspendedAt`, which sync never touches — the
+ * same separation the date overrides use, for the same reason.
+ *
+ * Effective access is `isActive AND suspendedAt IS NULL`, and that pair is
+ * checked in four places: sign-in, the principal load behind every authenticated
+ * request, the people queries, and the send path's receiver validation.
+ */
+@ApiTags('admin')
+@Controller('admin/users')
+export class UserSuspensionController {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly audit: AuditService,
+    private readonly principals: PrincipalService,
+  ) {}
+
+  @Roles('SUPER_ADMIN')
+  @Post(':id/suspend')
+  @ApiOperation({
+    summary: 'Suspend an account',
+    description:
+      'Blocks sign-in, ends any live session, removes the person from search and the leaderboard, and refuses Kudos sent to them. Their history is untouched.',
+  })
+  @ApiZodBody(SuspendUserDto)
+  async suspend(
+    @Param('id') id: string,
+    @Body() body: SuspendUserDto,
+    @CurrentUser() principal: Principal,
+    @Req() request: Request,
+  ) {
+    if (id === principal.user.id) {
+      // Locking yourself out of the only role that can unlock anybody is a
+      // support call at best and an outage at worst.
+      throw new AppException('VALIDATION_FAILED', 'You cannot suspend your own account.');
+    }
+
+    const target = await this.prisma.db.user.findUnique({
+      where: { id },
+      select: { id: true, suspendedAt: true, isServiceAccount: true },
+    });
+    if (target === null) throw new AppException('NOT_FOUND', 'No such person.');
+    if (target.suspendedAt !== null) {
+      throw new AppException('CONFLICT', 'That account is already suspended.');
+    }
+
+    const updated = await this.prisma.db.user.update({
+      where: { id },
+      data: {
+        suspendedAt: new Date(),
+        suspendedById: principal.user.id,
+        suspendedReason: body.reason,
+      },
+      select: SUSPENSION_SELECT,
+    });
+
+    /*
+     * Drop the cached principal immediately. Without this the person keeps
+     * working until the cache expires — seconds rather than minutes, but a
+     * suspension that takes effect "shortly" is not what an administrator
+     * pressing this button believes they are doing.
+     */
+    await this.principals.invalidate(id);
+
+    await this.audit.record({
+      action: AUDIT_ACTIONS.userSuspended,
+      entityType: 'User',
+      entityId: id,
+      actorId: principal.user.id,
+      after: { reason: body.reason },
+      fingerprint: fingerprintOf(request),
+    });
+
+    return updated;
+  }
+
+  @Roles('SUPER_ADMIN')
+  @Post(':id/restore')
+  @ApiOperation({
+    summary: 'Lift a suspension',
+    description:
+      'Clears the suspension. Whether the person can sign in again also depends on the directory — an account AD has disabled stays inactive.',
+  })
+  async restore(
+    @Param('id') id: string,
+    @CurrentUser() principal: Principal,
+    @Req() request: Request,
+  ) {
+    const updated = await this.prisma.db.user.updateMany({
+      where: { id, suspendedAt: { not: null } },
+      data: { suspendedAt: null, suspendedById: null, suspendedReason: null },
+    });
+    if (updated.count === 0) {
+      throw new AppException('CONFLICT', 'That account is not suspended.');
+    }
+
+    await this.principals.invalidate(id);
+    await this.audit.record({
+      action: AUDIT_ACTIONS.userRestored,
+      entityType: 'User',
+      entityId: id,
+      actorId: principal.user.id,
+      fingerprint: fingerprintOf(request),
+    });
+
+    return this.prisma.db.user.findUniqueOrThrow({ where: { id }, select: SUSPENSION_SELECT });
+  }
+
+  @Roles('SUPER_ADMIN', 'HR_ADMIN')
+  @Get('suspended')
+  @ApiOperation({ summary: 'Everyone currently suspended, and why' })
+  async list() {
+    return this.prisma.db.user.findMany({
+      where: { suspendedAt: { not: null } },
+      orderBy: { suspendedAt: 'desc' },
+      select: SUSPENSION_SELECT,
+    });
+  }
+}
+
+const SUSPENSION_SELECT = {
+  id: true,
+  displayName: true,
+  samAccountName: true,
+  avatarUrl: true,
+  isActive: true,
+  suspendedAt: true,
+  suspendedReason: true,
+  suspendedBy: { select: { id: true, displayName: true } },
+} as const;

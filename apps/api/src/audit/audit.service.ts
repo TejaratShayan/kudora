@@ -90,6 +90,9 @@ export const AUDIT_ACTIONS = {
   commentPosted: 'recognition.comment.posted',
   commentRemoved: 'recognition.comment.removed',
   personDatesChanged: 'people.dates.changed',
+  /** Suspension is an access decision, so both directions are recorded. */
+  userSuspended: 'admin.user.suspended',
+  userRestored: 'admin.user.restored',
   userJoined: 'directory.user.joined',
   userDeactivated: 'directory.user.deactivated',
   userReactivated: 'directory.user.reactivated',

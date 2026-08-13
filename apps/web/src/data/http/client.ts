@@ -58,6 +58,7 @@ import type {
   PayoutDto,
   PayoutStatus,
   VendorBankInput,
+  SuspendedUserDto,
   VendorLedgerRow,
   PersonDates,
   CommentDto,
@@ -373,6 +374,19 @@ export const httpClient: KudoraApi = {
       method: 'PATCH',
       body: JSON.stringify(input),
     }),
+
+  getSuspendedUsers: () => request<SuspendedUserDto[]>('/admin/users/suspended'),
+
+  suspendUser: async (userId: string, reason: string) => {
+    await request<unknown>(`/admin/users/${userId}/suspend`, {
+      method: 'POST',
+      body: JSON.stringify({ reason }),
+    });
+  },
+
+  restoreUser: async (userId: string) => {
+    await request<unknown>(`/admin/users/${userId}/restore`, { method: 'POST' });
+  },
 
   getPeople: (query: string, department?: string) =>
     request<UserSummary[]>(

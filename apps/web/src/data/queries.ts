@@ -65,6 +65,7 @@ export const qk = {
   departments: ['departments'] as const,
   moderation: ['moderation'] as const,
   people: (q: string, department: string) => ['people', q, department] as const,
+  suspendedUsers: ['admin', 'suspended'] as const,
   personDates: (userId: string) => ['person-dates', userId] as const,
   comments: (recognitionId: string) => ['comments', recognitionId] as const,
   counterWallet: ['counter', 'wallet'] as const,
@@ -988,4 +989,47 @@ export function useRemoveComment(recognitionId: string) {
     (commentId: string) => api.removeComment(recognitionId, commentId),
     recognitionId,
   );
+}
+
+
+/* ── suspension ───────────────────────────────────────────────────────────── */
+
+export function useSuspendedUsers() {
+  return useQuery({
+    queryKey: qk.suspendedUsers,
+    queryFn: () => api.getSuspendedUsers(),
+    ...ADMIN_QUERY_OPTIONS,
+  });
+}
+
+/**
+ * Invalidates the people queries as well as the list.
+ *
+ * A suspension removes somebody from search, the directory and the leaderboard;
+ * leaving those cached would show an administrator a person they have just
+ * locked out, which reads as the button not having worked.
+ */
+export function useSuspendUser() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ userId, reason }: { userId: string; reason: string }) =>
+      api.suspendUser(userId, reason),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: qk.suspendedUsers });
+      void qc.invalidateQueries({ queryKey: ['people'] });
+      void qc.invalidateQueries({ queryKey: qk.leaderboard });
+    },
+  });
+}
+
+export function useRestoreUser() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (userId: string) => api.restoreUser(userId),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: qk.suspendedUsers });
+      void qc.invalidateQueries({ queryKey: ['people'] });
+      void qc.invalidateQueries({ queryKey: qk.leaderboard });
+    },
+  });
 }

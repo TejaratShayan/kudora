@@ -143,12 +143,15 @@ export class RecognitionsService {
 
       const receivers = await tx.user.findMany({
         where: { id: { in: input.receiverIds } },
-        select: { id: true, isActive: true },
+        select: { id: true, isActive: true, suspendedAt: true },
       });
       if (receivers.length !== input.receiverIds.length) {
         throw new AppException('NOT_FOUND', 'One of those people no longer exists');
       }
-      if (receivers.some((r) => !r.isActive)) {
+      // Suspended as well as deactivated: the directory does not know about a
+      // suspension, so checking `isActive` alone would let Kudos flow to
+      // somebody an administrator has locked out this morning.
+      if (receivers.some((r) => !r.isActive || r.suspendedAt !== null)) {
         throw new AppException('VALIDATION_FAILED', 'You cannot send Kudos to a deactivated account');
       }
 

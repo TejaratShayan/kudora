@@ -1012,3 +1012,18 @@ export interface UpdateDatesInput {
   joinedAt?: string | null;
   showBirthday?: boolean;
 }
+
+
+/* ── Suspension ──────────────────────────────────────────────────────────── */
+
+export interface SuspendedUserDto {
+  id: string;
+  displayName: string;
+  samAccountName: string;
+  avatarUrl: string | null;
+  /** The DIRECTORY's view. A person can be suspended while AD still has them. */
+  isActive: boolean;
+  suspendedAt: string | null;
+  suspendedReason: string | null;
+  suspendedBy: { id: string; displayName: string } | null;
+}

@@ -36,3 +36,20 @@ export const updatePersonDatesSchema = z
   .refine((v) => Object.keys(v).length > 0, { message: 'Nothing to update' });
 
 export class UpdatePersonDatesDto extends createZodDto('UpdatePersonDates', updatePersonDatesSchema) {}
+
+
+/**
+ * Suspending an account.
+ *
+ * The reason is REQUIRED and is not a formality: a suspension is read weeks
+ * later by somebody deciding whether to lift it, and "disabled by an admin" with
+ * no cause is a question nobody can answer. The database enforces it too — a row
+ * with a suspension date and no reason cannot exist.
+ */
+export const suspendUserSchema = z
+  .object({
+    reason: z.string().trim().min(3).max(500),
+  })
+  .strict();
+
+export class SuspendUserDto extends createZodDto('SuspendUser', suspendUserSchema) {}

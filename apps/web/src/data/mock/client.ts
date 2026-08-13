@@ -63,6 +63,7 @@ import type {
   PayoutDto,
   PayoutStatus,
   VendorBankInput,
+  SuspendedUserDto,
   VendorLedgerRow,
   PersonDates,
   CommentDto,
@@ -665,6 +666,15 @@ function resolveVoucher(code: string, burn: boolean): VoucherLookup {
 
 const SETTLED = 'That request has already been settled. Refresh the list.';
 
+/**
+ * Suspended accounts, by id.
+ *
+ * Modelled rather than faked: a suspended person disappears from search and the
+ * picker here exactly as they do on the server, so the developer sees the real
+ * consequence of pressing the button instead of a row that greys out.
+ */
+const suspended = new Map<string, { at: string; reason: string }>();
+
 /** In-memory, like the rest of the admin mock: a reload starts the demo over. */
 interface MockPayout extends PayoutDto {
   vendorId: string;
@@ -948,7 +958,9 @@ export const mockClient: KudoraApi = {
 
   searchUsers(query: string): Promise<UserSummary[]> {
     const q = query.trim().toLowerCase();
-    const pool = fx.users.filter((u) => u.id !== meId()).map(withAvatar);
+    const pool = fx.users
+      .filter((u) => u.id !== meId() && !suspended.has(u.id))
+      .map(withAvatar);
     if (!q) return delay(pool.slice(0, 8), 120);
     return delay(
       pool
@@ -1009,10 +1021,48 @@ export const mockClient: KudoraApi = {
     return delay(applyDates(userId, input));
   },
 
+  getSuspendedUsers(): Promise<SuspendedUserDto[]> {
+    return delay(
+      [...suspended.entries()].map(([id, row]) => {
+        const user = fx.usersById.get(id);
+        return {
+          id,
+          displayName: user?.displayName ?? 'Unknown',
+          samAccountName: user?.samAccountName ?? 'unknown',
+          avatarUrl: avatarFor(id, user?.avatarUrl ?? null),
+          isActive: true,
+          suspendedAt: row.at,
+          suspendedReason: row.reason,
+          suspendedBy: { id: meId(), displayName: me().displayName },
+        };
+      }),
+    );
+  },
+
+  suspendUser(userId: string, reason: string): Promise<void> {
+    if (userId === meId()) {
+      return Promise.reject(new Error('You cannot suspend your own account.'));
+    }
+    if (suspended.has(userId)) {
+      return Promise.reject(new Error('That account is already suspended.'));
+    }
+    suspended.set(userId, { at: new Date().toISOString(), reason });
+    return delay(undefined);
+  },
+
+  restoreUser(userId: string): Promise<void> {
+    if (!suspended.has(userId)) {
+      return Promise.reject(new Error('That account is not suspended.'));
+    }
+    suspended.delete(userId);
+    return delay(undefined);
+  },
+
   getPeople(query: string, department?: string): Promise<UserSummary[]> {
     const q = query.trim().toLowerCase();
     return delay(
       fx.users
+        .filter((u) => !suspended.has(u.id))
         .map(withAvatar)
         .filter((u) => department === undefined || u.department?.slug === department)
         .filter(

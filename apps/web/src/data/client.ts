@@ -56,6 +56,7 @@ import type {
   PayoutDto,
   PayoutStatus,
   VendorBankInput,
+  SuspendedUserDto,
   VendorLedgerRow,
   PersonDates,
   CommentDto,
@@ -252,6 +253,11 @@ export interface KudoraApi {
    * (service accounts, leavers) cannot drift between the two.
    */
   getPeople(query: string, department?: string): Promise<UserSummary[]>;
+
+  /** Suspension is separate from the directory's own active flag — see the API. */
+  getSuspendedUsers(): Promise<SuspendedUserDto[]>;
+  suspendUser(userId: string, reason: string): Promise<void>;
+  restoreUser(userId: string): Promise<void>;
 
   /**
    * Birthday and joining date, with the directory values alongside.

@@ -173,12 +173,12 @@ export class AuthService {
 
     const row = await this.prisma.db.user.findFirst({
       where: { samAccountName: { equals: login, mode: 'insensitive' } },
-      select: { id: true, isActive: true },
+      select: { id: true, isActive: true, suspendedAt: true },
     });
     if (row === null) {
       throw new AppException('ACCOUNT_UNKNOWN', `No seeded user with sAMAccountName "${login}".`);
     }
-    if (!row.isActive) {
+    if (!row.isActive || row.suspendedAt !== null) {
       throw new AppException('ACCOUNT_DISABLED', 'That seeded user is deactivated.');
     }
 
