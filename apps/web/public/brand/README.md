@@ -9,19 +9,23 @@ footer, beside the copyright line.
 
 | File | Use |
 |---|---|
-| `tejarat-shayan.png` | the complete lockup — symbol plus both lines of Persian type, as supplied by the company. Rendered by `CompanyMark.tsx` in the footer of every page and of the sign-in screen. |
+| `tejarat-shayan-logo.png` | the complete lockup — symbol plus both lines of Persian type, as supplied by the company. Rendered by `CompanyMark.tsx` in the footer of every page and of the sign-in screen. |
 
-**Not present yet.** Until it is, the footer falls back to the company name set
-in Vazirmatn, which is correct-if-plain; a traced approximation of the symbol
-would not be, and an earlier attempt at one was rejected by the brand owner.
+Do not redraw it, and do not export an SVG by auto-tracing the raster. An
+earlier hand-traced approximation of the symbol was rejected by the brand owner.
+If a vector is wanted, ask the company for theirs.
 
-Do not redraw it, and do not export an SVG by auto-tracing the raster. If a
-vector is wanted, ask the company for theirs.
+**It needs no dark-mode variant, and gets no filter.** The artwork is one flat
+ink — `#8b8b8b` — on full transparency, with the symbol knocked out rather than
+painted. That mid grey measures 3.21:1 on the light footer and 5.13:1 on the
+dark one, sitting just under the copyright line in both, which is the right
+relationship for a credit. See the note in `global.css` for why the invert that
+was planned would have made it worse in both directions.
 
-The artwork is dark on light. On a dark footer `global.css` inverts it, which is
-a compromise — it flips the symbol's tonality as well as the type's. A supplied
-light variant would beat that; drop it in as `tejarat-shayan-light.png` and swap
-the CSS filter for a `<picture>`.
+**188 × 69 is small for a brand asset.** It is rendered at 24px tall, which is
+the largest size that stays sharp on a 3× phone (69 ÷ 3 = 23). A larger export —
+or a vector — would let the footer carry it at a more natural size. Ask before
+scaling this one up.
 
 ## Kudora
 

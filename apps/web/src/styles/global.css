@@ -600,38 +600,32 @@ html[lang='fa'] .message-body {
   --k-board-3: #1a1e25;
 }
 
-/* ── The company lockup in dark mode ────────────────────────────────────────
+/* ── The company lockup needs no dark-mode treatment ────────────────────────
  *
- * The supplied artwork is dark grey on light, which on a dark footer is a
- * rectangle of almost nothing. There is one file, so the fix is a filter
- * rather than a second asset.
+ * There is deliberately no filter here, and that is worth writing down because
+ * a filter was planned and then measured away.
  *
- * `invert(1)` alone leaves the type a mid grey that sits below the footer's
- * own text contrast; the brightness lift puts it back level with the copyright
- * line beside it. Both numbers are for THIS artwork — a lockup with different
- * tonality would want different ones, and this is the file to adjust, not the
- * component.
+ * The supplied artwork is ONE flat ink, #8b8b8b, on full transparency, with the
+ * symbol knocked out rather than painted. It looked like dark-grey-on-white
+ * only because it was being viewed on a white page — what is actually on the
+ * white page is the transparency.
  *
- * A filter is honestly a compromise: it flips the tonality of the symbol as
- * well as the type, so the mark reads dark-on-light where the original is
- * light-on-dark. A light variant from the brand owner would beat it, and
- * dropping `tejarat-shayan-light.png` in beside this is the upgrade path.
+ * A mid grey lands on both grounds:
  *
- * Written three times deliberately — bare `:root` is light, the media query
- * covers the "system" default that stamps no attribute, and the explicit
- * `[data-theme]` selectors let the in-app toggle win in both directions. Two
- * of the three would leave one of the theme's states looking wrong.
+ *      ground            logo      footer text beside it
+ *      light  #faf8f5    3.21:1    5.00:1
+ *      dark   #161a1f    5.13:1    6.05:1
+ *
+ * In both themes it sits just under the copyright line it accompanies, which
+ * is the correct relationship for a credit — present, not competing. WCAG
+ * 1.4.3 exempts logotypes from the text minimum, so 3.21:1 is not a failure.
+ *
+ * Inverting would have made it worse in both directions: `invert(1)` alone
+ * yields #747474, DARKER than the original on a dark ground, and the
+ * brightness lift that fixes that overshoots to #b9b9b9 at 8.91:1 — brighter
+ * than every word around it, a footer credit shouting.
+ *
+ * If a future lockup arrives with real tonality, it belongs in a `<picture>`
+ * with a light variant, not a filter. Recolouring a trademark by machine is
+ * the same mistake as redrawing one by eye.
  */
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme='light']) .company-lockup {
-    filter: invert(1) brightness(1.6);
-  }
-}
-
-[data-theme='dark'] .company-lockup {
-  filter: invert(1) brightness(1.6);
-}
-
-[data-theme='light'] .company-lockup {
-  filter: none;
-}

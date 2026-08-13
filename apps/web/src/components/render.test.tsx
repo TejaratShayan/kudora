@@ -208,9 +208,15 @@ describe('renders without a DOM', () => {
      * text) would make the company anonymous here.
      */
     expect(html).toContain('alt="تجارت شایان"');
-    // global.css inverts on this class; renaming it would silently leave a
-    // dark-grey lockup on a dark footer, which looks like nothing at all.
-    expect(html).toContain('company-lockup');
+
+    /*
+     * Intrinsic dimensions, so the footer does not reflow as the image
+     * decodes — and 24px rendered, which is the largest height the 69px source
+     * stays sharp at on a 3× screen. Both are easy to "tidy up" into something
+     * that looks the same on a desktop and soft on a phone.
+     */
+    expect(html).toContain('width="188"');
+    expect(html).toContain('h-6');
   });
 
   it('the diff keeps a field that appears on only one side', () => {

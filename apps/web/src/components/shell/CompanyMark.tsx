@@ -10,7 +10,7 @@ import { useState } from 'react';
  * is the whole problem with approximating a trademark: it either matches
  * exactly or it is a different logo wearing the company's name.
  *
- * So the lockup is an ASSET at `/brand/tejarat-shayan.png`, and it is the WHOLE
+ * So the lockup is an ASSET at `/brand/tejarat-shayan-logo.png`, and it is the WHOLE
  * lockup — the symbol and both lines of Persian type, exactly as the company
  * supplied it. That is why this is one image rather than a symbol with the name
  * set beside it in Vazirmatn: the type in the artwork is part of the mark, and
@@ -42,14 +42,26 @@ export function CompanyLockup({ className }: { className?: string }) {
 
   return (
     <img
-      src="/brand/tejarat-shayan.png"
+      src="/brand/tejarat-shayan-logo.png"
       alt="تجارت شایان"
+      /*
+       * Intrinsic size declared so the footer does not reflow when the image
+       * decodes, and so the browser can pick the right layer.
+       */
+      width={188}
+      height={69}
       /*
        * Height-constrained, width automatic: the lockup is wide and its exact
        * ratio belongs to the artwork, not to this component. Fixing both would
        * squash whichever dimension guessed wrong.
+       *
+       * `h-6` — 24px — is not a taste call, it is the arithmetic. The source is
+       * 69px tall, so a 3× phone has 69 device pixels to fill 3 × the CSS
+       * height: 24 needs 72 and is a hair soft, 32 would need 96 and is
+       * visibly soft. Rendering a logo larger than its raster can carry is how
+       * a company mark ends up looking cheaper on the newest hardware.
        */
-      className={`company-lockup h-8 w-auto shrink-0 ${className ?? ''}`}
+      className={`company-lockup h-6 w-auto shrink-0 ${className ?? ''}`}
       onError={() => setMissing(true)}
     />
   );
