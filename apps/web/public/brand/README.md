@@ -1,6 +1,31 @@
 # Brand assets
 
-The Kudora icon pack, as supplied.
+Two brands live here and they are not the same thing. **Kudora** is the product;
+**Tejarat Shayan** is the company that owns it. The Kudora mark identifies the
+app — header, favicon, install prompt. The company lockup appears once, in the
+footer, beside the copyright line.
+
+## Tejarat Shayan
+
+| File | Use |
+|---|---|
+| `tejarat-shayan.png` | the complete lockup — symbol plus both lines of Persian type, as supplied by the company. Rendered by `CompanyMark.tsx` in the footer of every page and of the sign-in screen. |
+
+**Not present yet.** Until it is, the footer falls back to the company name set
+in Vazirmatn, which is correct-if-plain; a traced approximation of the symbol
+would not be, and an earlier attempt at one was rejected by the brand owner.
+
+Do not redraw it, and do not export an SVG by auto-tracing the raster. If a
+vector is wanted, ask the company for theirs.
+
+The artwork is dark on light. On a dark footer `global.css` inverts it, which is
+a compromise — it flips the symbol's tonality as well as the type's. A supplied
+light variant would beat that; drop it in as `tejarat-shayan-light.png` and swap
+the CSS filter for a `<picture>`.
+
+## Kudora
+
+The icon pack, as supplied.
 
 | File | Use |
 |---|---|

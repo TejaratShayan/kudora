@@ -37,6 +37,7 @@ import { Button } from '@/components/primitives/Button';
 import { EmptyState } from '@/components/primitives/EmptyState';
 import { TagChip } from '@/components/primitives/TagChip';
 import { BalanceCard } from '@/components/shell/BalanceCard';
+import { CompanyLockup } from '@/components/shell/CompanyMark';
 import { LogRow, diff } from '@/routes/changelog/ChangeLogPage';
 import type { AuditRow } from '@/data/types';
 import { NotesDirection, LedgerDirection, BoardDirection } from '@/components/feed/directions';
@@ -197,6 +198,19 @@ describe('renders without a DOM', () => {
     const html = renderToStaticMarkup(<LogRow row={row} expanded={false} onToggle={() => undefined} />);
     expect(html).toContain('بدون حساب واردشده');
     expect(html).toContain('تلاش ناموفق برای ورود');
+  });
+
+  it('the company lockup names the company, and carries its dark-mode hook', () => {
+    const html = renderToStaticMarkup(<CompanyLockup />);
+    /*
+     * The type is baked into the artwork, so `alt` is the only thing a screen
+     * reader gets — an empty one (correct for a decorative image beside live
+     * text) would make the company anonymous here.
+     */
+    expect(html).toContain('alt="تجارت شایان"');
+    // global.css inverts on this class; renaming it would silently leave a
+    // dark-grey lockup on a dark footer, which looks like nothing at all.
+    expect(html).toContain('company-lockup');
   });
 
   it('the diff keeps a field that appears on only one side', () => {

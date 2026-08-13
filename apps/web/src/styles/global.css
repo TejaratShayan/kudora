@@ -599,3 +599,39 @@ html[lang='fa'] .message-body {
   --k-board-2: #15191e;
   --k-board-3: #1a1e25;
 }
+
+/* ── The company lockup in dark mode ────────────────────────────────────────
+ *
+ * The supplied artwork is dark grey on light, which on a dark footer is a
+ * rectangle of almost nothing. There is one file, so the fix is a filter
+ * rather than a second asset.
+ *
+ * `invert(1)` alone leaves the type a mid grey that sits below the footer's
+ * own text contrast; the brightness lift puts it back level with the copyright
+ * line beside it. Both numbers are for THIS artwork — a lockup with different
+ * tonality would want different ones, and this is the file to adjust, not the
+ * component.
+ *
+ * A filter is honestly a compromise: it flips the tonality of the symbol as
+ * well as the type, so the mark reads dark-on-light where the original is
+ * light-on-dark. A light variant from the brand owner would beat it, and
+ * dropping `tejarat-shayan-light.png` in beside this is the upgrade path.
+ *
+ * Written three times deliberately — bare `:root` is light, the media query
+ * covers the "system" default that stamps no attribute, and the explicit
+ * `[data-theme]` selectors let the in-app toggle win in both directions. Two
+ * of the three would leave one of the theme's states looking wrong.
+ */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) .company-lockup {
+    filter: invert(1) brightness(1.6);
+  }
+}
+
+[data-theme='dark'] .company-lockup {
+  filter: invert(1) brightness(1.6);
+}
+
+[data-theme='light'] .company-lockup {
+  filter: none;
+}

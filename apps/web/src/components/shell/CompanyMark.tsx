@@ -3,55 +3,68 @@ import { useState } from 'react';
 /**
  * The Tejarat Shayan lockup.
  *
- * ── There is no drawn mark here, on purpose ──────────────────────────────────
+ * ── Nothing here is drawn by hand ────────────────────────────────────────────
  *
- * A first version of this file traced the symbol by eye from a small raster.
- * It was wrong, and it was the kind of wrong a brand owner spots instantly —
- * which is the whole problem with approximating a trademark: it either matches
- * exactly or it is a different logo wearing the company's name. Guessing again
- * with better intentions would only produce a second wrong mark.
+ * A first version of this file traced the symbol by eye from a small raster. It
+ * was wrong, and it was the kind of wrong a brand owner spots instantly — which
+ * is the whole problem with approximating a trademark: it either matches
+ * exactly or it is a different logo wearing the company's name.
  *
- * So the symbol is an ASSET, loaded from `/brand/tejarat-shayan.svg`. Drop the
- * official file there and it appears everywhere this component is used. Until
- * then the wordmark renders alone: a company name set in the company's own
- * language is correct with no artwork at all, whereas an invented symbol is
- * incorrect the moment it is drawn.
+ * So the lockup is an ASSET at `/brand/tejarat-shayan.png`, and it is the WHOLE
+ * lockup — the symbol and both lines of Persian type, exactly as the company
+ * supplied it. That is why this is one image rather than a symbol with the name
+ * set beside it in Vazirmatn: the type in the artwork is part of the mark, and
+ * pairing it with a second, live rendering of the same words would print the
+ * company's name twice in two different faces.
  *
- * `onError` rather than a build-time check, because the file is served from
- * `public/` — Vite does not know whether it exists, and a broken-image icon in
- * the footer of every page is worse than no image.
+ * ── What the name costs, and how it is paid back ─────────────────────────────
+ *
+ * Baking type into a raster loses what live text gives you for free: selection,
+ * scaling with the reader's settings, and a screen reader. The first two are
+ * accepted — a footer logo is not read at 200% or copied — and the third is
+ * bought back with a real `alt`, which is why it carries the company name in
+ * Persian rather than the empty string a decorative image would use.
+ *
+ * ── The fallback is the old behaviour, kept ──────────────────────────────────
+ *
+ * `public/` is not known to Vite, so whether the file exists is a runtime fact.
+ * If it 404s, the wordmark renders as text — a company name set in the
+ * company's own language is correct with no artwork at all, and a broken-image
+ * icon in the footer of every page is not.
  */
-export function CompanyMark({ size = 34 }: { size?: number }) {
+export function CompanyLockup({ className }: { className?: string }) {
   const [missing, setMissing] = useState(false);
-  if (missing) return null;
+
+  // Spread rather than passing `undefined`: the repo builds with
+  // `exactOptionalPropertyTypes`, under which an absent prop and one set to
+  // undefined are different types.
+  if (missing) return <CompanyWordmark {...(className === undefined ? {} : { className })} />;
 
   return (
     <img
-      src="/brand/tejarat-shayan.svg"
-      width={size}
-      height={size}
-      alt=""
-      /* Decorative: the wordmark beside it carries the name as real text, so a
-         screen reader announcing the logo too would just say it twice. */
-      aria-hidden="true"
-      className="shrink-0"
+      src="/brand/tejarat-shayan.png"
+      alt="تجارت شایان"
+      /*
+       * Height-constrained, width automatic: the lockup is wide and its exact
+       * ratio belongs to the artwork, not to this component. Fixing both would
+       * squash whichever dimension guessed wrong.
+       */
+      className={`company-lockup h-8 w-auto shrink-0 ${className ?? ''}`}
       onError={() => setMissing(true)}
     />
   );
 }
 
 /**
- * Mark plus name, as it appears in the footer.
+ * The text-only rendering, used when the artwork is absent.
  *
- * The wordmark is TEXT, not paths. It is Persian, the app already ships
- * Vazirmatn, and text scales with the reader's settings, can be selected, and
- * is legible to a screen reader. Outlining type is what makes a logo invisible
- * to everything except eyes.
+ * Kept as a named export as well: a place that needs the name in the page's own
+ * type rather than as a picture — a print stylesheet, a plain-text header —
+ * should use this rather than reaching for the image and hiding it.
  */
-export function CompanyLockup({ className }: { className?: string }) {
+export function CompanyWordmark({ className }: { className?: string }) {
   return (
     <span className={`inline-flex items-center gap-2.5 ${className ?? ''}`}>
-      <CompanyMark />
       <span className="leading-tight">
         <span className="block text-base font-bold text-muted">تجارت شایان</span>
         <span className="block text-2xs text-muted-3">سامانهٔ کسب‌وکار فناوری</span>
