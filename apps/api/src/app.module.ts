@@ -78,10 +78,20 @@ import { VendorsModule } from './vendors/vendors.module.js';
             ],
             censor: '[redacted]',
           },
-          // Health probes fire every few seconds and drown everything else.
+          /*
+           * Health probes fire every few seconds and drown everything else.
+           *
+           * The path is `/v1/health`, NOT `/health`. `setGlobalPrefix` excludes
+           * these two routes from the `api` prefix but URI versioning still
+           * applies, so the version segment stays — which Nest's own route log
+           * does not show, because it prints the path before versioning is
+           * applied. Matched against the wrong string this filter silently did
+           * nothing, and three probes per pod every five to twenty seconds were
+           * logged forever.
+           */
           autoLogging: {
             ignore: (req: IncomingMessage) =>
-              req.url === '/health' || req.url === '/health/live',
+              req.url === '/v1/health' || req.url === '/v1/health/live',
           },
           // Spread rather than assigning `undefined`: the repo builds with
           // `exactOptionalPropertyTypes: true`, under which an optional property

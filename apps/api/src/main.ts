@@ -126,6 +126,20 @@ async function bootstrap(): Promise<void> {
   // severing both.
   app.enableShutdownHooks();
 
+  /**
+   * The OpenAPI document, and where it is NOT served.
+   *
+   * `/api/docs` answers 200 to anybody who asks — no token, no role — and what
+   * it returns is a complete map of the API: every admin route, every payout
+   * endpoint, every field of every payload. That is exactly what it is for
+   * during development and exactly what should not be on the public internet
+   * with the rest of the app.
+   *
+   * `SWAGGER_ENABLED` defaults to on outside production and off in it, so the
+   * useful case needs no configuration and the risky one needs a deliberate
+   * decision. Somebody who wants it in production (an internal-only ingress,
+   * say) can set the flag; the boot line then says so out loud.
+   */
   const swagger = new DocumentBuilder()
     .setTitle('Kudora API')
     .setDescription(
@@ -153,10 +167,12 @@ async function bootstrap(): Promise<void> {
   // mutable SchemaObject. Nothing mutates it, so the cast is safe.
   document.components.schemas.ErrorEnvelope = ERROR_ENVELOPE_SCHEMA as never;
 
-  SwaggerModule.setup(`${GLOBAL_PREFIX}/docs`, app, document, {
-    swaggerOptions: { persistAuthorization: true },
-    jsonDocumentUrl: `${GLOBAL_PREFIX}/docs.json`,
-  });
+  if (config.http.swaggerEnabled) {
+    SwaggerModule.setup(`${GLOBAL_PREFIX}/docs`, app, document, {
+      swaggerOptions: { persistAuthorization: true },
+      jsonDocumentUrl: `${GLOBAL_PREFIX}/docs.json`,
+    });
+  }
 
   await app.listen(config.http.port);
 
@@ -176,7 +192,12 @@ async function bootstrap(): Promise<void> {
   logger.log(
     `Kudora API listening on port ${boundPort} (${config.http.nodeEnv}), public URL ${config.http.apiUrl}`,
   );
-  logger.log(`OpenAPI at ${config.http.apiUrl}/${GLOBAL_PREFIX}/docs`);
+  if (config.http.swaggerEnabled) {
+    logger.log(`OpenAPI at ${config.http.apiUrl}/${GLOBAL_PREFIX}/docs`);
+    if (config.isProduction) {
+      logger.warn('SWAGGER_ENABLED is ON in production — /api/docs maps the whole API to anybody who asks');
+    }
+  }
   if (config.auth.devAuthBypass) {
     logger.warn('DEV_AUTH_BYPASS is ON — POST /api/v1/auth/dev-login signs in with no password');
   }

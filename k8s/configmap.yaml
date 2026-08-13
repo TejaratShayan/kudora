@@ -30,6 +30,12 @@ data:
   # NODE_ENV=production, but it is listed here so its absence is visible.
   DEV_AUTH_BYPASS: "false"
 
+  # /api/docs needs no credentials and returns a complete map of every admin and
+  # payout route. Off here explicitly rather than by NODE_ENV default, for the
+  # same reason as the line above: the safe value should be readable, not
+  # inferred.
+  SWAGGER_ENABLED: "false"
+
   # Directory. The bind identity and password are in the Secret, never here.
   LDAP_URL: "ldaps://PDC.tejaratshayan.com:636"
   LDAP_TLS_REJECT_UNAUTHORIZED: "true"

@@ -264,7 +264,15 @@ export class TokenService {
     return result.count;
   }
 
-  /** Every session for a user — used when an account is disabled by the sync. */
+  /**
+   * Every session for a user — used when an administrator suspends an account.
+   *
+   * The directory sync deactivates leavers in the same breath as it revokes
+   * their tokens, inside one transaction (see `UserProvisioningService.
+   * deactivate`), so it does not come through here. The comment on this method
+   * used to claim otherwise, which is how a method with no callers reads as
+   * covered.
+   */
   async revokeAllForUser(userId: string): Promise<number> {
     const result = await this.prisma.db.refreshToken.updateMany({
       where: { userId, revokedAt: null },

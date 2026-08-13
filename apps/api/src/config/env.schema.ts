@@ -96,6 +96,19 @@ export const envSchema = z.object({
   WEB_URL: z.url(),
   CORS_ORIGINS: corsOrigins,
   LOG_LEVEL: z.enum(['trace', 'debug', 'info', 'warn', 'error', 'fatal', 'silent']).default('info'),
+  /**
+   * Whether to serve `/api/docs`.
+   *
+   * Genuinely tri-state, which is why it has no `bool()` default: unset means
+   * "follow NODE_ENV" (on in development, off in production), and an explicit
+   * `true` or `false` overrides that either way. A plain boolean default could
+   * not express "the deployment has not said", and the safe production value is
+   * the opposite of the useful development one.
+   */
+  SWAGGER_ENABLED: z
+    .enum(['true', 'false', '1', '0'])
+    .optional()
+    .transform((v) => (v === undefined ? undefined : v === 'true' || v === '1')),
 
   // ── Company / locale ───────────────────────────────────────────────────────
   // Postgres runs in UTC on purpose. This zone is a business-rule and presentation

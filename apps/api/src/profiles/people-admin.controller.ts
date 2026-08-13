@@ -38,6 +38,7 @@ import {
   UpdatePersonDatesDto,
 } from '../contracts/people.contracts.js';
 import { PrincipalService } from '../auth/principal.service.js';
+import { TokenService } from '../auth/token.service.js';
 import type { Principal } from '../auth/principal.service.js';
 
 /** Midday UTC, so no timezone can shift a date-only value onto the previous day. */
@@ -217,6 +218,7 @@ export class UserSuspensionController {
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
     private readonly principals: PrincipalService,
+    private readonly tokens: TokenService,
   ) {}
 
   @Roles('SUPER_ADMIN')
@@ -266,12 +268,26 @@ export class UserSuspensionController {
      */
     await this.principals.invalidate(id);
 
+    /*
+     * And revoke the refresh tokens, which is what the directory sync already
+     * does when it deactivates a leaver.
+     *
+     * Belt and braces: `principals.load` runs on the refresh path too, so a
+     * suspended account could not have refreshed its way to a new access token
+     * anyway. But that leaves "this person has no sessions" true only because
+     * one check happens to sit in the right place, and the rows say otherwise.
+     * Revoking makes the database agree with the decision, so a future change
+     * to the refresh path cannot quietly reopen a door an administrator
+     * believes they closed.
+     */
+    const revoked = await this.tokens.revokeAllForUser(id);
+
     await this.audit.record({
       action: AUDIT_ACTIONS.userSuspended,
       entityType: 'User',
       entityId: id,
       actorId: principal.user.id,
-      after: { reason: body.reason },
+      after: { reason: body.reason, sessionsRevoked: revoked },
       fingerprint: fingerprintOf(request),
     });
 

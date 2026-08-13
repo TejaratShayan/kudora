@@ -4,6 +4,7 @@ import { AuditService } from '../../src/audit/audit.service.js';
 import { PeopleController } from '../../src/directory/people.controller.js';
 import { PrincipalService } from '../../src/auth/principal.service.js';
 import { RoleResolverService } from '../../src/auth/role-resolver.service.js';
+import { TokenService } from '../../src/auth/token.service.js';
 import { UserSuspensionController } from '../../src/profiles/people-admin.controller.js';
 import { makeUser, prisma } from '../setup/db.js';
 import type { PrismaService } from '../../src/prisma/prisma.service.js';
@@ -35,11 +36,25 @@ function services() {
     prismaService,
     new RoleResolverService(prismaService),
   );
+  const tokens = new TokenService(testConfig(), prismaService);
   return {
-    suspension: new UserSuspensionController(prismaService, audit, principals),
+    suspension: new UserSuspensionController(prismaService, audit, principals, tokens),
     people: new PeopleController(prismaService),
     principals,
+    tokens,
   };
+}
+
+/** Only the two secrets and the TTLs TokenService reads at construction. */
+function testConfig() {
+  return {
+    auth: {
+      accessSecret: 'a'.repeat(48),
+      refreshSecret: 'r'.repeat(48),
+      accessTtlMs: 15 * 60_000,
+      refreshTtlMs: 7 * 24 * 60 * 60_000,
+    },
+  } as unknown as ConstructorParameters<typeof TokenService>[0];
 }
 
 describe('suspending an account', () => {
@@ -97,6 +112,24 @@ describe('suspending an account', () => {
     // read; this is the only thing standing between a suspension and a working
     // session.
     await expect(principals.load(person.id)).rejects.toThrow(/deactivated/i);
+  });
+
+  it('REVOKES THE REFRESH TOKENS, NOT JUST THE CACHED PRINCIPAL', async () => {
+    const { suspension, tokens } = services();
+    const person = await makeUser({ displayName: 'Two Devices' });
+    const admin = await makeUser({ roles: ['SUPER_ADMIN'] });
+
+    // A laptop and a phone: two families, both live.
+    const laptop = await tokens.issueRefreshToken({ userId: person.id });
+    const phone = await tokens.issueRefreshToken({ userId: person.id });
+
+    await suspension.suspend(person.id, { reason: 'Credentials shared' }, asPrincipal(admin.id), request);
+
+    // The refresh path re-loads the principal and would have refused anyway;
+    // this asserts the rows agree, so a future change there cannot reopen a
+    // door the administrator believes is shut.
+    expect((await tokens.findRefreshToken(laptop.token))?.revokedAt).not.toBeNull();
+    expect((await tokens.findRefreshToken(phone.token))?.revokedAt).not.toBeNull();
   });
 
   it('REFUSES TO SUSPEND WITHOUT A REASON, AT THE DATABASE', async () => {

@@ -51,6 +51,13 @@ export class AppConfigService {
       corsOrigins: this.env.CORS_ORIGINS,
       logLevel: this.env.LOG_LEVEL,
       nodeEnv: this.env.NODE_ENV,
+      /**
+       * Unset means "on everywhere except production". The document is a
+       * complete map of every admin and payout route, served to anybody who
+       * asks; turning it on in production has to be somebody's decision rather
+       * than the default that came with the framework.
+       */
+      swaggerEnabled: this.env.SWAGGER_ENABLED ?? this.env.NODE_ENV !== 'production',
     } as const;
   }
 

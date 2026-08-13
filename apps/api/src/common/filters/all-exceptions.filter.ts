@@ -105,6 +105,20 @@ export class AllExceptionsFilter implements ExceptionFilter {
         { err: exception, requestId, path: request.url, method: request.method },
         'Unhandled exception',
       );
+      /*
+       * And whatever it said, the client is told nothing.
+       *
+       * The branches above copy `message` off any HttpException, which is right
+       * for the 4xx ones — those messages are written for the person who made
+       * the request. A 5xx message is written for us: a driver error, a pool
+       * timeout, a connection string. Rule 1 at the top of this file survives
+       * only if it is enforced HERE rather than trusted at every throw site,
+       * including the ones in the framework and its dependencies.
+       *
+       * `details` goes too, for the same reason.
+       */
+      message = 'Something went wrong.';
+      details = undefined;
     } else {
       this.logger.debug({ code, requestId, path: request.url, status }, 'Request rejected');
     }
