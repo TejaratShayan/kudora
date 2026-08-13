@@ -47,7 +47,7 @@
   --color-disabled: #f6f2ec;
   --color-placeholder: #f3ece2;
   --color-sunken: #e7e0d6;
-  --color-focus: #2f8f6b;
+  --color-focus: #7b78c4;
   --shadow-focus: 0 0 0 3px rgba(47, 143, 107, 0.12);
 
   /* Shadows. A paper design: the hairline does the work, these finish the job. */
@@ -201,7 +201,7 @@
     --shadow-frame: 0 10px 34px rgba(0, 0, 0, 0.6);
     --shadow-sheet: 0 16px 48px rgba(0, 0, 0, 0.68);
     --shadow-toast: 0 8px 26px rgba(0, 0, 0, 0.7);
-    --color-focus: #4fd39f;
+    --color-focus: #a5a2e8;
     --shadow-focus: 0 0 0 3px rgba(79, 211, 159, 0.24);
     --k-tag-ownership-bg: #2a2317;
     --k-tag-ownership-fg: #e0b45f;
@@ -273,7 +273,7 @@
   --shadow-frame: 0 10px 34px rgba(0, 0, 0, 0.6);
   --shadow-sheet: 0 16px 48px rgba(0, 0, 0, 0.68);
   --shadow-toast: 0 8px 26px rgba(0, 0, 0, 0.7);
-  --color-focus: #4fd39f;
+  --color-focus: #a5a2e8;
   --shadow-focus: 0 0 0 3px rgba(79, 211, 159, 0.24);
   --k-tag-ownership-bg: #2a2317;
   --k-tag-ownership-fg: #e0b45f;

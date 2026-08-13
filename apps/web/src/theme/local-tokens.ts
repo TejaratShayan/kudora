@@ -16,7 +16,16 @@
 import {
   darkAvatarTints,
   darkPalette,
-  darkTagPalette, palette, tagPalette, avatarTints } from '@kudora/shared';
+  darkTagPalette, palette, tagPalette, avatarTints }
+/*
+ * From the SOURCE, like generate-theme.ts and for the same reason: this file is
+ * an input to the theme generator, and the package name resolves to compiled
+ * output under Node. Importing it that way makes the generated stylesheet
+ * depend on whether the shared package happened to be rebuilt first — which is
+ * how the focus ring shipped in the previous accent colour while every other
+ * token had already changed.
+ */
+  from '../../../../packages/shared/src/index.js';
 
 /**
  * Shadows.
