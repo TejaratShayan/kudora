@@ -38,12 +38,20 @@ export class EnvValidationError extends Error {
   }
 }
 
-function formatIssues(error: z.ZodError): string[] {
+/**
+ * `source` is the environment that was actually validated, not `process.env`.
+ *
+ * They are the same thing in the running server and differ everywhere else —
+ * and when they differ, reading `process.env` here annotates a variable as
+ * "[not set]" based on an environment nobody validated. A report that describes
+ * a different environment than the one that failed is worse than one that
+ * says less.
+ */
+function formatIssues(error: z.ZodError, source: NodeJS.ProcessEnv): string[] {
   return error.issues
     .map((issue) => {
       const key = issue.path.join('.') || '(root)';
-      const present = process.env[key] !== undefined;
-      const hint = present ? '' : '  [not set]';
+      const hint = source[key] === undefined ? '  [not set]' : '';
       return `  ${key}: ${issue.message}${hint}`;
     })
     .sort();
@@ -62,23 +70,44 @@ export interface LoadEnvOptions {
  * deployment into a dozen restart cycles.
  */
 export function loadEnv(options: LoadEnvOptions = {}): Env {
+  /**
+   * Whether a .env file was actually found, which decides how the failure
+   * report tells you to fix it.
+   *
+   * There is no .env in a container and there must not be — configuration
+   * arrives as environment variables from a ConfigMap and a Secret. The report
+   * used to end with "Fix the values above in .env" unconditionally, so the
+   * first thing anybody saw when a Secret key was missing was an instruction to
+   * edit a file that does not exist in the image. That is a wrong turn taken
+   * during a failed deployment, which is the worst time to take one.
+   */
+  let usingDotenv = false;
+
   if (!options.skipDotenv) {
     const root = findRepoRoot();
     const envPath = join(root, '.env');
     if (existsSync(envPath)) {
       loadDotenv({ path: envPath, quiet: true });
+      usingDotenv = true;
     }
   }
 
-  const parsed = envSchema.safeParse(options.source ?? process.env);
+  const source = options.source ?? process.env;
+  const parsed = envSchema.safeParse(source);
 
   if (!parsed.success) {
     const lines = [
       'Kudora API refused to start: the environment is invalid.',
       '',
-      ...formatIssues(parsed.error),
+      ...formatIssues(parsed.error, source),
       '',
-      'Fix the values above in .env (see .env.example for the annotated template).',
+      ...(usingDotenv
+        ? ['Fix the values above in .env (see .env.example for the annotated template).']
+        : [
+            'No .env file was found, so these come from the environment itself.',
+            'In Kubernetes they are the kudora-config ConfigMap and the kudora-secrets',
+            'Secret — see k8s/configmap.yaml and k8s/secret.example.yaml for which is which.',
+          ]),
     ];
     throw new EnvValidationError(lines.join('\n'));
   }
