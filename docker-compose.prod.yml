@@ -1,0 +1,147 @@
+# The three production images, wired together the way the cluster wires them.
+#
+# ── What this is for ─────────────────────────────────────────────────────────
+#
+# Every component of this system has been proven alone. The SEAMS have not: no
+# request has ever travelled browser → nginx → API → Postgres, and a seam is
+# where the last several bugs lived. The `proxy_pass` that dropped the `/api`
+# prefix would have 404'd every call in the cluster while both pods reported
+# healthy, and it was caught by reading rather than by running.
+#
+# So this runs the real images — not `pnpm dev`, not a bind mount of `src/`.
+# `kudora-api:test`, `kudora-migrate:test` and `kudora-web:test` exactly as
+# built, in the same order the release runs them.
+#
+# ── Three things it deliberately copies from k8s ─────────────────────────────
+#
+#   1. The API service is named `kudora-api`, because apps/web/nginx.conf names
+#      that host. A different name here would test a configuration the cluster
+#      does not have.
+#   2. ONE port is published, and it is nginx's. The API is not reachable from
+#      the host, exactly as the API Service is not reachable from outside the
+#      cluster — so anything that works here works through the proxy.
+#   3. Migrations run as their own unit that must exit 0 before the API starts,
+#      rather than as an init container or an API entrypoint step.
+#
+# ── And one thing it cannot ──────────────────────────────────────────────────
+#
+# LDAP_URL points at the real domain controller. Sign-in therefore works only on
+# a machine that can reach it; everywhere else the API still boots, serves, and
+# answers 401 — which is what this harness is testing. It is not a substitute
+# for signing in once against the real directory.
+#
+# Start it with `scripts/smoke.sh up`, which generates throwaway secrets in
+# memory. Do not write them to a file, and do not reuse them anywhere.
+
+name: kudora-smoke
+
+services:
+  postgres:
+    image: postgres:18.4-alpine
+    environment:
+      POSTGRES_USER: kudora
+      POSTGRES_PASSWORD: ${SMOKE_PG_PASSWORD:?run scripts/smoke.sh rather than compose directly}
+      POSTGRES_DB: kudora
+      # Same collation and clock as dev and CI. ORDER BY on displayName must not
+      # depend on the host locale, and the DATABASE runs in UTC — see the long
+      # note in docker-compose.yml about the +03:30 shift.
+      POSTGRES_INITDB_ARGS: '--locale-provider=icu --icu-locale=en-US --encoding=UTF8'
+      TZ: UTC
+      PGTZ: UTC
+    command: ['postgres', '-c', 'timezone=UTC', '-c', 'log_timezone=UTC']
+    volumes:
+      - smokedata:/var/lib/postgresql
+      # pg_trgm and unaccent, which the schema's indexes require.
+      - ./infra/postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U kudora -d kudora']
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 15s
+
+  # Runs once and exits. `service_completed_successfully` below is what makes
+  # this an ordering guarantee rather than a hope.
+  migrate:
+    image: kudora-migrate:test
+    depends_on:
+      postgres: { condition: service_healthy }
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: postgresql://kudora:${SMOKE_PG_PASSWORD}@postgres:5432/kudora?schema=public
+      # SHADOW_DATABASE_URL is deliberately ABSENT. `migrate deploy` never wants
+      # one, production never sets one, and its absence used to crash this image
+      # at config load — so leaving it out is part of the test.
+    restart: 'no'
+
+  kudora-api:
+    image: kudora-api:test
+    depends_on:
+      postgres: { condition: service_healthy }
+      migrate: { condition: service_completed_successfully }
+    environment:
+      NODE_ENV: production
+      API_PORT: '3000'
+      LOG_LEVEL: info
+      # Through nginx, on one origin — the same shape as the ingress.
+      API_URL: http://localhost:8080/api/v1
+      WEB_URL: http://localhost:8080
+      CORS_ORIGINS: http://localhost:8080
+      # `true` even over http, because browsers treat localhost as a secure
+      # context. NODE_ENV=production refuses to start otherwise, and that guard
+      # is one of the things being exercised.
+      COOKIE_SECURE: 'true'
+      COOKIE_DOMAIN: localhost
+      DATABASE_URL: postgresql://kudora:${SMOKE_PG_PASSWORD}@postgres:5432/kudora?schema=public
+      POSTGRES_USER: kudora
+      POSTGRES_PASSWORD: ${SMOKE_PG_PASSWORD}
+      POSTGRES_DB: kudora
+      JWT_ACCESS_SECRET: ${SMOKE_JWT_ACCESS_SECRET}
+      JWT_REFRESH_SECRET: ${SMOKE_JWT_REFRESH_SECRET}
+      CSRF_SECRET: ${SMOKE_CSRF_SECRET}
+      # The real directory. ldaps:// is required under NODE_ENV=production, and
+      # the CA bundle is mounted at the path the ConfigMap mounts it.
+      LDAP_URL: ldaps://PDC.tejaratshayan.com:636
+      LDAP_TLS_REJECT_UNAUTHORIZED: 'true'
+      LDAP_CA_BUNDLE: /etc/kudora/ca/tejaratshayan-ca-bundle.crt
+      LDAP_DOMAIN: tejaratshayan.com
+      LDAP_NETBIOS_DOMAIN: TEJARATSHAYAN
+      LDAP_BASE_DN: DC=tejaratshayan,DC=com
+      LDAP_USER_BASE_DN: DC=tejaratshayan,DC=com
+      LDAP_GROUP_BASE_DN: DC=tejaratshayan,DC=com
+      LDAP_BIND_DN: ${SMOKE_LDAP_BIND_DN:-smoke@tejaratshayan.com}
+      LDAP_BIND_PASSWORD: ${SMOKE_LDAP_BIND_PASSWORD:-unused-in-this-harness}
+      LDAP_SEARCH_FILTER: '(&(objectCategory=person)(objectClass=user)(sAMAccountName={{username}}))'
+      LDAP_SYNC_FILTER: '(&(objectCategory=person)(objectClass=user)(!(userAccountControl:1.2.840.113556.1.4.803:=2)))'
+      # Off, like the scaled API deployment. The worker is a separate replica.
+      JOBS_ENABLED: 'false'
+      # Off, like production — and asserted by scripts/smoke.sh.
+      SWAGGER_ENABLED: 'false'
+    volumes:
+      - ./infra/ldap/ca:/etc/kudora/ca:ro
+    healthcheck:
+      # /v1/health, not /health: setGlobalPrefix excludes the api prefix but URI
+      # versioning still applies. Same path the k8s readinessProbe uses.
+      test:
+        ['CMD', 'node', '-e', "fetch('http://127.0.0.1:3000/v1/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+
+  web:
+    # Overridable only as an escape hatch. On a machine that cannot complete the
+    # web image's from-scratch install, the nginx layer can still be tested by
+    # pairing THE SAME apps/web/nginx.conf with a host-built bundle — which
+    # exercises the proxy configuration, and not the image's build stage. If you
+    # are setting this, you are testing less than the default does.
+    image: ${SMOKE_WEB_IMAGE:-kudora-web:test}
+    depends_on:
+      kudora-api: { condition: service_healthy }
+    # THE ONLY PUBLISHED PORT. Everything the harness tests goes through nginx,
+    # because that is the only way anything reaches the API in the cluster.
+    ports:
+      - '8080:8080'
+
+volumes:
+  smokedata:
