@@ -25,8 +25,9 @@
  * compiled server does at boot.
  */
 import { execFileSync } from 'node:child_process';
-import { existsSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { builtinModules } from 'node:module';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
@@ -74,10 +75,85 @@ if (!existsSync(join(ROOT, 'packages/shared/dist/index.js'))) {
   );
 }
 
+/**
+ * Every package the SERVER imports is a production dependency.
+ *
+ * ── The bug this exists to prevent ───────────────────────────────────────────
+ *
+ * `dotenv` was a devDependency, and `src/config/load-env.ts` imported it at the
+ * top level — the first thing main.ts calls. Nothing noticed for months: in
+ * development and in every build stage the dev dependencies are installed, so it
+ * resolved. It only vanished in the production image, where the tree is
+ * installed with `--prod`, and the failure was the container exiting on its
+ * first line with ERR_MODULE_NOT_FOUND.
+ *
+ * The check above proves ONE package resolves and does it in a tree that still
+ * has dev dependencies, so it could never have seen this. This is the same
+ * question asked of the whole import graph: not "does it resolve here" but "is
+ * it declared in the place that survives a production install".
+ *
+ * Reads the compiled output rather than the source, because that is what ships —
+ * a `import type` erased by tsc is correctly absent here, and would be a false
+ * positive if the sources were scanned instead.
+ */
+const API = join(ROOT, 'apps/api');
+const DIST = join(API, 'dist/src');
+
+if (existsSync(DIST)) {
+  const manifest = JSON.parse(readFileSync(join(API, 'package.json'), 'utf8'));
+  const declared = new Set(Object.keys(manifest.dependencies ?? {}));
+  const dev = new Set(Object.keys(manifest.devDependencies ?? {}));
+  const builtin = new Set(builtinModules);
+
+  const files = [];
+  const walk = (dir) => {
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      const full = join(dir, entry.name);
+      if (entry.isDirectory()) walk(full);
+      else if (entry.name.endsWith('.js')) files.push(full);
+    }
+  };
+  walk(DIST);
+
+  /*
+   * Statement position, and `[^;]` rather than `[\s\S]` between the keyword and
+   * `from` — that is the part that matters. A lazy any-character walk crosses
+   * statement boundaries, and the first version of this check reported a package
+   * named "never existed": it started at a real `import` and wandered several
+   * hundred lines down into an OpenAPI description containing the words
+   * `from "never existed"`. No import statement holds a semicolon before its
+   * `from`, so this cannot leave the statement it started in.
+   */
+  const IMPORT = /^\s*(?:import\s[^;]*?from\s*|export\s[^;]*?from\s*|import\s*)['"]([^'"]+)['"]/gm;
+  const offenders = new Map();
+
+  for (const file of files) {
+    const source = readFileSync(file, 'utf8');
+    for (const [, spec] of source.matchAll(IMPORT)) {
+      if (spec.startsWith('.') || spec.startsWith('node:')) continue;
+      const pkg = spec.startsWith('@') ? spec.split('/').slice(0, 2).join('/') : spec.split('/')[0];
+      if (builtin.has(pkg) || declared.has(pkg) || offenders.has(pkg)) continue;
+      offenders.set(pkg, relative(API, file));
+    }
+  }
+
+  for (const [pkg, file] of offenders) {
+    failures.push(
+      `${pkg} is imported by the server but is not in apps/api "dependencies"\n` +
+        `      (${dev.has(pkg) ? 'it is a devDependency' : 'it is not declared at all'}, first seen in ${file}).\n` +
+        '      The production image installs with --prod, so this resolves everywhere\n' +
+        '      except where it matters.',
+    );
+  }
+}
+
 if (failures.length > 0) {
   console.error('\n✖ runtime check failed:\n');
   for (const failure of failures) console.error(`  - ${failure}`);
   process.exit(1);
 }
 
-console.log('✓ runtime check: the API resolves @kudora/shared as JavaScript, as production will');
+console.log(
+  '✓ runtime check: the API resolves @kudora/shared as JavaScript, and every\n' +
+    '  package the server imports is a production dependency',
+);

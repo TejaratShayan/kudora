@@ -1,11 +1,38 @@
 import { resolve } from 'node:path';
 import { config as loadEnv } from 'dotenv';
-import { defineConfig, env } from 'prisma/config';
+import { defineConfig } from 'prisma/config';
 
 // Prisma 7 no longer auto-loads .env — without this, every CLI command fails with
 // "Cannot resolve environment variable: DATABASE_URL". The monorepo keeps a single
-// .env at the repo root, two levels above this file.
+// .env at the repo root, two levels above this file. There is no .env in a
+// container image, and there must not be: this is a no-op there.
 loadEnv({ path: resolve(import.meta.dirname, '../../.env') });
+
+/**
+ * Read WITHOUT Prisma's `env()` helper, on purpose.
+ *
+ * `env()` throws the moment the variable is absent, and it does so while the
+ * config MODULE is loading — before Prisma has looked at which command was
+ * asked for. That made every CLI command require a database, including the two
+ * that touch none:
+ *
+ *   - `prisma generate` in the Docker build, which only reads the schema. There
+ *     is no .env in an image and there should not be, so the build died at
+ *     "Cannot resolve environment variable: DATABASE_URL" while generating a
+ *     client that never needed one.
+ *   - `prisma migrate deploy` in the migration image, which has DATABASE_URL
+ *     but no SHADOW_DATABASE_URL — a shadow database is a `migrate dev` concept
+ *     and is never set in production. That one would not have failed the build
+ *     at all; it would have failed the release, inside the migration Job.
+ *
+ * `datasource` is optional in Prisma's own types — "required for migration /
+ * introspection commands" — so leaving it out when there is no URL is the
+ * documented shape, not a trick. A migrate command run without one gets
+ * Prisma's own error about a missing datasource, which is the error belonging
+ * to the command that actually needs it.
+ */
+const databaseUrl = process.env.DATABASE_URL;
+const shadowDatabaseUrl = process.env.SHADOW_DATABASE_URL;
 
 /**
  * Prisma 7 moved datasource connection config out of schema.prisma.
@@ -16,9 +43,11 @@ loadEnv({ path: resolve(import.meta.dirname, '../../.env') });
  * API validates DATABASE_URL through the Zod env schema at boot (§9) rather than
  * letting Prisma read process.env behind our back.
  *
- * SHADOW_DATABASE_URL is required because several migrations are hand-written raw
- * SQL (generated tsvector column, CHECK constraints, REVOKE on LedgerEntry) and we
- * want `migrate dev` to diff them against a clean shadow database.
+ * SHADOW_DATABASE_URL matters to `migrate dev` ALONE, because several migrations
+ * are hand-written raw SQL (generated tsvector column, CHECK constraints, REVOKE
+ * on LedgerEntry) and we want them diffed against a clean shadow database. It is
+ * never set in production and `migrate deploy` never wants one — which is why it
+ * is optional above, and why the Zod env schema marks it optional too.
  */
 export default defineConfig({
   schema: 'prisma/schema.prisma',
@@ -40,8 +69,17 @@ export default defineConfig({
       CREATE EXTENSION IF NOT EXISTS unaccent;
     `,
   },
-  datasource: {
-    url: env('DATABASE_URL'),
-    shadowDatabaseUrl: env('SHADOW_DATABASE_URL'),
-  },
+  // Both keys are conditional and INDEPENDENTLY so: production has the first
+  // and never the second, and collapsing them into one check would put the
+  // migration image back where it started.
+  ...(databaseUrl === undefined || databaseUrl === ''
+    ? {}
+    : {
+        datasource: {
+          url: databaseUrl,
+          ...(shadowDatabaseUrl === undefined || shadowDatabaseUrl === ''
+            ? {}
+            : { shadowDatabaseUrl }),
+        },
+      }),
 });
