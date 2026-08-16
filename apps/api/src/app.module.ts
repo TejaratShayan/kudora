@@ -7,6 +7,7 @@
  * any of it.
  */
 import { randomUUID } from 'node:crypto';
+import { createRequire } from 'node:module';
 
 import { Module } from '@nestjs/common';
 import { APP_FILTER, APP_GUARD, APP_PIPE } from '@nestjs/core';
@@ -38,6 +39,23 @@ import { ModerationModule } from './moderation/moderation.module.js';
 import { SurveysModule } from './surveys/surveys.module.js';
 import { SettlementModule } from './settlement/settlement.module.js';
 import { VendorsModule } from './vendors/vendors.module.js';
+
+/**
+ * Whether the pretty log transport can be loaded at all.
+ *
+ * Resolved once, at module load, rather than asked at logger construction —
+ * pino resolves the target in a worker thread and reports failure as an opaque
+ * "unable to determine transport target", which is a poor way to learn that a
+ * devDependency is missing.
+ */
+const PRETTY_AVAILABLE = ((): boolean => {
+  try {
+    createRequire(import.meta.url).resolve('pino-pretty');
+    return true;
+  } catch {
+    return false;
+  }
+})();
 
 @Module({
   imports: [
@@ -98,7 +116,24 @@ import { VendorsModule } from './vendors/vendors.module.js';
           // set to undefined is NOT the same as an absent one, and pino's types
           // reject it. In production the key must simply not exist, so logs stay
           // machine-readable JSON with no pretty-printer in the hot path.
-          ...(config.isProduction
+          /*
+           * ...and only when `pino-pretty` is actually installed.
+           *
+           * It is a devDependency named as a TRANSPORT STRING rather than
+           * imported, so nothing static can see the reference — not tsc, not
+           * eslint, not the import scan in check-runtime.mjs. In the production
+           * image the package is absent, and the NODE_ENV check above is the
+           * only thing standing between that and pino throwing "unable to
+           * determine transport target for pino-pretty" during module
+           * construction, before a single line is logged.
+           *
+           * That made the production image impossible to run in any other mode
+           * — a debugging session, a staging namespace that forgot the
+           * variable — and the error names a package nobody put there on
+           * purpose. Pretty output is a developer convenience; its absence
+           * should mean JSON logs, not a container that will not start.
+           */
+          ...(config.isProduction || !PRETTY_AVAILABLE
             ? {}
             : {
                 transport: {
