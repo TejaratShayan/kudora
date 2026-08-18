@@ -15,7 +15,7 @@ variables:
 .node:
   image: $NODE_IMAGE
   before_script:
-    - npm install --global corepack@0.31.0
+#    - npm install --global corepack@0.31.0
     - mkdir -p "$CI_PROJECT_DIR/.bin"
     - corepack enable --install-directory "$CI_PROJECT_DIR/.bin"
     - export PATH="$CI_PROJECT_DIR/.bin:$PATH"
