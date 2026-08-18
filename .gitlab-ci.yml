@@ -121,7 +121,7 @@ before_script:
 build_api:
   extends: .build_app_template
   variables:
-    APP: api
+    APP: kudora-api
     DOCKER_FILE: apps/api/Dockerfile
   tags:
     - runner
@@ -129,7 +129,7 @@ build_api:
 build_web:
   extends: .build_app_template
   variables:
-    APP: web
+    APP: kudora-web
     DOCKER_FILE: apps/web/Dockerfile
   tags:
     - runner
