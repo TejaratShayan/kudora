@@ -35,8 +35,12 @@ variables:
 .node:
   image: $NODE_IMAGE
   before_script:
-    - corepack enable && corepack prepare pnpm@$PNPM_VERSION --activate
-    - pnpm config set store-dir $PNPM_STORE
+    - mkdir -p "$CI_PROJECT_DIR/.bin"
+    - corepack enable --install-directory "$CI_PROJECT_DIR/.bin"
+    - export PATH="$CI_PROJECT_DIR/.bin:$PATH"
+    - corepack prepare pnpm@$PNPM_VERSION --activate
+    - pnpm --version
+    - pnpm config set store-dir "$PNPM_STORE"
     - pnpm install --frozen-lockfile
   cache:
     # Keyed on the lockfile alone, so a source-only change reuses the store and
@@ -84,6 +88,7 @@ verify:
     # The Prisma client is generated into src/ and gitignored, so nothing —
     # not tsc, not vitest — works until this runs. The Dockerfile does the
     # same thing for the same reason.
+    - npm install pnpm
     - pnpm --filter @kudora/api exec prisma generate --schema=prisma/schema.prisma
 
     # BUILD BEFORE VERIFY, and not for speed.
