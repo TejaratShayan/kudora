@@ -122,18 +122,15 @@ build_api:
   extends: .build_app_template
   variables:
     APP: api
-    DOCKER_FILE: Dockerfile
+    DOCKER_FILE: apps/api/Dockerfile
   tags:
     - runner
-# build_ui was removed deliberately: the dashboard is embedded into the Go binary, so Dockerfile-ui
-# was a byte-for-byte copy of Dockerfile and the job pushed a second, identical API image. Commenting
-# the block out left its `tags:` behind, which gave build_api a duplicate `tags:` key — harmless only
-# because both held the same value.
-build_worker:
+
+build_web:
   extends: .build_app_template
   variables:
-    APP: worker
-    DOCKER_FILE: Dockerfile-worker
+    APP: web
+    DOCKER_FILE: apps/web/Dockerfile
   tags:
     - runner
 
