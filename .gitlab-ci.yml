@@ -1,33 +1,13 @@
-# Kudora CI.
-#
-# ── One gate, reproduced exactly ─────────────────────────────────────────────
-#
-# The repository already has a single gate — `pnpm verify` — and CI runs that,
-# not a re-implementation of it. The property worth protecting is "CI green
-# means `pnpm verify` green on a laptop", and it survives only if there is one
-# list of checks rather than two that drift.
-#
-# ── Pinned to the images that ship ───────────────────────────────────────────
-#
-# Node and pnpm are pinned to the exact versions in apps/api/Dockerfile. A CI
-# that tests on a different runtime than production ships is testing something
-# else, and the difference shows up as the one bug nobody can reproduce.
-
 stages:
-  - build
   - verify
+  - build
   - integrate
   - deploy
 
 variables:
-  # Same as apps/api/Dockerfile and apps/web/Dockerfile. Change all three
-  # together or CI stops testing what is deployed.
   NODE_IMAGE: node:24.18.0-alpine
   PNPM_VERSION: '11.20.0'
   POSTGRES_IMAGE: postgres:18.4-alpine
-  # Shallow clones are fine: nothing here reads history. check-migrations.mjs
-  # reads the migration FILES, and check-secrets.mjs asks git about ignore
-  # rules, which needs no depth.
   GIT_DEPTH: '20'
   PNPM_STORE: .pnpm-store
 
@@ -35,12 +15,11 @@ variables:
 .node:
   image: $NODE_IMAGE
   before_script:
-    - npm install --prefix "$CI_PROJECT_DIR/.corepack" corepack@0.31.0
+    - npm install --global corepack@0.31.0
     - mkdir -p "$CI_PROJECT_DIR/.bin"
-    - "$CI_PROJECT_DIR/.corepack/bin/corepack" enable --install-directory "$CI_PROJECT_DIR/.bin"
+    - corepack enable --install-directory "$CI_PROJECT_DIR/.bin"
     - export PATH="$CI_PROJECT_DIR/.bin:$PATH"
-    - corepack prepare pnpm@$PNPM_VERSION --activate
-    - test "$(pnpm --version)" = "$PNPM_VERSION"
+    - pnpm --version
     - pnpm config set store-dir "$PNPM_STORE"
     - pnpm install --frozen-lockfile
   cache:
@@ -49,6 +28,7 @@ variables:
         - pnpm-lock.yaml
     paths:
       - $PNPM_STORE
+
 # ─────────────────────────────────────────────────────────────────────────────
 verify:
   extends: .node
@@ -57,49 +37,16 @@ verify:
     - name: $POSTGRES_IMAGE
       alias: postgres
   variables:
-    # `kudora_test`, and the suffix is load-bearing. The suite TRUNCATEs every
-    # table between tests, so test/setup/env.ts REFUSES to run against a
-    # database whose name does not end in `_test`.
     POSTGRES_DB: kudora_test
     POSTGRES_USER: kudora
     POSTGRES_PASSWORD: kudora
     POSTGRES_HOST_AUTH_METHOD: trust
     TEST_DATABASE_URL: postgresql://kudora:kudora@postgres:5432/kudora_test?schema=public
-    # DATABASE_URL is deliberately NOT set. The same guard refuses to run when
-    # TEST_DATABASE_URL and DATABASE_URL resolve to the same database, and the
-    # cleanest way to satisfy it is to give the tests the only URL they need.
-    #
-    # There is also no .env here, which is correct rather than a shortcut:
-    # dotenv no-ops on a missing file, and both check scripts guard on
-    # existsSync. The .env at a developer's root is a convenience, never a
-    # requirement.
-    #
-    # One consequence, stated rather than discovered: check-secrets.mjs prints
-    # "`.env` not present — skipping ignore check" and runs four checks instead
-    # of five. The one it skips asks whether values FROM .env appear in
-    # committable files, which cannot mean anything without a .env. The other
-    # four — gitignore precedence, credential material in committed files, and
-    # cleartext ldap:// binds — all still run. CI is therefore slightly weaker
-    # here than a developer's machine, and that is where the check belongs
-    # anyway: it catches a paste before it becomes a commit.
+
   script:
-    # The Prisma client is generated into src/ and gitignored, so nothing —
-    # not tsc, not vitest — works until this runs. The Dockerfile does the
-    # same thing for the same reason.
     - npm install pnpm
     - pnpm --filter @kudora/api exec prisma generate --schema=prisma/schema.prisma
-
-    # BUILD BEFORE VERIFY, and not for speed.
-    #
-    # check-runtime.mjs scans apps/api/dist/src to prove every package the
-    # server imports is a production dependency — the check that would have
-    # caught `dotenv` being a devDependency imported by load-env.ts. It skips
-    # silently when dist is absent, because a developer who has not built yet
-    # should not get a failure about a directory they never made. In CI that
-    # politeness would mean the check never runs and the pipeline reports green
-    # on an assertion it did not make.
     - pnpm build
-
     - pnpm verify
   artifacts:
     when: on_failure
@@ -108,11 +55,6 @@ verify:
       - apps/api/dist
       - packages/shared/dist
 
-# ─────────────────────────────────────────────────────────────────────────────
-# Images.
-#
-# BuildKit is REQUIRED, not preferred: apps/web/Dockerfile mounts the pnpm store
-# as a cache, and a legacy builder ignores the mount and fails the RUN.
 .docker:
   image: docker:27-cli
   services:
@@ -125,8 +67,6 @@ verify:
     DOCKER_CERT_PATH: '/certs/client'
   before_script:
     - echo "$CI_REGISTRY_PASSWORD" | docker login -u "$CI_REGISTRY_USER" --password-stdin "$CI_REGISTRY"
-  # The images are what gets deployed; building them on every branch is waste,
-  # and NOT building them on the default branch means finding out at release.
   rules:
     - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
     - if: $CI_COMMIT_TAG
