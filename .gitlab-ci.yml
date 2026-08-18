@@ -35,16 +35,14 @@ variables:
 .node:
   image: $NODE_IMAGE
   before_script:
+    - npm install --global corepack@0.31.0
     - mkdir -p "$CI_PROJECT_DIR/.bin"
     - corepack enable --install-directory "$CI_PROJECT_DIR/.bin"
     - export PATH="$CI_PROJECT_DIR/.bin:$PATH"
-    - corepack prepare pnpm@$PNPM_VERSION --activate
     - pnpm --version
     - pnpm config set store-dir "$PNPM_STORE"
     - pnpm install --frozen-lockfile
   cache:
-    # Keyed on the lockfile alone, so a source-only change reuses the store and
-    # a dependency change gets a clean one.
     key:
       files:
         - pnpm-lock.yaml
