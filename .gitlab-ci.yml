@@ -1,221 +1,258 @@
-stages:
-  - build
-  - verify
-  - integrate
-  - deploy
-
 variables:
-  NODE_IMAGE: node:24.18.0-alpine
-  PNPM_VERSION: '11.20.0'
-  POSTGRES_IMAGE: postgres:18.4-alpine
-  GIT_DEPTH: '20'
-  PNPM_STORE: .pnpm-store
+  APPS: "api ui worker"
+  LIB_DIR: "libs"
+  PROJECT_ID: "451"
+  DOCKER_BUILDKIT: 1
+  DOCKER_DRIVER: overlay2
+  GIT_DEPTH: "0"
+  BRANCH_NAME: "$CI_COMMIT_REF_NAME"
+  GITLAB_TOKEN: "$GITLAB_ACCESS_TOKEN"
+  SONAR_USER_HOME: "${CI_PROJECT_DIR}/.sonar"
+  KUBE_ID: "752"
+  LOCAL_REGISTRY: registry.tejaratshayan.com
+  SOURCE_REPO: "https://argo:${ci_cd_token}@git.tejaratshayan.com/tejaratshayan/administration/source-prj.git"
 
-# ─────────────────────────────────────────────────────────────────────────────
-.node:
-  image: $NODE_IMAGE
-  before_script:
-#    - npm install --global corepack@0.31.0
-    - mkdir -p "$CI_PROJECT_DIR/.bin"
-    - corepack enable --install-directory "$CI_PROJECT_DIR/.bin"
-    - export PATH="$CI_PROJECT_DIR/.bin:$PATH"
-    - pnpm --version
-    - pnpm config set store-dir "$PNPM_STORE"
-    - pnpm install --frozen-lockfile
-  cache:
-    key:
-      files:
-        - pnpm-lock.yaml
-    paths:
-      - $PNPM_STORE
+workflow:
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+      when: never
+    - if: $CI_COMMIT_REF_NAME == 'staging'||$CI_COMMIT_REF_NAME == 'master' || $CI_COMMIT_REF_NAME == 'uat' || $CI_COMMIT_REF_NAME == 'develop'
+      variables:
+        RUNNER: runner
+        NPMRC: $NPMRC_LOCAL
+    - if: $CI_COMMIT_REF_NAME == 'production'
+      variables:
+        RUNNER: runner
+        NPMRC: $NPMRC_LOCAL
+        LOCAL_REGISTRY: $LOCAL_REGISTRY_LIVE
+        LOCAL_REGISTRY_USER: $LOCAL_REGISTRY_LIVE_USER
+        LOCAL_REGISTRY_LIVE: $LOCAL_REGISTRY_LIVE_PASS
 
-# ─────────────────────────────────────────────────────────────────────────────
+before_script:
+  # `env` printed EVERY variable into the job log, and the line after it echoed SOURCE_REPO — which
+  # carries a token inside its URL. GitLab only hides variables that are marked masked, and masking has
+  # format rules a lot of secrets do not meet, so anything else was published to whoever can read a
+  # pipeline. Neither line was diagnostic; the values that matter are echoed by name below.
+  - echo "KUBE_ID=$KUBE_ID"
+  - export CI_DATE=$(echo $CI_PIPELINE_CREATED_AT|sed 's/:\|Z//g' |awk '{print tolower($0)}')
+  - export CONTAINER_RELEASE_IMAGE=$LOCAL_REGISTRY/$CI_PROJECT_NAME/$APP:$CI_COMMIT_REF_NAME-$CI_PIPELINE_ID-$CI_COMMIT_SHORT_SHA-$CI_DATE
+  - export REPOSITORY_ADDR=$LOCAL_REGISTRY/$CI_PROJECT_NAME/$APP
+  - export CONTAINER_TAG=$CI_COMMIT_REF_NAME-$CI_PIPELINE_ID-$CI_COMMIT_SHORT_SHA-$CI_DATE
+  - export CONTAINER_TAG_LATEST=$REPOSITORY_ADDR:latest
+  - echo REPOSITORY_ADDR=$REPOSITORY_ADDR
+  - echo "Container release image:$CONTAINER_RELEASE_IMAGE"
+  - echo "Container tag:$CONTAINER_TAG"
+
+# Nothing checked the code before it was built and pushed to the registry. For a service that decides
+# whether to lend money, an image could be produced from a commit whose test suite had never run.
+#
+# allow_failure: true ON PURPOSE, for now. This is the first time these run in CI and a red job that
+# blocks a deployment on its first day is how a verify stage gets deleted. It reports; it does not gate.
+# Once it has been green across a few merges, drop the allow_failure and let it gate properly.
+#
+# The integration tests are NOT here: they need a PostgreSQL service and a TEST_DB_DSN, which is a
+# larger change to make carefully. `go build` still compiles every package, and vet and gofmt catch the
+# classes of mistake that reach a registry silently.
 verify:
-  extends: .node
-  stage: verify
-  services:
-    - name: $POSTGRES_IMAGE
-      alias: postgres
-  variables:
-    POSTGRES_DB: kudora_test
-    POSTGRES_USER: kudora
-    POSTGRES_PASSWORD: kudora
-    POSTGRES_HOST_AUTH_METHOD: trust
-    TEST_DATABASE_URL: postgresql://kudora:kudora@postgres:5432/kudora_test?schema=public
-
+  # `.pre` because this file declares no `stages:` and so gets the defaults (build, test, deploy) —
+  # where `test` runs AFTER `build`, which is the wrong way round for a check meant to precede an image.
+  stage: .pre
+  allow_failure: true
+  rules:
+    - if: $CI_COMMIT_REF_NAME == 'master' || $CI_COMMIT_REF_NAME == 'uat' || $CI_COMMIT_REF_NAME == 'production' ||  $CI_COMMIT_REF_NAME == 'develop' ||  $CI_COMMIT_REF_NAME == 'staging'
+  before_script: []
   script:
-    - npm install pnpm
-    - pnpm --filter @kudora/api exec prisma generate --schema=prisma/schema.prisma
-    - pnpm build
-    - pnpm verify
+    # The toolchain is brought in with `docker run`, NOT with `image:`. These runners use the SHELL
+    # executor — the first attempt declared `image: golang:1.26-alpine` and the job ran straight on the
+    # host, where `apk` does not exist and neither does Go. `image:` is silently ignored by a shell
+    # executor; the build jobs already reach for docker directly for the same reason.
+    #
+    # Same tag the Dockerfile builds with, so this checks the compiler that actually ships. The build
+    # writes nothing into the workspace — `go build` over several packages discards its binaries — so
+    # nothing is left behind owned by root for the next job to trip over.
+    # The dashboard's build output is gitignored, and `//go:embed all:dist` refuses to compile without
+    # it — on a fresh checkout every `go build` dies with «pattern all:dist: no matching files found».
+    # The real images build the dashboard first; this job only needs the pattern to match SOMETHING, and
+    # a placeholder is far cheaper than an npm install for a check about Go.
+    - mkdir -p internal/http/webui/dist && touch internal/http/webui/dist/.ci-placeholder
+    - >
+      docker run --rm -v "$CI_PROJECT_DIR":/src -w /src golang:1.26-alpine
+      sh -c 'set -e;
+      go build ./cmd/... ./internal/...;
+      go vet ./cmd/... ./internal/...;
+      test -z "$(gofmt -l ./cmd ./internal)" || { echo "gofmt:"; gofmt -l ./cmd ./internal; exit 1; };
+      go test ./internal/domain/... ./internal/dsn/...'
+  tags:
+    - runner
+
+.build_app_template:
+  rules:
+    # cmd/$APP/**/* alone meant almost nothing rebuilt. cmd/api/main.go is a thin composition root;
+    # the service is ~25,000 lines under internal/ and the dashboard is embedded into the binary from
+    # dashboard/. Of the twelve commits before this one, exactly two touched cmd/ — so the response
+    # compression, the job index, the session-token fix and the database migrations all merged without
+    # ever producing an image, and the deployment silently stayed on old code.
+    #
+    # One Dockerfile builds all three binaries, so a change anywhere in the Go tree or the dashboard
+    # affects every app: the list below is the same for all three on purpose.
+    - changes:
+        - cmd/**/*
+        - internal/**/*
+        - dashboard/**/*
+        - go.mod
+        - go.sum
+        - Dockerfile*
+        # This file too: a change to how an image is BUILT has to produce an image, or the pipeline
+        # that proves the change works never runs it. Leaving it out is why a CI-only commit skipped
+        # both builds and then failed the deploy job with "nothing to commit".
+        - .gitlab-ci.yml
+      if: $CI_COMMIT_REF_NAME == 'master' || $CI_COMMIT_REF_NAME == 'uat' || $CI_COMMIT_REF_NAME == 'production' ||  $CI_COMMIT_REF_NAME == 'develop' ||  $CI_COMMIT_REF_NAME == 'staging'
+  stage: build
   artifacts:
-    when: on_failure
-    expire_in: 1 week
     paths:
-      - apps/api/dist
-      - packages/shared/dist
+      - values/
+    expire_in: 1 hour
+    reports:
+      # The script writes this under apps/$APP, not cmd/$APP — the two had drifted apart, so the
+      # report was declared at a path that never existed.
+      dotenv:
+        - values/$CI_PROJECT_NAME/$CI_COMMIT_REF_NAME/apps/$APP/build.env
+  script:
+    - echo "Building $APP"
+    # --password-stdin, not -p: a password given as an argument is visible in the process list on the
+    # runner and docker itself warns about it. The value never reaches the log this way.
+    - echo "$LOCAL_REGISTRY_PASS" | docker login -u "$LOCAL_REGISTRY_USER" --password-stdin "$LOCAL_REGISTRY"
+    - DOCKER_BUILDKIT=1
+    - echo "- docker build --build-arg CMD=$APP --build-arg LOCAL_REGISTRY=$LOCAL_REGISTRY --build-arg PORT=$PORT --build-arg VERSION=$CONTAINER_TAG -t $CONTAINER_RELEASE_IMAGE -f $DOCKER_FILE ."
+    # -f $DOCKER_FILE was in the echo above but NOT in the command below, so every app was built from
+    # the default Dockerfile — whose ENTRYPOINT is /app/api. The worker image was therefore a second
+    # copy of the API, and nothing in the deployment ever ran the job queue: no assessments, no
+    # inquiries, no nightly pass. The Dockerfile has no ARG CMD, so --build-arg CMD=$APP selected
+    # nothing either; the entrypoint comes from the Dockerfile that is chosen here.
+    #
+    # VERSION is passed too. The Dockerfile already declares ARG VERSION=dev and stamps it into the
+    # binary, but nothing ever supplied one, so every image reported itself as "dev" — and the
+    # dashboard footer shows the server version precisely so a stale deployment is visible.
+    - docker build --build-arg CMD=$APP --build-arg LOCAL_REGISTRY=$LOCAL_REGISTRY --build-arg PORT=$PORT --build-arg VERSION=$CONTAINER_TAG -t $CONTAINER_RELEASE_IMAGE -f $DOCKER_FILE .
+    - docker tag  $CONTAINER_RELEASE_IMAGE $CONTAINER_TAG_LATEST
+    - docker push  $CONTAINER_RELEASE_IMAGE
+    - docker push $CONTAINER_TAG_LATEST
+    - mkdir -p values/$CI_PROJECT_NAME/$CI_COMMIT_REF_NAME/apps/$APP
+    - |
+      # Create image.yaml file
+      cat > values/$CI_PROJECT_NAME/$CI_COMMIT_REF_NAME/apps/$APP/image.yaml << EOF
+      image:
+        repository: $REPOSITORY_ADDR
+        tag: $CONTAINER_TAG
+      # Build info
+      buildTime: "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+      commitSha: "$CI_COMMIT_SHA"
+      pipelineId: "$CI_PIPELINE_ID"
+      jobId: "$CI_JOB_ID"
+      EOF
 
-.docker:
-  image: docker:27-cli
-  services:
-    - docker:27-dind
+      echo "✅ Created values file for $APP:"
+      cat values/$CI_PROJECT_NAME/$CI_COMMIT_REF_NAME/apps/$APP/image.yaml
+        # Create build info for potential debugging
+    - |
+      echo "APP_NAME=$APP" > values/$CI_PROJECT_NAME/$CI_COMMIT_REF_NAME/apps/$APP/build.env
+      echo "IMAGE_TAG=$CI_COMMIT_SHA" >> values/$CI_PROJECT_NAME/$CI_COMMIT_REF_NAME/apps/$APP/build.env
+      echo "BUILD_TIME=$(date)" >> values/$CI_PROJECT_NAME/$CI_COMMIT_REF_NAME/apps/$APP/build.env
+
+build_api:
+  extends: .build_app_template
   variables:
-    DOCKER_BUILDKIT: '1'
-    DOCKER_HOST: tcp://docker:2376
-  before_script:
-    - echo "$CI_REGISTRY_PASSWORD" | docker login -u "$CI_REGISTRY_USER" --password-stdin "$CI_REGISTRY"
-  rules:
-    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
-    - if: $CI_COMMIT_TAG
-    - if: $CI_PIPELINE_SOURCE == 'merge_request_event'
-      when: manual
-      allow_failure: true
-
-build:api:
-  extends: .docker
-  stage: build
-  script:
-    - docker build
-        -f apps/api/Dockerfile
-        --target runtime
-        -t $CI_REGISTRY_IMAGE/api:$CI_COMMIT_SHA
-        -t $CI_REGISTRY_IMAGE/api:latest
-        .
-    - docker push $CI_REGISTRY_IMAGE/api:$CI_COMMIT_SHA
-    - docker push $CI_REGISTRY_IMAGE/api:latest
-
-build:migrate:
-  extends: .docker
-  stage: build
-  script:
-    - docker build
-        -f apps/api/Dockerfile
-        --target migrate
-        -t $CI_REGISTRY_IMAGE/migrate:$CI_COMMIT_SHA
-        .
-    - docker push $CI_REGISTRY_IMAGE/migrate:$CI_COMMIT_SHA
-
-build:web:
-  extends: .docker
-  stage: build
-  script:
-    # VITE_API_MODE is a BUILD argument — Vite inlines it, so it cannot be
-    # changed by a ConfigMap afterwards. The Dockerfile defaults it to `http`
-    # precisely so forgetting it cannot ship the in-memory mock, and it is
-    # passed explicitly here so the value is visible in the pipeline rather
-    # than implied.
-    - docker build -f apps/web/Dockerfile
-        --build-arg VITE_API_MODE=http
-        --build-arg VITE_API_BASE=/api/v1
-        -t $CI_REGISTRY_IMAGE/web:$CI_COMMIT_SHA
-        -t $CI_REGISTRY_IMAGE/web:latest .
-    - docker push $CI_REGISTRY_IMAGE/web:$CI_COMMIT_SHA
-    - docker push $CI_REGISTRY_IMAGE/web:latest
-
-# ─────────────────────────────────────────────────────────────────────────────
-# The seams.
-#
-# Stands the three images up together and asserts that a request survives the
-# trip through nginx to the API — the class of bug that unit tests cannot see
-# and that shipped twice: a proxy_pass that stripped the /api prefix, and a
-# migration image with no Prisma CLI in it. Both would have built clean.
-#
-# ── Why this is manual ───────────────────────────────────────────────────────
-#
-# scripts/smoke.sh bind-mounts infra/postgres/init and infra/ldap/ca. Under
-# docker:dind the daemon runs in a SEPARATE container from the job, so it
-# resolves those paths against its own filesystem and finds nothing. This job
-# therefore needs a runner with the host Docker socket mounted
-# (DOCKER_HOST=unix:///var/run/docker.sock), not dind.
-#
-# Rather than have the pipeline go red for a runner configuration, it is opt-in.
-# Enable it — and delete this paragraph — once a socket-mounted runner is
-# tagged for it.
-integrate:seams:
-  stage: integrate
-  image: docker:27-cli
+    APP: api
+    DOCKER_FILE: Dockerfile
+  tags:
+    - runner
+# build_ui was removed deliberately: the dashboard is embedded into the Go binary, so Dockerfile-ui
+# was a byte-for-byte copy of Dockerfile and the job pushed a second, identical API image. Commenting
+# the block out left its `tags:` behind, which gave build_api a duplicate `tags:` key — harmless only
+# because both held the same value.
+build_worker:
+  extends: .build_app_template
   variables:
-    DOCKER_HOST: unix:///var/run/docker.sock
-  before_script:
-    - apk add --no-cache bash curl openssl docker-cli-compose
-    - echo "$CI_REGISTRY_PASSWORD" | docker login -u "$CI_REGISTRY_USER" --password-stdin "$CI_REGISTRY"
-    # The compose file names the images without a registry, so the pulled ones
-    # are retagged to what it expects.
-    - docker pull $CI_REGISTRY_IMAGE/api:$CI_COMMIT_SHA
-    - docker pull $CI_REGISTRY_IMAGE/migrate:$CI_COMMIT_SHA
-    - docker pull $CI_REGISTRY_IMAGE/web:$CI_COMMIT_SHA
-    - docker tag $CI_REGISTRY_IMAGE/api:$CI_COMMIT_SHA kudora-api:test
-    - docker tag $CI_REGISTRY_IMAGE/migrate:$CI_COMMIT_SHA kudora-migrate:test
-    - docker tag $CI_REGISTRY_IMAGE/web:$CI_COMMIT_SHA kudora-web:test
-  script:
-    - bash scripts/smoke.sh up
-    - bash scripts/smoke.sh test
-  after_script:
-    # Always, including on failure: a leaked volume outlives the pipeline and
-    # the next run starts against a database somebody else migrated.
-    - bash scripts/smoke.sh down || true
-  rules:
-    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
-      when: manual
-      allow_failure: true
+    APP: worker
+    DOCKER_FILE: Dockerfile-worker
+  tags:
+    - runner
 
-# ─────────────────────────────────────────────────────────────────────────────
-# Release.
-#
-# The order is the one in k8s/README.md and it is not negotiable: migrations
-# run as their own Job and must COMPLETE before the rollout, so a schema change
-# is never applied while three replicas of the previous version are serving,
-# and a crash-looping pod cannot run a migration twenty times.
-.deploy:
-  image: bitnami/kubectl:1.31
+collect-and-push:
   stage: deploy
+  image: alpine/git:latest
+  # needs:
+  #   - build
   before_script:
-    # KUBE_CONFIG is a file-type CI variable holding the kubeconfig. It is not
-    # in this repository and must not be.
-    - export KUBECONFIG="$KUBE_CONFIG"
-    - kubectl config current-context
+    # Setup git
+    - git config --global user.email "ci@tejaratshayan.com"
+    - git config --global user.name "GitLab CI"
   script:
-    - cd k8s
-    # The manifests carry REGISTRY/TAG placeholders so that a `kubectl apply -k`
-    # run by hand cannot accidentally deploy whatever `latest` happens to be.
-    - sed -i "s|REGISTRY/kudora-|$CI_REGISTRY_IMAGE/|g; s|:TAG|:$CI_COMMIT_SHA|g" *.yaml
+    - git clone $SOURCE_REPO values-repo
+    - cd values-repo
+    - |
+      set -x
+      echo "📂 Collecting all values files..."
+      mkdir -p ./values/$CI_PROJECT_NAME/
+      cp -r ../values/$CI_PROJECT_NAME/$CI_COMMIT_REF_NAME ./values/$CI_PROJECT_NAME/ || echo "No files to copy"
 
-    # And a placeholder HOSTNAME, in four places across the ConfigMap and the
-    # Ingress. Deploying it unsubstituted produces a stack that starts, passes
-    # its probes and rejects every browser request — CORS_ORIGINS and
-    # COOKIE_DOMAIN would both name a domain nobody is visiting. Unset is a
-    # failure rather than a default, because there is no safe default.
-    - test -n "$KUDORA_HOST" || (echo "KUDORA_HOST is not set — refusing to deploy kudora.example.com"; exit 1)
-    - sed -i "s|kudora.example.com|$KUDORA_HOST|g" *.yaml
 
-    # A Job's pod template is immutable, so a re-release must delete the
-    # previous one before creating this one. `--ignore-not-found` keeps the
-    # first release from failing on a Job that has never existed.
-    - kubectl -n $KUBE_NAMESPACE delete job kudora-migrate --ignore-not-found
-    - kubectl -n $KUBE_NAMESPACE apply -f migrate-job.yaml
-    - kubectl -n $KUBE_NAMESPACE wait --for=condition=complete job/kudora-migrate --timeout=5m
-      || (kubectl -n $KUBE_NAMESPACE logs job/kudora-migrate --tail=100; exit 1)
+      echo "✅ Values files collected:"
+      find ./values/$CI_PROJECT_NAME/$CI_COMMIT_REF_NAME -name "image.yaml" -type f | while read file; do
+        echo "  📄 $file"
+        echo "    Content preview:"
+        head -5 "$file" | sed 's/^/      /'
+      done
 
-    - kubectl -n $KUBE_NAMESPACE apply -k .
+    # Commit and push all changes at once
+    - |
+      set -x
+      echo "🚀 Committing and pushing all changes..."
 
-    # `rollout status` is what makes this job's success mean something. Without
-    # it the pipeline goes green the moment the manifests are accepted, which
-    # is before a single new pod has passed a readiness probe.
-    - kubectl -n $KUBE_NAMESPACE rollout status deployment/kudora-api --timeout=5m
-    - kubectl -n $KUBE_NAMESPACE rollout status deployment/kudora-web --timeout=5m
-    - kubectl -n $KUBE_NAMESPACE rollout status deployment/kudora-worker --timeout=5m
+      git add values/$CI_PROJECT_NAME/$CI_COMMIT_REF_NAME/
+      # Create detailed commit message
+      APPS_LIST=$(find ./values/$CI_PROJECT_NAME/$CI_COMMIT_REF_NAME/apps -maxdepth 1 -type d -exec basename {} \; | grep -v "^apps$" | sort | tr '\n' ',' | sed 's/,$//')
 
-deploy:production:
-  extends: .deploy
-  environment:
-    name: production
-    url: https://kudora.example.com
-  variables:
-    KUBE_NAMESPACE: kudora
-  # Manual, and deliberately so. This is an internal tool for one company with
-  # a money ledger behind it; a human deciding when it changes costs nothing.
+      # Nothing staged is a NORMAL outcome, not a failure: a pipeline whose builds were skipped — a
+      # commit that touched only this file, say — reaches here with the values repo already holding
+      # exactly these tags, and `git commit` exits 1 with "nothing to commit". That failed the job and
+      # painted the pipeline red over a deployment that simply had nothing new to say.
+      if git diff --staged --quiet; then
+        echo "ℹ️  No image changes to publish — the values repo is already current."
+        exit 0
+      fi
+
+      git commit -m "Update images for branch $CI_COMMIT_REF_NAME
+
+      Pipeline: $CI_PIPELINE_ID
+      Commit: $CI_COMMIT_SHA
+      Apps updated: $APPS_LIST
+
+      Changes:
+      $(git diff --staged --name-only | sed 's/^/- /')
+
+      Generated at: $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+
+      # Push changes
+      if git push origin master; then
+        echo "✅ Successfully pushed all image updates!"
+      else
+        echo "❌ Failed to push changes"
+        exit 1
+      fi
+  artifacts:
+    paths:
+      - values/
+    expire_in: 1 week
   rules:
-    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
-      when: manual
-    - if: $CI_COMMIT_TAG
-      when: manual
+    - if: $CI_COMMIT_REF_NAME == 'master' || $CI_COMMIT_REF_NAME == 'uat' || $CI_COMMIT_REF_NAME == 'production' ||  $CI_COMMIT_REF_NAME == 'develop' ||  $CI_COMMIT_REF_NAME == 'staging'
+      # - if: '$CI_COMMIT_MESSAGE =~ /#$APP/'
+      #
+      # on_success, not always. `when: always` runs this job even when the build stage FAILED — so a
+      # pipeline where build_api died and build_worker succeeded would still push a values update, and
+      # the cluster would move the worker to a new image while the API silently stayed behind. A
+      # half-deployed pair is worse than a deployment that did not happen.
+      #
+      # A commit that legitimately builds nothing (the changes filter matched no app) is unaffected:
+      # skipped jobs do not fail a stage, so this still runs, finds no values, and pushes nothing.
+      when: on_success
