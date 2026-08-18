@@ -62,7 +62,6 @@ verify:
   variables:
     DOCKER_BUILDKIT: '1'
     DOCKER_HOST: tcp://docker:2376
-    DOCKER_TLS_VERIFY: '1'
   before_script:
     - echo "$CI_REGISTRY_PASSWORD" | docker login -u "$CI_REGISTRY_USER" --password-stdin "$CI_REGISTRY"
   rules:
