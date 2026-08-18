@@ -153,7 +153,7 @@ COPY --from=build --chown=node:node /app/package.json /app/pnpm-workspace.yaml .
 USER node
 WORKDIR /app/apps/api
 
-EXPOSE 3000
+EXPOSE 8080
 
 # No HEALTHCHECK instruction: Kubernetes owns liveness and readiness, and two
 # systems probing the same endpoint on different schedules is one more thing to
