@@ -14,8 +14,8 @@
 # else, and the difference shows up as the one bug nobody can reproduce.
 
 stages:
-  - verify
   - build
+  - verify
   - integrate
   - deploy
 
@@ -49,7 +49,6 @@ variables:
         - pnpm-lock.yaml
     paths:
       - $PNPM_STORE
-
 # ─────────────────────────────────────────────────────────────────────────────
 verify:
   extends: .node
