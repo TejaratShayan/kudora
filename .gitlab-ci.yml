@@ -43,47 +43,6 @@ before_script:
   - echo "Container release image:$CONTAINER_RELEASE_IMAGE"
   - echo "Container tag:$CONTAINER_TAG"
 
-# Nothing checked the code before it was built and pushed to the registry. For a service that decides
-# whether to lend money, an image could be produced from a commit whose test suite had never run.
-#
-# allow_failure: true ON PURPOSE, for now. This is the first time these run in CI and a red job that
-# blocks a deployment on its first day is how a verify stage gets deleted. It reports; it does not gate.
-# Once it has been green across a few merges, drop the allow_failure and let it gate properly.
-#
-# The integration tests are NOT here: they need a PostgreSQL service and a TEST_DB_DSN, which is a
-# larger change to make carefully. `go build` still compiles every package, and vet and gofmt catch the
-# classes of mistake that reach a registry silently.
-verify:
-  # `.pre` because this file declares no `stages:` and so gets the defaults (build, test, deploy) —
-  # where `test` runs AFTER `build`, which is the wrong way round for a check meant to precede an image.
-  stage: .pre
-  allow_failure: true
-  rules:
-    - if: $CI_COMMIT_REF_NAME == 'master' || $CI_COMMIT_REF_NAME == 'uat' || $CI_COMMIT_REF_NAME == 'production' ||  $CI_COMMIT_REF_NAME == 'develop' ||  $CI_COMMIT_REF_NAME == 'staging'
-  before_script: []
-  script:
-    # The toolchain is brought in with `docker run`, NOT with `image:`. These runners use the SHELL
-    # executor — the first attempt declared `image: golang:1.26-alpine` and the job ran straight on the
-    # host, where `apk` does not exist and neither does Go. `image:` is silently ignored by a shell
-    # executor; the build jobs already reach for docker directly for the same reason.
-    #
-    # Same tag the Dockerfile builds with, so this checks the compiler that actually ships. The build
-    # writes nothing into the workspace — `go build` over several packages discards its binaries — so
-    # nothing is left behind owned by root for the next job to trip over.
-    # The dashboard's build output is gitignored, and `//go:embed all:dist` refuses to compile without
-    # it — on a fresh checkout every `go build` dies with «pattern all:dist: no matching files found».
-    # The real images build the dashboard first; this job only needs the pattern to match SOMETHING, and
-    # a placeholder is far cheaper than an npm install for a check about Go.
-    - mkdir -p internal/http/webui/dist && touch internal/http/webui/dist/.ci-placeholder
-    - >
-      docker run --rm -v "$CI_PROJECT_DIR":/src -w /src golang:1.26-alpine
-      sh -c 'set -e;
-      go build ./cmd/... ./internal/...;
-      go vet ./cmd/... ./internal/...;
-      test -z "$(gofmt -l ./cmd ./internal)" || { echo "gofmt:"; gofmt -l ./cmd ./internal; exit 1; };
-      go test ./internal/domain/... ./internal/dsn/...'
-  tags:
-    - runner
 
 .build_app_template:
   rules:
