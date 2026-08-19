@@ -55,6 +55,8 @@ before_script:
     # One Dockerfile builds all three binaries, so a change anywhere in the Go tree or the dashboard
     # affects every app: the list below is the same for all three on purpose.
     - changes:
+        - api/*
+        - web/*    
         - api/**/*
         - web/**/*
         - Dockerfile*
