@@ -1,5 +1,6 @@
 # ── Secrets ──────────────────────────────────────────────────────────────────
 # .env holds real directory credentials. Only .env.example is ever committed.
+.env
 .env.*
 !.env.example
 *.pem
