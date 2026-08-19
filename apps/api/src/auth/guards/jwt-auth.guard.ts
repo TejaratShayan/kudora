@@ -54,7 +54,10 @@ export class JwtAuthGuard implements CanActivate {
 /**
  * Bearer tokens only. Query-string and cookie fallbacks are deliberately absent: a
  * token in a URL ends up in access logs, browser history and `Referer` headers, and
- * a token in a cookie would reintroduce the CSRF surface the bearer scheme avoids.
+ * a token in a cookie is ambient — the browser attaches it to requests the app
+ * did not make — which is exactly the surface a bearer header does not have.
+ * That reasoning is now load-bearing rather than belt-and-braces: the CSRF token
+ * check that used to sit behind it has been removed.
  */
 export function extractBearerToken(request: Request): string | null {
   const header = request.get('authorization');

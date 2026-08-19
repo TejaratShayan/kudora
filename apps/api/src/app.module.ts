@@ -17,7 +17,6 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import { AdminModule } from './admin/admin.module.js';
 import { AuditModule } from './audit/audit.module.js';
 import { AuthModule } from './auth/auth.module.js';
-import { CsrfGuard } from './auth/guards/csrf.guard.js';
 import { JwtAuthGuard } from './auth/guards/jwt-auth.guard.js';
 import { RolesGuard } from './auth/guards/roles.guard.js';
 import { AllExceptionsFilter } from './common/filters/all-exceptions.filter.js';
@@ -87,7 +86,6 @@ const PRETTY_AVAILABLE = ((): boolean => {
             paths: [
               'req.headers.authorization',
               'req.headers.cookie',
-              'req.headers["x-csrf-token"]',
               'res.headers["set-cookie"]',
               'req.body.password',
               '*.password',
@@ -168,9 +166,8 @@ const PRETTY_AVAILABLE = ((): boolean => {
   providers: [
     { provide: APP_FILTER, useClass: AllExceptionsFilter },
     { provide: APP_PIPE, useClass: ZodValidationPipe },
-    // Order matters: authenticate, then CSRF-check cookie routes, then authorize.
+    // Order matters: authenticate, then authorize.
     { provide: APP_GUARD, useClass: JwtAuthGuard },
-    { provide: APP_GUARD, useClass: CsrfGuard },
     { provide: APP_GUARD, useClass: RolesGuard },
   ],
 })

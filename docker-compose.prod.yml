@@ -86,7 +86,6 @@ services:
       # Through nginx, on one origin — the same shape as the ingress.
       API_URL: http://localhost:8080/api/v1
       WEB_URL: http://localhost:8080
-      CORS_ORIGINS: http://localhost:8080
       # `true` even over http, because browsers treat localhost as a secure
       # context. NODE_ENV=production refuses to start otherwise, and that guard
       # is one of the things being exercised.
@@ -98,7 +97,6 @@ services:
       POSTGRES_DB: kudora
       JWT_ACCESS_SECRET: ${SMOKE_JWT_ACCESS_SECRET}
       JWT_REFRESH_SECRET: ${SMOKE_JWT_REFRESH_SECRET}
-      CSRF_SECRET: ${SMOKE_CSRF_SECRET}
       # The real directory. ldaps:// is required under NODE_ENV=production, and
       # the CA bundle is mounted at the path the ConfigMap mounts it.
       LDAP_URL: ldaps://PDC.tejaratshayan.com:636

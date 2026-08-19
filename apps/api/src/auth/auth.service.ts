@@ -17,7 +17,6 @@ import { normaliseLoginName } from '../ldap/ldap-filter.js';
 import { LdapService } from '../ldap/ldap.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { SETTING_KEYS, SettingsService } from '../settings/settings.service.js';
-import { CsrfService } from './csrf.service.js';
 import { PrincipalService } from './principal.service.js';
 import { RateLimitService } from './rate-limit.service.js';
 import { RoleResolverService } from './role-resolver.service.js';
@@ -29,7 +28,6 @@ import type { DirectoryUser } from '../ldap/ldap.types.js';
 export interface SessionTokens {
   readonly accessToken: string;
   readonly expiresIn: number;
-  readonly csrfToken: string;
   readonly refreshToken: string;
   readonly refreshExpiresAt: Date;
   readonly user: AuthenticatedUser;
@@ -60,7 +58,6 @@ export class AuthService {
     private readonly roles: RoleResolverService,
     private readonly principals: PrincipalService,
     private readonly tokens: TokenService,
-    private readonly csrf: CsrfService,
     private readonly audit: AuditService,
   ) {}
 
@@ -218,7 +215,6 @@ export class AuthService {
     return {
       accessToken,
       expiresIn: this.tokens.accessTtlSeconds,
-      csrfToken: this.csrf.issue(),
       refreshToken: refresh.token,
       refreshExpiresAt: refresh.expiresAt,
       user,
@@ -300,7 +296,6 @@ export class AuthService {
     return {
       accessToken,
       expiresIn: this.tokens.accessTtlSeconds,
-      csrfToken: this.csrf.issue(),
       refreshToken: rotated.token,
       refreshExpiresAt: rotated.expiresAt,
       user,

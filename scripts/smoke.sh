@@ -30,7 +30,6 @@ BASE="http://localhost:8080"
 export SMOKE_PG_PASSWORD="${SMOKE_PG_PASSWORD:-$(openssl rand -hex 24)}"
 export SMOKE_JWT_ACCESS_SECRET="${SMOKE_JWT_ACCESS_SECRET:-$(openssl rand -base64 48)}"
 export SMOKE_JWT_REFRESH_SECRET="${SMOKE_JWT_REFRESH_SECRET:-$(openssl rand -base64 48)}"
-export SMOKE_CSRF_SECRET="${SMOKE_CSRF_SECRET:-$(openssl rand -base64 48)}"
 
 pass=0
 fail=0

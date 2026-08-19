@@ -783,7 +783,6 @@ export const fa: Resources = {
       auth_token_replay_detected: 'استفادهٔ دوباره از توکن نشست شناسایی شد',
       auth_token_family_revoked: 'همهٔ نشست‌ها باطل شد',
       auth_logout: 'خارج شد',
-      auth_csrf_rejected: 'درخواست در بررسی میان‌سایتی رد شد',
       auth_roles_changed: 'نقش‌ها را تغییر داد',
       admin_role_mapping_changed: 'نگاشت گروه دایرکتوری به نقش را تغییر داد',
       admin_role_override_granted: 'نقشی را مستقیم داد',

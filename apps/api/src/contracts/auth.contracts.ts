@@ -119,8 +119,6 @@ export const loginResponseSchema = z.object({
   /** Seconds until `accessToken` expires. */
   expiresIn: z.number().int().positive(),
   tokenType: z.literal('Bearer'),
-  /** Mirror of the CSRF cookie, so a client can send the header without reading cookies. */
-  csrfToken: z.string(),
   user: authenticatedUserSchema,
 });
 

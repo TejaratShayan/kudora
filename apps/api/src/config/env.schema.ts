@@ -60,27 +60,6 @@ const timezone = z.string().refine(
   { message: 'not an IANA timezone this Node build recognises' },
 );
 
-/**
- * Exact origins only, comma separated. Wildcards are rejected rather than silently
- * ignored: a `*` in a CORS allowlist alongside credentialed cookies is the exact
- * misconfiguration that makes the refresh cookie stealable.
- */
-const corsOrigins = z
-  .string()
-  .transform((v) =>
-    v
-      .split(',')
-      .map((s) => s.trim())
-      .filter((s) => s.length > 0),
-  )
-  .refine((list) => list.length > 0, { message: 'at least one origin is required' })
-  .refine((list) => list.every((o) => !o.includes('*')), {
-    message: 'wildcards are not allowed — list exact origins',
-  })
-  .refine((list) => list.every((o) => /^https?:\/\/[^/]+$/.test(o)), {
-    message: 'each origin must be scheme://host[:port] with no trailing path',
-  });
-
 /** "15m" / "30d" / "900s" / plain seconds. */
 const duration = z
   .string()
@@ -94,7 +73,6 @@ export const envSchema = z.object({
   WEB_PORT: port.default(5173),
   API_URL: z.url(),
   WEB_URL: z.url(),
-  CORS_ORIGINS: corsOrigins,
   LOG_LEVEL: z.enum(['trace', 'debug', 'info', 'warn', 'error', 'fatal', 'silent']).default('info'),
   /**
    * Whether to serve `/api/docs`.
@@ -143,7 +121,6 @@ export const envSchema = z.object({
   JWT_REFRESH_TTL: duration.default('30d'),
   COOKIE_DOMAIN: z.string().min(1).default('localhost'),
   COOKIE_SECURE: bool(false),
-  CSRF_SECRET: z.string().min(32, 'must be at least 32 characters'),
   DEV_AUTH_BYPASS: bool(false),
 
   // ── Directory (Active Directory — see ADR-0002) ─────────────────────────────
@@ -233,7 +210,7 @@ export type Env = z.infer<typeof envSchema>;
  */
 const PLACEHOLDER_MARKERS = ['dev-only', 'change-me'] as const;
 
-const SECRET_KEYS = ['JWT_ACCESS_SECRET', 'JWT_REFRESH_SECRET', 'CSRF_SECRET'] as const;
+const SECRET_KEYS = ['JWT_ACCESS_SECRET', 'JWT_REFRESH_SECRET'] as const;
 
 /**
  * Production refuses to start on any of these. They are separate from the schema
@@ -266,9 +243,6 @@ export function productionGuardViolations(env: Env): string[] {
   }
   if (env.LDAP_URL.startsWith('ldaps://') && !env.LDAP_CA_BUNDLE) {
     problems.push('LDAP_CA_BUNDLE is required with ldaps:// — the DC serves only its leaf certificate.');
-  }
-  if (env.CORS_ORIGINS.some((o) => o.startsWith('http://') && !o.includes('localhost'))) {
-    problems.push('CORS_ORIGINS contains a plaintext http:// origin.');
   }
 
   return problems;

@@ -910,8 +910,6 @@ export interface LoginInput {
 export interface AuthSession {
   user: UserDetail;
   accessToken: string;
-  /** Mirror of the CSRF cookie, so refresh and logout can send the header. */
-  csrfToken: string;
   /** Set when an admin is acting as someone else; the shell shows a banner. */
   impersonatedBy: { id: string; displayName: string } | null;
 }

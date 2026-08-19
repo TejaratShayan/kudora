@@ -74,7 +74,15 @@ async function bootstrap(): Promise<void> {
             },
           }
         : false,
-      // crossOriginResourcePolicy: { policy: "same-site" },
+      /*
+       * `same-site`, and it still works split-origin: kudora and kudora-api are
+       * both subdomains of tejaratshayan.com, so they are same-SITE even though
+       * they are different origins. This governs sub-resource loads — avatars
+       * come from the API as image bytes — while fetch() is governed by CORS
+       * below. `cross-origin` would be the setting for genuinely unrelated
+       * domains, and it is not needed here.
+       */
+      crossOriginResourcePolicy: { policy: "same-site" },
       // HSTS only makes sense once TLS terminates in front of us.
       hsts: config.isProduction
         ? { maxAge: 31_536_000, includeSubDomains: true }
@@ -86,29 +94,21 @@ async function bootstrap(): Promise<void> {
   app.use(cookieParser());
 
   /**
-   * Strict CORS allowlist.
+   * NO CORS HERE, DELIBERATELY.
    *
-   * `credentials: true` is required for the refresh cookie, and the combination of
-   * credentials with a permissive origin is the single worst CORS mistake there is —
-   * so the origin is matched against an exact list parsed at boot, wildcards are
-   * rejected by the env schema, and an unknown origin is refused rather than
-   * reflected.
+   * The web app and the API are separate origins, so cross-origin headers are
+   * required — they are emitted by the ingress instead (see k8s/ingress.yaml).
+   * One layer must own them: a response carrying two `Access-Control-Allow-Origin`
+   * headers is rejected outright by every browser, which presents as CORS failing
+   * at random.
+   *
+   * The consequence to know about: nothing in this process validates the Origin
+   * of a request any more. That was never a server-side control — CORS is
+   * enforced by the browser, not by us — but the allowlist did mean a
+   * misconfigured ingress failed closed. It now fails open, so the annotation
+   * list on the Ingress is load-bearing security configuration rather than
+   * plumbing.
    */
-  // const allowedOrigins = new Set(config.http.corsOrigins);
-  // app.enableCors({
-  //   origin: (origin: string | undefined, callback: (err: Error | null, allow?: boolean) => void) => {
-  //     // A request with no Origin is not a browser cross-origin request (curl,
-  //     // server-to-server, same-origin navigation). CORS does not apply to it.
-  //     if (origin === undefined) { callback(null, true); return; }
-  //     if (allowedOrigins.has(origin)) { callback(null, true); return; }
-  //     callback(new Error(`Origin ${origin} is not allowed`), false);
-  //   },
-  //   credentials: true,
-  //   methods: ['GET', 'POST', 'PATCH', 'PUT', 'DELETE', 'OPTIONS'],
-  //   allowedHeaders: ['Content-Type', 'Authorization', 'X-CSRF-Token', 'Idempotency-Key', 'X-Request-Id'],
-  //   exposedHeaders: ['X-Request-Id'],
-  //   maxAge: 600,
-  // });
 
   /**
    * `/api/v1/...`, with `/health` deliberately outside it. Versioning is URI-based
@@ -159,8 +159,8 @@ async function bootstrap(): Promise<void> {
         "Peer recognition. Employees thank each other with Kudos; Kudos become real rewards.",
         "",
         "Authentication is a 15-minute bearer access token plus a rotating refresh token",
-        "held in an httpOnly, SameSite=Strict cookie. Cookie-authenticated endpoints",
-        "(`/auth/refresh`, `/auth/logout`) additionally require the `x-csrf-token` header.",
+        "held in an httpOnly, SameSite=Strict cookie. `/auth/refresh` and `/auth/logout`",
+        "authenticate on that cookie alone.",
         "",
         "Every error uses one envelope: `{ code, message, details? }`.",
       ].join("\n"),

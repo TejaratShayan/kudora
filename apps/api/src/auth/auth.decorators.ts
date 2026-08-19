@@ -15,7 +15,6 @@ import type { RoleName } from '../contracts/auth.contracts.js';
 
 export const IS_PUBLIC_KEY = 'kudora:isPublic';
 export const REQUIRED_ROLES_KEY = 'kudora:requiredRoles';
-export const REQUIRE_CSRF_KEY = 'kudora:requireCsrf';
 
 /** No authentication. Use sparingly; every use is a deliberate hole in the wall. */
 export const Public = (): MethodDecorator & ClassDecorator => SetMetadata(IS_PUBLIC_KEY, true);
@@ -26,9 +25,6 @@ export const Public = (): MethodDecorator & ClassDecorator => SetMetadata(IS_PUB
  */
 export const Roles = (...roles: readonly RoleName[]): MethodDecorator & ClassDecorator =>
   SetMetadata(REQUIRED_ROLES_KEY, roles);
-
-/** Marks a route as cookie-authenticated and therefore needing the CSRF check. */
-export const RequireCsrf = (): MethodDecorator & ClassDecorator => SetMetadata(REQUIRE_CSRF_KEY, true);
 
 /**
  * Injects the authenticated principal.

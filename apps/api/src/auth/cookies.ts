@@ -8,19 +8,21 @@
  *                      30-day session. The access token lives in memory instead and
  *                      is worth 15 minutes.
  *   sameSite=strict    The browser never attaches it to a cross-site request, which
- *                      is the primary CSRF defence. The token check is the second.
+ *                      is the CSRF defence — see the note below.
  *   path=/api/v1/auth  It is not sent to any other endpoint, so a bug in an
  *                      unrelated route cannot log the header containing it.
  *   secure             From COOKIE_SECURE; production refuses to boot with it false.
  *
- * The CSRF cookie is deliberately NOT httpOnly: a SPA has to read it to echo it in
- * the header, which is the whole mechanism of the double-submit pattern.
+ * `sameSite=strict` is now the ONLY CSRF defence — the double-submit token check
+ * that used to sit behind it has been removed. It holds against a third-party
+ * site, and it does not hold against another origin under the same registrable
+ * domain: with `Domain=tejaratshayan.com` this cookie is attached to requests
+ * from every subdomain, so any other app hosted there can drive /auth/refresh
+ * and /auth/logout for a signed-in user. That is a deliberate, accepted trade.
  */
 import type { CookieOptions, Response } from 'express';
 
 export const REFRESH_COOKIE = 'kudora_rt';
-export const CSRF_COOKIE = 'kudora_csrf';
-export const CSRF_HEADER = 'x-csrf-token';
 
 /** Scoped so the refresh token is transmitted only to the endpoints that need it. */
 export const REFRESH_COOKIE_PATH = '/api/v1/auth';
@@ -55,15 +57,6 @@ export function setRefreshCookie(
   });
 }
 
-export function setCsrfCookie(response: Response, token: string, settings: CookieSettings): void {
-  response.cookie(CSRF_COOKIE, token, {
-    ...base(settings),
-    // Readable by the SPA on purpose — see the header comment.
-    httpOnly: false,
-    path: '/',
-  });
-}
-
 /**
  * Clearing must repeat the exact attributes the cookie was set with. A
  * `clearCookie` without the matching path and domain leaves the original cookie in
@@ -75,7 +68,6 @@ export function clearAuthCookies(response: Response, settings: CookieSettings): 
     httpOnly: true,
     path: REFRESH_COOKIE_PATH,
   });
-  response.clearCookie(CSRF_COOKIE, { ...base(settings), httpOnly: false, path: '/' });
 }
 
 export function readCookie(cookies: unknown, name: string): string | null {

@@ -10,6 +10,31 @@ outside Kudora.
 
 ---
 
+> ## Superseded in one area — CSRF and CORS were removed
+>
+> This review was written on 2026-08-08 and its findings are left EXACTLY as
+> they were, because a review is a record of what was true when it ran. One area
+> has since changed deliberately, so read the sections below with this in mind:
+>
+> **The double-submit CSRF check no longer exists.** `csrf.service.ts` and the
+> guard were deleted, the `kudora_csrf` cookie is no longer set, and
+> `CSRF_SECRET` is gone from the environment. Everything below about B5, L10 and
+> `auth.csrf.rejected` describes code that is not in the tree.
+>
+> **The API no longer emits CORS headers.** `CORS_ORIGINS` was removed with them.
+> Cross-origin access is configured entirely in `k8s/ingress.yaml`, on the
+> `kudora-api` object.
+>
+> What remains as the cross-site defence is the refresh cookie's
+> `SameSite=Strict`, which was always the primary control. The residual risk is
+> specific and accepted: `COOKIE_DOMAIN` is the registrable domain
+> `tejaratshayan.com`, so the cookie reaches every subdomain, and any other
+> application hosted there can drive `/auth/refresh` and `/auth/logout` for a
+> signed-in user. A future review should re-open that as its own finding rather
+> than treating B5 as resolved.
+
+---
+
 ## How to read this document
 
 The backend is being written in parallel and moved twice during this review. As of

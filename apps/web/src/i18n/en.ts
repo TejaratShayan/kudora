@@ -804,7 +804,6 @@ export const en = {
       auth_token_replay_detected: 'Reused session token detected',
       auth_token_family_revoked: 'All sessions revoked',
       auth_logout: 'Signed out',
-      auth_csrf_rejected: 'Request rejected by the cross-site check',
       auth_roles_changed: 'Changed roles',
       admin_role_mapping_changed: 'Changed a directory group to role mapping',
       admin_role_override_granted: 'Granted a role directly',

@@ -1,4 +1,4 @@
-import { clearTokens, getAccessToken, getCsrfToken, setTokens } from '../session-token';
+import { clearTokens, getAccessToken, setTokens } from '../session-token';
 import type { KudoraApi } from '../client';
 import type {
   AdjustStockInput,
@@ -97,8 +97,6 @@ export class ApiError extends Error {
   }
 }
 
-/** Methods that change state, and therefore need the CSRF header. */
-const UNSAFE = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 
 async function send(path: string, init?: RequestInit): Promise<Response> {
   /**
@@ -119,10 +117,6 @@ async function send(path: string, init?: RequestInit): Promise<Response> {
   const token = getAccessToken();
   if (token !== null) headers.set('Authorization', `Bearer ${token}`);
 
-  const csrf = getCsrfToken();
-  if (csrf !== null && UNSAFE.has((init?.method ?? 'GET').toUpperCase())) {
-    headers.set('x-csrf-token', csrf);
-  }
 
   return fetch(`${BASE}${path}`, { credentials: 'include', ...init, headers });
 }
@@ -157,8 +151,8 @@ async function refreshOnce(): Promise<boolean> {
     try {
       const res = await send('/auth/refresh', { method: 'POST' });
       if (!res.ok) return false;
-      const body = (await res.json()) as AuthSession & { accessToken: string; csrfToken: string };
-      setTokens({ accessToken: body.accessToken, csrfToken: body.csrfToken });
+      const body = (await res.json()) as AuthSession & { accessToken: string };
+      setTokens({ accessToken: body.accessToken });
       return true;
     } catch {
       return false;
@@ -221,7 +215,6 @@ function qs(params: Record<string, string | number | undefined | null | string[]
  */
 interface LoginBody {
   accessToken: string;
-  csrfToken: string;
   user: AuthSession['user'];
 }
 
@@ -230,8 +223,8 @@ export const httpClient: KudoraApi = {
     const res = await send('/auth/login', { method: 'POST', body: JSON.stringify(input) });
     if (!res.ok) return fail(res);
     const body = (await res.json()) as LoginBody;
-    setTokens({ accessToken: body.accessToken, csrfToken: body.csrfToken });
-    return { user: body.user, accessToken: body.accessToken, csrfToken: body.csrfToken, impersonatedBy: null };
+    setTokens({ accessToken: body.accessToken });
+    return { user: body.user, accessToken: body.accessToken, impersonatedBy: null };
   },
 
   async logout(): Promise<void> {
@@ -253,9 +246,8 @@ export const httpClient: KudoraApi = {
       '/auth/me',
     );
     const accessToken = getAccessToken();
-    const csrfToken = getCsrfToken();
-    if (accessToken === null || csrfToken === null) return null;
-    return { user: me.user, accessToken, csrfToken, impersonatedBy: me.impersonatedBy };
+    if (accessToken === null) return null;
+    return { user: me.user, accessToken, impersonatedBy: me.impersonatedBy };
   },
 
   getMe: () => request<MeBundle>('/me'),

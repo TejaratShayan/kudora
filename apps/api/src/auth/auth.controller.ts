@@ -18,8 +18,8 @@ import {
   OkResponseDto,
 } from '../contracts/auth.contracts.js';
 import { AuthService } from './auth.service.js';
-import { CurrentUser, Public, RequireCsrf, Roles } from './auth.decorators.js';
-import { REFRESH_COOKIE, clearAuthCookies, readCookie, setCsrfCookie, setRefreshCookie } from './cookies.js';
+import { CurrentUser, Public, Roles } from './auth.decorators.js';
+import { REFRESH_COOKIE, clearAuthCookies, readCookie, setRefreshCookie } from './cookies.js';
 import type { SessionTokens } from './auth.service.js';
 import type { Principal } from './principal.service.js';
 import type { LoginResponse, MeResponse, OkResponse } from '../contracts/auth.contracts.js';
@@ -39,12 +39,10 @@ export class AuthController {
   /** Sets both cookies and returns the JSON body. Used by login, dev-login, refresh. */
   private issue(response: Response, session: SessionTokens): LoginResponse {
     setRefreshCookie(response, session.refreshToken, session.refreshExpiresAt, this.cookieSettings);
-    setCsrfCookie(response, session.csrfToken, this.cookieSettings);
     return {
       accessToken: session.accessToken,
       expiresIn: session.expiresIn,
       tokenType: 'Bearer',
-      csrfToken: session.csrfToken,
       user: session.user,
     };
   }
@@ -101,17 +99,18 @@ export class AuthController {
 
   /**
    * Public because the access token is expected to have expired — that is the whole
-   * reason to call it. Authentication comes from the refresh cookie, and the CSRF
-   * check is what makes accepting an ambient cookie safe.
+   * reason to call it. Authentication comes from the refresh cookie, which is
+   * httpOnly and SameSite=Strict: the browser will not attach it to a request
+   * originating from another site, and that is now the only thing standing
+   * between an ambient cookie and a cross-site call.
    */
   @Public()
-  @RequireCsrf()
   @Post('refresh')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
     summary: 'Rotate the refresh token and mint a new access token',
     description:
-      'Requires the refresh cookie plus a matching x-csrf-token header. Presenting an already-rotated token revokes the entire token family.',
+      'Authenticated by the refresh cookie alone, which is SameSite=Strict. Presenting an already-rotated token revokes the entire token family.',
   })
   @ApiZodResponse(HttpStatus.OK, LoginResponseDto, 'Rotated')
   @ApiErrorResponses(HttpStatus.UNAUTHORIZED, HttpStatus.FORBIDDEN)
@@ -133,7 +132,6 @@ export class AuthController {
   }
 
   @Public()
-  @RequireCsrf()
   @Post('logout')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Revoke this device’s session' })

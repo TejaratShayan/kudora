@@ -1,30 +1,89 @@
+# Two Ingress objects, one per host.
+#
+# ── Why two, and not one with two rules ──────────────────────────────────────
+#
+# nginx-ingress applies its annotations to the WHOLE Ingress object. The CORS
+# annotations below belong to the API host alone; on a shared object they would
+# also be attached to the static bundle, which needs none of it and would start
+# answering preflights for paths that only ever serve files.
+#
+# ── CORS lives here now ──────────────────────────────────────────────────────
+#
+# The API used to emit these headers itself from a CORS_ORIGINS allowlist. That
+# was removed, so THIS IS THE ONLY PLACE cross-origin access is configured — the
+# annotations are security configuration, not plumbing. Nothing in the API
+# validates an Origin any more, and nothing behind this ingress will refuse one.
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
-  name: kudora
+  name: kudora-web
   namespace: kudora
   annotations:
     cert-manager.io/cluster-issuer: letsencrypt-prod
-    # 2MB avatars plus multipart overhead. The default 1MB rejects them with a
-    # 413 that the browser reports as a bare network error.
-    nginx.ingress.kubernetes.io/proxy-body-size: "4m"
     nginx.ingress.kubernetes.io/force-ssl-redirect: "true"
 spec:
   ingressClassName: nginx
   tls:
-    - hosts: [kudora.example.com]
+    - hosts: [kudora.tejaratshayan.com]
       secretName: kudora-tls
   rules:
-    - host: kudora.example.com
+    - host: kudora.tejaratshayan.com
       http:
         paths:
-          # ONE backend for everything, including /api. The web pod proxies to
-          # the API Service so the browser only ever sees one origin — the
-          # refresh cookie is SameSite=Strict and stops being sent the moment
-          # the API answers from somewhere else.
           - path: /
             pathType: Prefix
             backend:
               service:
                 name: kudora-web
                 port: { number: 80 }
+
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: kudora-api
+  namespace: kudora
+  annotations:
+    cert-manager.io/cluster-issuer: letsencrypt-prod
+    nginx.ingress.kubernetes.io/force-ssl-redirect: "true"
+    # 2MB avatars plus multipart overhead. The default 1MB rejects them with a
+    # 413 that the browser reports as a bare network error.
+    nginx.ingress.kubernetes.io/proxy-body-size: "4m"
+
+    nginx.ingress.kubernetes.io/enable-cors: "true"
+    # THE EXACT WEB ORIGIN, never "*". With allow-credentials the browser
+    # discards any response whose Allow-Origin is a wildcard, and the refresh
+    # cookie goes with it — sign-in would appear to succeed and nothing after it
+    # would work.
+    nginx.ingress.kubernetes.io/cors-allow-origin: "https://kudora.tejaratshayan.com"
+    # Required for the refresh cookie to travel at all.
+    nginx.ingress.kubernetes.io/cors-allow-credentials: "true"
+    nginx.ingress.kubernetes.io/cors-allow-methods: "GET, POST, PATCH, PUT, DELETE, OPTIONS"
+    # Authorization carries the bearer token and Idempotency-Key guards the
+    # coin-moving mutations. A header missing from this list is DROPPED from the
+    # real request by the browser after the preflight, which surfaces at the API
+    # as a missing value rather than as a CORS error — the hardest version of
+    # this bug to read.
+    nginx.ingress.kubernetes.io/cors-allow-headers: "Content-Type, Authorization, Idempotency-Key, X-Request-Id"
+    # The request id is how a bug report is tied to a log line, and a browser
+    # cannot read a response header that is not exposed.
+    nginx.ingress.kubernetes.io/cors-expose-headers: "X-Request-Id"
+    nginx.ingress.kubernetes.io/cors-max-age: "600"
+spec:
+  ingressClassName: nginx
+  tls:
+    # A separate certificate rather than a SAN on the web one: they are issued
+    # and renewed independently, so a problem with one host does not take the
+    # other down with it.
+    - hosts: [kudora-api.tejaratshayan.com]
+      secretName: kudora-api-tls
+  rules:
+    - host: kudora-api.tejaratshayan.com
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: kudora-api
+                port: { number: 3000 }

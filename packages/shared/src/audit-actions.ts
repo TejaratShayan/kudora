@@ -28,7 +28,6 @@ export const AUDIT_ACTIONS = {
   tokenReplayDetected: 'auth.token.replay_detected',
   tokenFamilyRevoked: 'auth.token.family_revoked',
   logout: 'auth.logout',
-  csrfRejected: 'auth.csrf.rejected',
   rolesChanged: 'auth.roles.changed',
   roleMappingChanged: 'admin.role_mapping.changed',
   roleOverrideGranted: 'admin.role_override.granted',

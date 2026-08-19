@@ -14,15 +14,30 @@ data:
   COMPANY_TIMEZONE: "Asia/Tehran"
   DEFAULT_LOCALE: "en"
 
-  # One origin. The browser only ever talks to the web host; nginx proxies /api.
-  API_URL: "https://kudora.example.com/api/v1"
-  WEB_URL: "https://kudora.example.com"
-  CORS_ORIGINS: "https://kudora.example.com"
+  # TWO origins: the app is loaded from one host and calls the API on another.
+  #
+  # There is no CORS_ORIGINS any more — the API no longer emits CORS headers at
+  # all. The ingress does, and the allowlist lives in its annotations. These two
+  # are still read: API_URL for the OpenAPI server entry, WEB_URL for links the
+  # API generates.
+  API_URL: "https://kudora-api.tejaratshayan.com/api/v1"
+  WEB_URL: "https://kudora.tejaratshayan.com"
 
   # Refresh cookies are Secure + SameSite=Strict behind TLS. Setting this false
   # in production is the single change that would make sessions stealable.
   COOKIE_SECURE: "true"
-  COOKIE_DOMAIN: "kudora.example.com"
+  # THE PARENT DOMAIN, not the web host — this is the line that decides whether
+  # sessions work at all.
+  #
+  # Both cookies are set with an explicit Domain. Scoped to kudora.tejaratshayan.com
+  # they are never sent to kudora-api.tejaratshayan.com, so /auth/refresh arrives
+  # without the refresh token at all: sign-in appears to work
+  # and every user is logged out fifteen minutes later when the access token
+  # expires. Scoped to the shared parent, both hosts receive them.
+  #
+  # SameSite=Strict survives this: same-site is judged on the registrable domain,
+  # and both hosts are under tejaratshayan.com.
+  COOKIE_DOMAIN: "tejaratshayan.com"
   JWT_ACCESS_TTL: "15m"
   JWT_REFRESH_TTL: "30d"
 

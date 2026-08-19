@@ -48,7 +48,6 @@ export class AppConfigService {
       port: this.env.API_PORT,
       apiUrl: this.env.API_URL,
       webUrl: this.env.WEB_URL,
-      corsOrigins: this.env.CORS_ORIGINS,
       logLevel: this.env.LOG_LEVEL,
       nodeEnv: this.env.NODE_ENV,
       /**
@@ -87,7 +86,6 @@ export class AppConfigService {
       refreshTtlMs: durationToMs(this.env.JWT_REFRESH_TTL),
       cookieDomain: this.env.COOKIE_DOMAIN,
       cookieSecure: this.env.COOKIE_SECURE,
-      csrfSecret: this.env.CSRF_SECRET,
       /**
        * Belt and braces behind the boot-time production guard: even if that check
        * were ever bypassed, the bypass route itself asks this getter, and it is

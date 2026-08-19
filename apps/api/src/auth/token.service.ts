@@ -282,7 +282,7 @@ export class TokenService {
   }
 
   /**
-   * Constant-time comparison helper for the CSRF check.
+   * Constant-time comparison helper.
    *
    * `===` on two strings short-circuits at the first differing byte, which leaks the
    * length of the matching prefix to a caller who can time the response.

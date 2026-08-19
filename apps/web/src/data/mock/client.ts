@@ -935,7 +935,6 @@ export const mockClient: KudoraApi = {
     return delay({
       user: withAvatar({ ...fx.userDetail(session.seed), roles: session.roles }),
       accessToken: 'mock-access-token',
-      csrfToken: 'mock-csrf-token',
       impersonatedBy: null,
     });
   },
@@ -951,7 +950,6 @@ export const mockClient: KudoraApi = {
     return delay({
       user: withAvatar({ ...fx.userDetail(session.seed), roles: session.roles }),
       accessToken: 'mock-access-token',
-      csrfToken: 'mock-csrf-token',
       impersonatedBy: null,
     });
   },
