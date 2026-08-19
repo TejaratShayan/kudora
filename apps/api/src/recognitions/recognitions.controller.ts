@@ -136,6 +136,50 @@ export class RecognitionsController {
    * moves in the SAME transaction as the reaction row. A count updated after
    * the fact is a count that drifts the first time a request dies in between.
    */
+  /**
+   * One recognition, by id.
+   *
+   * DECLARED AFTER `mine` ON PURPOSE. Nest matches in declaration order, so a
+   * `:id` route above it would swallow `/recognitions/mine` and answer it with
+   * "no such recognition" — the kind of break that looks like a data problem.
+   *
+   * `visibleToViewer`, not `publicOnly`: the wall hides private recognitions
+   * from everyone, but a direct link to one you sent or received should open.
+   * A viewer with no business seeing it gets NOT_FOUND rather than FORBIDDEN,
+   * because "this exists and you may not see it" is itself something they may
+   * not see.
+   */
+  @Get(':id')
+  @ApiOperation({ summary: 'A single recognition' })
+  async one(@Param('id') id: string, @CurrentUser() principal: Principal) {
+    const row = await this.prisma.db.recognition.findFirst({
+      where: { id, AND: [visibleToViewer({ userId: principal.user.id, isAdmin: false })] },
+      select: {
+        id: true,
+        amount: true,
+        message: true,
+        createdAt: true,
+        reactionCount: true,
+        commentCount: true,
+        sender: { select: { id: true, displayName: true, avatarUrl: true } },
+        receiver: { select: { id: true, displayName: true, avatarUrl: true } },
+        tags: { select: { tag: { select: { id: true, slug: true, label: true, color: true, icon: true } } } },
+        reactions: { select: { emoji: true, userId: true } },
+      },
+    });
+    if (row === null) throw new AppException('NOT_FOUND', 'No such recognition.');
+
+    const { reactions, ...rest } = row;
+    const byEmoji = new Map<string, { emoji: string; count: number; mine: boolean }>();
+    for (const reaction of reactions) {
+      const entry = byEmoji.get(reaction.emoji) ?? { emoji: reaction.emoji, count: 0, mine: false };
+      entry.count += 1;
+      if (reaction.userId === principal.user.id) entry.mine = true;
+      byEmoji.set(reaction.emoji, entry);
+    }
+    return { ...rest, reactions: [...byEmoji.values()] };
+  }
+
   @Post(':id/reactions')
   @ApiOperation({
     summary: 'Cheer a recognition, or take the cheer back',

@@ -476,11 +476,33 @@ export const httpClient: KudoraApi = {
 
   getModeration: () => request<ModerationConfig>('/moderation'),
 
-  updateModeration: (input: Partial<ModerationConfig>) =>
-    request<ModerationConfig>('/admin/moderation', {
+  /**
+   * Written through `PATCH /admin/settings`, not a moderation-specific route.
+   *
+   * There is no `/admin/moderation` and there should not be: these four values
+   * ARE settings — the registry already declares `moderation.forbiddenWords`
+   * and its three siblings with per-key validation, and that endpoint is
+   * already SUPER_ADMIN and already audited. A second write path would be a
+   * second thing to secure for no gain. This client used to PATCH
+   * `/admin/moderation`, which simply 404'd, so the moderation screen could
+   * never save.
+   *
+   * Re-reads afterwards because the settings endpoint answers with the settings
+   * bundle, and the caller's contract is a ModerationConfig.
+   */
+  async updateModeration(input: Partial<ModerationConfig>): Promise<ModerationConfig> {
+    const updates: Record<string, unknown> = {};
+    if (input.forbiddenWords !== undefined) updates['moderation.forbiddenWords'] = input.forbiddenWords;
+    if (input.forbiddenEmojis !== undefined) updates['moderation.forbiddenEmojis'] = input.forbiddenEmojis;
+    if (input.playfulPersian !== undefined) updates['moderation.playfulPersian'] = input.playfulPersian;
+    if (input.servatjooEnabled !== undefined) updates['moderation.servatjooEnabled'] = input.servatjooEnabled;
+
+    await request<unknown>('/admin/settings', {
       method: 'PATCH',
-      body: JSON.stringify(input),
-    }),
+      body: JSON.stringify({ updates }),
+    });
+    return request<ModerationConfig>('/moderation');
+  },
 
   sendEmoji: (userId: string, emoji: string) =>
     request<void>(`/users/${userId}/emoji`, { method: 'POST', body: JSON.stringify({ emoji }) }),
@@ -527,11 +549,14 @@ export const httpClient: KudoraApi = {
   createAdminTag: (input: CreateTagInput) =>
     request<AdminTagDto>('/admin/tags', { method: 'POST', body: JSON.stringify(input) }),
 
+  // `/admin/rewards`, not `/rewards`. The latter is the employee-facing
+  // catalogue and is GET-only; POSTing to it 404s.
   createAdminReward: (input: CreateRewardInput) =>
-    request<AdminRewardDto>('/rewards', { method: 'POST', body: JSON.stringify(input) }),
+    request<AdminRewardDto>('/admin/rewards', { method: 'POST', body: JSON.stringify(input) }),
 
+  // Same as rewards: `/vendors` is the read-only supplier list.
   createAdminVendor: (input: CreateVendorInput) =>
-    request<AdminVendorDto>('/vendors', { method: 'POST', body: JSON.stringify(input) }),
+    request<AdminVendorDto>('/admin/vendors', { method: 'POST', body: JSON.stringify(input) }),
 
   /**
    * The API returns raw rows with a Prisma `_count`; the app's type says
