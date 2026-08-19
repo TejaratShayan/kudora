@@ -74,7 +74,7 @@ async function bootstrap(): Promise<void> {
             },
           }
         : false,
-      crossOriginResourcePolicy: { policy: "same-site" },
+      // crossOriginResourcePolicy: { policy: "same-site" },
       // HSTS only makes sense once TLS terminates in front of us.
       hsts: config.isProduction
         ? { maxAge: 31_536_000, includeSubDomains: true }
