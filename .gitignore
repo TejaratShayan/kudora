@@ -2,7 +2,12 @@
 # .env holds real directory credentials. Only .env.example is ever committed.
 .env
 .env.*
+# Nested too. A bare `.env` pattern anchors to this directory, so apps/web/.env
+# was committable — and was committed. `**/` matches at any depth.
+**/.env
+**/.env.*
 !.env.example
+!**/.env.example
 *.pem
 *.key
 *.p12

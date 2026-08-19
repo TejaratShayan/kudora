@@ -5,7 +5,13 @@
 # file that is merely never COPYed has still been shipped.
 .env
 .env.*
+# And at any depth. Verified rather than assumed: with only the two patterns
+# above, `apps/web/.env` was present in the context — a `.env` pattern anchors
+# to the context root, so every subdirectory was unprotected.
+**/.env
+**/.env.*
 !.env.example
+!**/.env.example
 *.pem
 *.key
 *.p12
