@@ -21,7 +21,15 @@
     <meta name="theme-color" content="#3B3A80" />
     <link rel="icon" type="image/svg+xml" href="/brand/kudora-icon-1024.svg" />
     <link rel="apple-touch-icon" href="/brand/apple-touch-icon.png" />
-    <!-- Safari installs from Share → Add to Home Screen and reads these two. -->
+    <!--
+      BOTH capability tags, on purpose. `mobile-web-app-capable` is the
+      standardised name and the one Chrome wants; the `apple-` prefixed one is
+      still the only one older iOS Safari reads, so dropping it to silence
+      Chrome's deprecation notice would break the platform the tag exists for.
+      Chrome only warns when the modern tag is ABSENT, so having both is silent
+      in both browsers.
+    -->
+    <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-title" content="Kudora" />
 
