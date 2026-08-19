@@ -43,7 +43,7 @@ ARG VITE_API_MODE=http
 ARG VITE_API_BASE=/api/v1
 ENV VITE_API_MODE=$VITE_API_MODE
 ENV VITE_API_BASE=$VITE_API_BASE
-COPY .env .env
+COPY ./.env .env
 
 RUN pnpm --filter @kudora/shared build
 RUN pnpm --filter @kudora/web build
