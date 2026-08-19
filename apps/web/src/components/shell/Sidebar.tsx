@@ -55,7 +55,13 @@ export function Sidebar({ panel, groups, me }: SidebarProps) {
     <aside className="flex w-59 shrink-0 flex-col gap-4.5 border-e border-line-2 bg-surface-alt px-3.5 py-5">
       <Brand panel={panel} withSignOut />
 
-      {!isCafe && me && <BalanceCard me={me} />}
+      {/*
+        `me.wallet` and not just `me`: the wallet is null before the first
+        allowance grant, and this card is entirely about the two balances. No
+        card is the honest answer — a card of zeroes would read as "your
+        allowance is spent" when the truth is "it has not been granted".
+      */}
+      {!isCafe && me?.wallet && <BalanceCard me={me} wallet={me.wallet} />}
 
       {/*
        * No inner scroller, and no `flex-1` either.

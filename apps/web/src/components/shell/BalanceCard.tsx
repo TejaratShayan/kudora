@@ -5,7 +5,7 @@ import { useLocale } from '@/stores/ui';
 import { daysLeftInJalaliMonth } from '@kudora/shared';
 
 import { formatKudos, numericFontClass } from '@/lib/format';
-import type { MeBundle } from '@/data/types';
+import type { MeBundle, WalletDto } from '@/data/types';
 
 /**
  * The two balances, side by side, doing opposite things.
@@ -16,13 +16,17 @@ import type { MeBundle } from '@/data/types';
  * first of those unavoidable — an allowance that quietly evaporates at month end
  * is the single most common thing people are upset about in a recognition
  * product, and it is always because nobody told them.
+ *
+ * `wallet` is passed in already narrowed rather than read off `me`, because on
+ * the bundle it is nullable and this card cannot render without it. The caller
+ * decides whether there is a card at all; this component then never has to ask.
  */
-export function BalanceCard({ me }: { me: MeBundle }) {
+export function BalanceCard({ me, wallet }: { me: MeBundle; wallet: WalletDto }) {
   const { t } = useTranslation();
   const locale = useLocale();
   const mono = numericFontClass(locale);
 
-  const { wallet, period } = me;
+  const { period } = me;
 
   /**
    * The allowance GRANTED this period is not on the bundle, so the period's
@@ -31,7 +35,7 @@ export function BalanceCard({ me }: { me: MeBundle }) {
    * slightly short. The figure beside it — what is left — is always exact, which
    * is why the bar is the decoration here and the number is the information.
    */
-  const granted = Math.max(period.defaultAmount, wallet.givingBalance);
+  const granted = Math.max(period?.defaultAmount ?? 0, wallet.givingBalance);
   const given = Math.max(0, granted - wallet.givingBalance);
   const progress = granted > 0 ? Math.min(1, given / granted) : 0;
   /*

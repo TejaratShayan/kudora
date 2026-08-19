@@ -30,7 +30,7 @@ export default function RewardsPage() {
   const rewards = useRewards();
   const mine = useMyRedemptions();
 
-  const spendable = me.data?.wallet.earnedBalance ?? 0;
+  const spendable = me.data?.wallet?.earnedBalance ?? 0;
   const items = (rewards.data ?? []).filter((reward) => reward.isActive);
 
   return (

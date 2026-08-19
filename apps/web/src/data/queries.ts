@@ -362,12 +362,15 @@ export function useCreateRecognition() {
       const previous = qc.getQueryData<MeBundle>(qk.me);
       const cost = input.amount * input.receiverIds.length;
 
-      if (previous) {
+      // No wallet, nothing to decrement optimistically. The mutation still runs
+      // and the server still decides — this branch only skips the preview.
+      if (previous?.wallet) {
+        const wallet = previous.wallet;
         qc.setQueryData<MeBundle>(qk.me, {
           ...previous,
           wallet: {
-            ...previous.wallet,
-            givingBalance: Math.max(0, previous.wallet.givingBalance - cost),
+            ...wallet,
+            givingBalance: Math.max(0, wallet.givingBalance - cost),
           },
         });
       }

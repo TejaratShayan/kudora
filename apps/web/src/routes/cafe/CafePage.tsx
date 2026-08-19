@@ -38,7 +38,7 @@ export default function CafePage() {
 
   const [active, setActive] = useState<ActiveCode | null>(null);
 
-  const spendable = me.data?.wallet.earnedBalance ?? 0;
+  const spendable = me.data?.wallet?.earnedBalance ?? 0;
   const menu = (rewards.data ?? []).filter(
     (reward) => reward.category === 'CAFE' && reward.isActive,
   );

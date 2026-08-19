@@ -120,7 +120,7 @@ export default function GivePage() {
    * button look enabled and fail on send would be the screen lying about a
    * balance it can see.
    */
-  const allowance = me.data?.wallet.givingBalance ?? 0;
+  const allowance = me.data?.wallet?.givingBalance ?? 0;
   const affordable = total <= allowance;
 
   /**

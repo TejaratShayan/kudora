@@ -112,7 +112,7 @@ export default function WallPage() {
   return (
     <div className="page-shell screen-enter max-w-4xl">
       <EmojiRain bursts={bursts} onDone={() => setBursts([])} />
-      {!readOnly && me.data && me.data.wallet.givingBalance > 0 && (
+      {!readOnly && me.data?.wallet && me.data.wallet.givingBalance > 0 && (
         <NudgeBanner amount={me.data.wallet.givingBalance} />
       )}
 

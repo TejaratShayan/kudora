@@ -37,6 +37,8 @@ import { Button } from '@/components/primitives/Button';
 import { EmptyState } from '@/components/primitives/EmptyState';
 import { TagChip } from '@/components/primitives/TagChip';
 import { BalanceCard } from '@/components/shell/BalanceCard';
+import { MobileBars } from '@/components/shell/MobileBars';
+import { Sidebar } from '@/components/shell/Sidebar';
 import { CompanyLockup } from '@/components/shell/CompanyMark';
 import { LogRow, diff } from '@/routes/changelog/ChangeLogPage';
 import type { AuditRow } from '@/data/types';
@@ -112,10 +114,44 @@ describe('renders without a DOM', () => {
   });
 
   it('BalanceCard shows both balances in Persian digits', () => {
-    const html = renderToStaticMarkup(<BalanceCard me={fx.meBundle} />);
+    const html = renderToStaticMarkup(<BalanceCard me={fx.meBundle} wallet={fx.meBundle.wallet!} />);
     // ۳۴۰ᵏ — the giving balance, in the locale's own digits.
     expect(html).toContain('۳۴۰');
     expect(html).toContain('ᵏ');
+  });
+
+  /**
+   * The white screen of 2026-08-19, as a test.
+   *
+   * `GET /me` returns `wallet: null` until the first allowance grant — for a
+   * brand-new user, and for EVERY user on a deployment where no period has been
+   * opened yet. The bundle type said the wallet was always there, so both shells
+   * read `me.wallet.givingBalance` straight through and React Router caught
+   * "Cannot read properties of null (reading 'givingBalance')" during render.
+   * Not a degraded card: nothing rendered at all, for everyone at once.
+   *
+   * Both shells are asserted, because the crash was in the mobile one and the
+   * desktop one had the identical unguarded read a file away.
+   */
+  it('the shells render before the first allowance grant', () => {
+    const ungranted = { ...fx.meBundle, wallet: null, period: null };
+    const shell = (node: React.ReactNode): string =>
+      renderToStaticMarkup(
+        <QueryClientProvider client={new QueryClient()}>
+          <MemoryRouter>{node}</MemoryRouter>
+        </QueryClientProvider>,
+      );
+
+    for (const node of [
+      <MobileBars key="m" panel="employee" groups={[]} title="Wall" me={ungranted} />,
+      <Sidebar key="s" panel="employee" groups={[]} me={ungranted} />,
+    ]) {
+      const html = shell(node);
+      // Rendered, and rendered without inventing a balance: a zero here would
+      // read as "your allowance is spent" rather than "not granted yet".
+      expect(html).not.toContain('ᵏ');
+      expect(html.length).toBeGreaterThan(0);
+    }
   });
 
   it('DateField offers Persian months, never Gregorian ones', () => {

@@ -470,8 +470,22 @@ export interface Page<T> {
 /** Everything the shell needs on first paint, in one round trip. */
 export interface MeBundle {
   user: UserDetail;
-  wallet: WalletDto;
-  period: AllowancePeriodDto;
+  /**
+   * NULL until the first allowance grant. Not a defensive `| null` — a real
+   * state the server reaches by design: `GET /me` reads the wallet and refuses
+   * to create one, because wallets are born from the period grant or the first
+   * coin movement, and inventing an empty row on a GET would put it in the
+   * ledger's way.
+   *
+   * So it is null for a brand-new user, and for EVERYONE when no period has been
+   * opened yet. Both are ordinary on a fresh deployment. This used to be typed
+   * non-null, the server sent null anyway, and the shell crashed on first paint
+   * with "Cannot read properties of null (reading 'givingBalance')" — a white
+   * screen for every user at once. Read it with `?.` and treat absent as zero.
+   */
+  wallet: WalletDto | null;
+  /** Null when no period is OPEN — nobody can give until an admin opens one. */
+  period: AllowancePeriodDto | null;
   unreadNotifications: number;
   /** Effective, admin-editable; the UI must never read the constant instead. */
   settings: {

@@ -50,7 +50,7 @@ export function MobileBars({ panel, groups, me, title }: MobileBarsProps) {
         <Brand panel={panel} compact />
         <span className="min-w-0 flex-1 truncate text-md font-semibold text-ink">{title}</span>
 
-        {!isCafe && me && (
+        {!isCafe && me?.wallet && (
           <span className={cn('flex shrink-0 flex-col items-end text-sm leading-tight', mono)}>
             <bdi className="text-warn">{formatKudos(me.wallet.givingBalance, locale)}</bdi>
             <bdi className="text-accent-strong">{formatKudos(me.wallet.earnedBalance, locale)}</bdi>
