@@ -4,6 +4,7 @@ import { defineConfig } from 'vitest/config';
 
 const HERE = import.meta.dirname;
 
+
 /**
  * Vitest configuration for the API's integration suite.
  *
