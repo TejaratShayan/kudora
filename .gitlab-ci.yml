@@ -125,6 +125,14 @@ build_api:
   tags:
     - runner
 
+build_worker:
+  extends: .build_app_template
+  variables:
+    APP: kudora-worker
+    DOCKER_FILE: apps/api/Dockerfile
+  tags:
+    - runner
+
 build_web:
   extends: .build_app_template
   variables:
