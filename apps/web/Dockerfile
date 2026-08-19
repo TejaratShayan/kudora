@@ -40,7 +40,7 @@ COPY apps/web apps/web
 COPY tsconfig.base.json ./
 
 ARG VITE_API_MODE=http
-ARG VITE_API_BASE=/api/v1
+ARG VITE_API_BASE=https://kudora-api.tejaratshayan.com/api/v1
 ARG VITE_API_ORIGIN=https://kudora-api.tejaratshayan.com
 ENV VITE_API_MODE=$VITE_API_MODE
 ENV VITE_API_BASE=$VITE_API_BASE
