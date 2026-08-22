@@ -23,7 +23,7 @@ import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import type { Request, Response } from 'express';
 
 import { AppException } from '../common/errors.js';
-import { CurrentUser } from '../auth/auth.decorators.js';
+import { CurrentUser, Public } from '../auth/auth.decorators.js';
 import { ProfilesService } from './profiles.service.js';
 import type { Principal } from '../auth/principal.service.js';
 
@@ -48,6 +48,26 @@ export class ProfilesController {
   /**
    * Serves the bytes.
    *
+   * PUBLIC, and it has to be: an `<img src>` cannot send an Authorization header,
+   * and this guard is bearer-only on purpose — no cookie fallback, no
+   * query-string fallback. Behind the guard this route returned 401 to every
+   * browser that ever asked, and Avatar.tsx swallowed it as its ordinary
+   * "directory photo went stale" fallback, so every picture in the product
+   * silently rendered as initials and nothing anywhere said why.
+   *
+   * WHAT THAT COSTS, stated rather than glossed: anyone who can reach the API
+   * and holds a user id can read that person's photo. The ids are uuidv7, so
+   * they cannot be walked by counting, and they are only handed out to
+   * authenticated callers — but there is no credential on this request, and a
+   * leaked id is a permanently readable face. 404-vs-200 also tells an
+   * unauthenticated caller whether a given id has a picture.
+   *
+   * That was weighed against the alternative — a signed capability URL — and
+   * this is the deliberate choice for an internal directory on an internal
+   * network. It is the ONLY unauthenticated read in the product, and it must
+   * stay the only one: nothing here reveals a name, a department, a balance or
+   * a message, and the next route that wants `@Public()` almost certainly does.
+   *
    * THREE HEADERS ARE LOAD-BEARING:
    *
    *  - `X-Content-Type-Options: nosniff` stops a browser second-guessing the type we
@@ -60,6 +80,7 @@ export class ProfilesController {
    *    stamped from `avatarUpdatedAt`. A new picture is a new URL.
    */
   @Get('users/:id/avatar')
+  @Public()
   @Header('X-Content-Type-Options', 'nosniff')
   @Header('Content-Security-Policy', "default-src 'none'; sandbox")
   @Header('Cache-Control', 'private, max-age=31536000, immutable')
