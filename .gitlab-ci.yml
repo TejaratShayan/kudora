@@ -64,7 +64,7 @@ before_script:
         # that proves the change works never runs it. Leaving it out is why a CI-only commit skipped
         # both builds and then failed the deploy job with "nothing to commit".
         # - .gitlab-ci.yml
-      if: '$CI_COMMIT_REF_NAME == "master" || $CI_COMMIT_REF_NAME == "uat" || $CI_COMMIT_REF_NAME == "production" ||  $CI_COMMIT_REF_NAME == "develop" ||  $CI_COMMIT_REF_NAME == "staging"'
+    - if: '$CI_COMMIT_REF_NAME == "master" || $CI_COMMIT_REF_NAME == "uat" || $CI_COMMIT_REF_NAME == "production" ||  $CI_COMMIT_REF_NAME == "develop" ||  $CI_COMMIT_REF_NAME == "staging"'
   stage: build
   artifacts:
     paths:
