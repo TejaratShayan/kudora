@@ -27,9 +27,35 @@ const distinguishedName = z
     message: 'expected a distinguished name like CN=Group,OU=Unit,DC=example,DC=com',
   });
 
+/**
+ * A GROUP's distinguished name, which in Active Directory always begins `CN=`.
+ *
+ * The extra rule exists because of the mistake it catches, which is an easy one
+ * to make and gives no feedback at all: pasting the DN of the ORGANISATIONAL
+ * UNIT people sit in rather than of a group they belong to —
+ *
+ *   OU=Human Resource,OU=Clients,DC=tejaratshayan,DC=com     <- never matches
+ *   CN=HR Team,OU=Human Resource,OU=Clients,DC=...           <- a group
+ *
+ * `memberOf` lists GROUP DNs and nothing else. Where a user's account object
+ * sits in the OU tree is a different relationship, and it never appears in
+ * `memberOf`, so a mapping keyed on an OU can never match anybody. It is
+ * accepted, stored, listed in the admin panel and silently inert — exactly the
+ * "a mapping that never matches is indistinguishable from one that was never
+ * created" failure that normaliseDn was written to avoid.
+ *
+ * Mapping an OU to a role is a reasonable thing to want and is simply not what
+ * this field does. It would need to match on the user's own DN suffix, which is
+ * a separate feature, not a different value in this box.
+ */
+const groupDistinguishedName = distinguishedName.refine((v) => /^CN=/i.test(v.trim()), {
+  message:
+    'expected a GROUP dn, which starts with CN= — memberOf lists groups, never the OU a user sits in',
+});
+
 export const createRoleMappingSchema = z
   .object({
-    groupDn: distinguishedName,
+    groupDn: groupDistinguishedName,
     role: roleSchema,
     isActive: z.boolean().default(true),
   })

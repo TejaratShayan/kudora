@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { RoleResolverService } from '../../src/auth/role-resolver.service.js';
 import { readMemberOf } from '../../src/ldap/ldap.service.js';
+import { createRoleMappingSchema } from '../../src/contracts/admin.contracts.js';
 import { makeUser, prisma } from '../setup/db.js';
 import type { PrismaService } from '../../src/prisma/prisma.service.js';
 import type { Entry } from 'ldapts';
@@ -152,5 +153,42 @@ describe('readMemberOf', () => {
       groups: ['CN=Z,DC=x'],
       complete: true,
     });
+  });
+});
+
+/**
+ * The DN box in the Access screen accepts anything DN-shaped, and an OU DN is
+ * DN-shaped. Pasting the OU that HR staff sit in produces a mapping that is
+ * stored, listed, active, and matches nobody — the admin sees a row that looks
+ * correct and a role that never arrives.
+ */
+describe('role mapping validation', () => {
+  it('REJECTS the OU a user sits in, which memberOf never contains', () => {
+    const result = createRoleMappingSchema.safeParse({
+      groupDn: 'OU=Human Resource,OU=Clients-Computers,OU=Clients,DC=tejaratshayan,DC=com',
+      role: 'HR_ADMIN',
+    });
+
+    expect(result.success).toBe(false);
+    expect(result.error?.issues[0]?.message).toContain('CN=');
+  });
+
+  it('accepts a group DN inside that same OU', () => {
+    const result = createRoleMappingSchema.safeParse({
+      groupDn: 'CN=HR Team,OU=Human Resource,OU=Clients-Computers,OU=Clients,DC=tejaratshayan,DC=com',
+      role: 'HR_ADMIN',
+    });
+
+    expect(result.success).toBe(true);
+  });
+
+  it('a group DN carrying spaces and ampersands is still fine', () => {
+    // Real DNs from this directory: `CN=Business & Support,OU=Business & Support,…`
+    const result = createRoleMappingSchema.safeParse({
+      groupDn: 'CN=Business & Support,OU=Business & Support,DC=tejaratshayan,DC=com',
+      role: 'TEAM_LEAD',
+    });
+
+    expect(result.success).toBe(true);
   });
 });
