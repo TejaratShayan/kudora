@@ -118,6 +118,14 @@ export class AppConfigService {
   }
 
   /**
+   * The AD group that bootstraps the first SUPER_ADMIN, or null to do nothing.
+   * Read once at boot by SuperAdminBootstrap and never in a request path.
+   */
+  get bootstrapSuperAdminGroupDn(): string | null {
+    return this.env.BOOTSTRAP_SUPER_ADMIN_GROUP_DN?.trim() ?? null;
+  }
+
+  /**
    * BOOTSTRAP values only. Nothing in a request path may read these — the Setting
    * table is authoritative once seeded, or the admin panel silently does nothing.
    */

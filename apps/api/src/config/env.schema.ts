@@ -156,6 +156,28 @@ export const envSchema = z.object({
   LDAP_FOLLOW_REFERRALS: bool(false),
   LDAP_CACHE_TTL: z.coerce.number().int().min(0).default(300),
   LDAP_SYNC_CRON: cron.default('0 2 * * *'),
+  /**
+   * The AD group whose members are SUPER_ADMIN, applied as a role mapping at boot.
+   *
+   * It exists to break a deadlock rather than to add a way of granting roles:
+   * every route on AccessAdminController requires SUPER_ADMIN, including the one
+   * that CREATES role mappings, so on a fresh deployment against a real directory
+   * there is no first administrator and no way to appoint one. The alternatives
+   * were a hardcoded account or an INSERT run by hand against production; this is
+   * neither, and it is swappable the way the bind identity is.
+   *
+   * Applied ONCE. If a mapping for this DN already exists it is left exactly as
+   * it is, so the admin panel stays authoritative after first run — including a
+   * deliberate deactivation. Pointing this at a different group is then the
+   * config-only way back in if the panel is ever used to lock everybody out.
+   */
+  BOOTSTRAP_SUPER_ADMIN_GROUP_DN: optionalString.refine(
+    (v) => v === undefined || /^CN=/i.test(v.trim()),
+    {
+      message:
+        'expected a GROUP dn starting with CN= — memberOf lists groups, never the OU a user sits in',
+    },
+  ),
   // Consumed by docker-compose / the offline OpenLDAP container only.
   LDAP_ADMIN_PASSWORD: optionalString,
   LDAP_CONFIG_PASSWORD: optionalString,

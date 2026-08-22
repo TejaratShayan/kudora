@@ -67,6 +67,14 @@ data:
   LDAP_CACHE_TTL: "300"
   LDAP_SYNC_CRON: "0 2 * * *"
 
+  # The AD group that appoints the first administrators. Creating a role mapping
+  # requires SUPER_ADMIN, so on a fresh cluster nobody can open the Access screen
+  # until this has run once. A GROUP dn (CN=…), never an OU.
+  #
+  # Applied once. After that the admin panel owns this mapping — a restart will
+  # not re-enable one that has been switched off.
+  BOOTSTRAP_SUPER_ADMIN_GROUP_DN: ""
+
   # Background jobs. Overridden per-deployment: false on the scaled API, true on
   # the single worker replica.
   JOBS_ENABLED: "false"
