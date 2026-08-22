@@ -1,7 +1,7 @@
 import { useState } from 'react';
 
 import { cn } from '@/lib/cn';
-import { avatarHueIndex, initialsFor, initialsFontSize } from '@/lib/avatar';
+import { avatarHueIndex, avatarSrc, initialsFor, initialsFontSize } from '@/lib/avatar';
 import type { UserSummary } from '@/data/types';
 
 export type AvatarSize = 22 | 26 | 28 | 34 | 38 | 44 | 72;
@@ -66,7 +66,7 @@ export function Avatar({
   if (user.avatarUrl && !failed) {
     return (
       <img
-        src={user.avatarUrl}
+        src={avatarSrc(user.avatarUrl)}
         alt={decorative ? '' : label}
         aria-hidden={decorative || undefined}
         width={size}

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { avatarHueIndex, initialsFor } from './avatar';
+import { avatarHueIndex, avatarSrc, initialsFor } from './avatar';
 
 /**
  * Initials avatars are the normal case for ~89% of the directory, so these are
@@ -66,5 +66,49 @@ describe('avatarHueIndex', () => {
       expect(index).toBeGreaterThanOrEqual(0);
       expect(index).toBeLessThan(8);
     }
+  });
+});
+
+/**
+ * The split-origin bug, pinned.
+ *
+ * `avatarUrl` is stored root-relative, so an `<img>` resolved it against the
+ * PAGE's origin — the web host — while only the API host serves that path. The
+ * symptom was a picture that loaded when pasted into an address bar and never
+ * loaded inside the app.
+ */
+describe('avatarSrc', () => {
+  const STORED = '/api/v1/users/019a2b3c-4d5e-7f80-9192-a3b4c5d6e7f8/avatar?v=1755000000000';
+  // What VITE_API_BASE holds in the deployment this broke in.
+  const SPLIT = 'https://kudora-api.tejaratshayan.com/api/v1';
+
+  it('sends the request to the API HOST, not to the page it is rendered on', () => {
+    expect(avatarSrc(STORED, SPLIT)).toBe(
+      'https://kudora-api.tejaratshayan.com/api/v1/users/019a2b3c-4d5e-7f80-9192-a3b4c5d6e7f8/avatar?v=1755000000000',
+    );
+  });
+
+  it('does not double the /api/v1 the stored path already carries', () => {
+    // Both the stored value and the base carry it; concatenating gives
+    // …/api/v1/api/v1/users/… and a 404 that looks exactly like the bug it fixed.
+    expect(avatarSrc(STORED, SPLIT)).not.toContain('/api/v1/api/v1');
+  });
+
+  it('keeps the version stamp, which is what makes immutable caching safe', () => {
+    expect(avatarSrc(STORED, SPLIT)).toContain('?v=1755000000000');
+  });
+
+  it('is a no-op when one host serves both — the single-origin deployment', () => {
+    expect(avatarSrc(STORED, '/api/v1')).toBe(STORED);
+  });
+
+  it('leaves an absolute URL alone', () => {
+    const url = 'https://cdn.example.invalid/photo.png';
+    expect(avatarSrc(url)).toBe(url);
+  });
+
+  it("leaves the mock client's data URLs alone", () => {
+    const url = 'data:image/png;base64,iVBORw0KGgo=';
+    expect(avatarSrc(url)).toBe(url);
   });
 });

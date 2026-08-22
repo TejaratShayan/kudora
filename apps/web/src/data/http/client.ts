@@ -84,7 +84,12 @@ import type {
  * attaches it here rather than relying on the ambient cookie.
  */
 
-const BASE = import.meta.env.VITE_API_BASE ?? '/api/v1';
+/**
+ * Exported because it is not only this module's concern any more: an avatar is
+ * fetched by the BROWSER from an `<img>` rather than by `request()`, and it has
+ * to reach the same origin. See avatarSrc in lib/avatar.ts.
+ */
+export const API_BASE = import.meta.env.VITE_API_BASE ?? '/api/v1';
 
 export class ApiError extends Error {
   constructor(
@@ -118,7 +123,7 @@ async function send(path: string, init?: RequestInit): Promise<Response> {
   if (token !== null) headers.set('Authorization', `Bearer ${token}`);
 
 
-  return fetch(`${BASE}${path}`, { credentials: 'include', ...init, headers });
+  return fetch(`${API_BASE}${path}`, { credentials: 'include', ...init, headers });
 }
 
 async function fail(res: Response): Promise<never> {

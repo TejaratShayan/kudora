@@ -9,6 +9,8 @@
  * semantics (DESIGN.md §1).
  */
 
+import { API_BASE } from '@/data/http/client';
+
 const HUE_COUNT = 8; // must match avatarHues.length in src/theme/local-tokens.ts
 
 /**
@@ -134,4 +136,34 @@ function upper(text: string): string {
 export function initialsFontSize(sizePx: number, glyphCount: number): number {
   const base = sizePx * (glyphCount > 1 ? 0.38 : 0.46);
   return Math.max(9, Math.round(base));
+}
+
+/**
+ * Where the browser should actually fetch an avatar from.
+ *
+ * The API stores `avatarUrl` as a ROOT-RELATIVE path — `/api/v1/users/<id>/avatar?v=…`
+ * — which an `<img>` resolves against the page's own origin. That is right when
+ * one host serves both the app and the API, and wrong the moment they are split:
+ * the app is on kudora.tejaratshayan.com and the API on kudora-api.…, so the
+ * browser asked the web host for a path only the API host serves. The image
+ * loaded perfectly when pasted into an address bar (that IS the API host) and
+ * never loaded inside the app, which is a confusing pair of facts to be handed.
+ *
+ * Fixed here rather than by minting an absolute URL server-side, because
+ * `avatarUrl` is a stored column: baking today's public hostname into it would
+ * turn a DNS change into a data migration.
+ *
+ * The stored value carries the `/api/v1` prefix and `API_BASE` ends with it, so
+ * the prefix is dropped before joining or the path arrives doubled. Absolute and
+ * `data:` URLs — the mock client's fixtures — are returned untouched.
+ *
+ * `base` is a parameter rather than only a module read because the bug lives in
+ * the SPLIT-origin case, and under test VITE_API_BASE is unset — so a test that
+ * relies on the ambient value exercises single-origin, where the broken version
+ * and the fixed one return the same string. It passed against both until the
+ * base was made injectable.
+ */
+export function avatarSrc(avatarUrl: string, base: string = API_BASE): string {
+  if (/^(https?:)?\/\//.test(avatarUrl) || avatarUrl.startsWith('data:')) return avatarUrl;
+  return `${base}${avatarUrl.replace(/^\/api\/v1/, '')}`;
 }
