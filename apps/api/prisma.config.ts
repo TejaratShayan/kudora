@@ -2,6 +2,7 @@ import { resolve } from 'node:path';
 import { config as loadEnv } from 'dotenv';
 import { defineConfig } from 'prisma/config';
 
+
 // Prisma 7 no longer auto-loads .env — without this, every CLI command fails with
 // "Cannot resolve environment variable: DATABASE_URL". The monorepo keeps a single
 // .env at the repo root, two levels above this file. There is no .env in a
