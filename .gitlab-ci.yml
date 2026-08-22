@@ -54,17 +54,17 @@ before_script:
     #
     # One Dockerfile builds all three binaries, so a change anywhere in the Go tree or the dashboard
     # affects every app: the list below is the same for all three on purpose.
-    - changes:
-        - api/*
-        - web/*    
-        - api/**/*
-        - web/**/*
-        - Dockerfile*
+    # - changes:
+    #     - api/*
+    #     - web/*    
+    #     - api/**/*
+    #     - web/**/*
+    #     - Dockerfile*
         # This file too: a change to how an image is BUILT has to produce an image, or the pipeline
         # that proves the change works never runs it. Leaving it out is why a CI-only commit skipped
         # both builds and then failed the deploy job with "nothing to commit".
-        - .gitlab-ci.yml
-      if: $CI_COMMIT_REF_NAME == 'master' || $CI_COMMIT_REF_NAME == 'uat' || $CI_COMMIT_REF_NAME == 'production' ||  $CI_COMMIT_REF_NAME == 'develop' ||  $CI_COMMIT_REF_NAME == 'staging'
+        # - .gitlab-ci.yml
+      if: '$CI_COMMIT_REF_NAME == "master" || $CI_COMMIT_REF_NAME == "uat" || $CI_COMMIT_REF_NAME == "production" ||  $CI_COMMIT_REF_NAME == "develop" ||  $CI_COMMIT_REF_NAME == "staging"'
   stage: build
   artifacts:
     paths:
