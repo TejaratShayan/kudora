@@ -406,6 +406,7 @@ export class AuthService {
       userId: provisioned.userId,
       persistedRoles: persisted.roles,
       directoryGroupDns: directoryUser.memberOf,
+      directoryGroupsComplete: directoryUser.memberOfComplete,
     });
 
     const { changed, before } = await this.roles.persistRoles(provisioned.userId, effective);

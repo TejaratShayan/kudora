@@ -25,8 +25,23 @@ export interface DirectoryUser {
   readonly departmentRaw: string | null;
   /** `manager` as a DN. Resolved to a local user id in a second sync pass. */
   readonly managerDn: string | null;
-  /** Group DNs, the input to role mapping. */
+  /** Group DNs, the input to role mapping. Possibly PARTIAL — see the flag below. */
   readonly memberOf: readonly string[];
+  /**
+   * False when AD returned `memberOf` as a RANGE it did not finish.
+   *
+   * Active Directory caps a multi-valued attribute at MaxValRange (1500 by
+   * default) and signals the truncation by RENAMING the attribute in the reply:
+   * `memberOf;range=0-1499`. A client that asks for `memberOf` by name finds no
+   * such key and reads an empty list — which is indistinguishable from "belongs
+   * to no groups", and role resolution revokes every group-derived role on that
+   * basis. An admin in enough groups is quietly demoted at the next login.
+   *
+   * We do not chase the remaining ranges. This flag says only "the answer is
+   * incomplete", which is the fact role resolution actually needs: an incomplete
+   * membership read must not be used to REVOKE anything.
+   */
+  readonly memberOfComplete: boolean;
   readonly userAccountControl: number | null;
   readonly isDisabled: boolean;
   /** `whenCreated`. Drives the prorated joiner allowance. */

@@ -56,6 +56,32 @@ function allStrings(value: AttributeValue | undefined): string[] {
     .filter((s) => s.length > 0);
 }
 
+/**
+ * `memberOf`, and whether AD finished sending it.
+ *
+ * AD truncates a multi-valued attribute at MaxValRange (1500 by default) and
+ * says so by renaming the attribute in the reply rather than by any flag or
+ * error: `memberOf` comes back as `memberOf;range=0-1499`. So a plain read by
+ * name finds nothing at all and yields `[]` — the same answer as "member of no
+ * groups", which is how a user in many groups loses every mapped role.
+ *
+ * A range ending in `*` is the last chunk and therefore complete; anything else
+ * is a prefix of the truth. An absent attribute IS genuinely "no groups" — AD
+ * omits empty attributes — so that case stays complete.
+ */
+export function readMemberOf(entry: Entry): { groups: string[]; complete: boolean } {
+  const exact = attr(entry, 'memberOf');
+  if (exact !== undefined) return { groups: allStrings(exact), complete: true };
+
+  for (const key of Object.keys(entry)) {
+    const match = /^memberof;range=\d+-(\d+|\*)$/i.exec(key);
+    if (match === null) continue;
+    return { groups: allStrings(entry[key]), complete: match[1] === '*' };
+  }
+
+  return { groups: [], complete: true };
+}
+
 /** Case-insensitive attribute read: AD's LDAP responses do not preserve case. */
 function attr(entry: Entry, name: string): AttributeValue | undefined {
   if (name in entry) return entry[name];
@@ -190,6 +216,7 @@ export class LdapService {
     // Rather than invent one from the DN — which moves — we skip the entry.
     if (objectGuid === null || samAccountName === null) return null;
 
+    const membership = readMemberOf(entry);
     const uac = parseUserAccountControl(firstString(attr(entry, 'userAccountControl')));
     const displayName =
       firstString(attr(entry, 'displayName')) ?? firstString(attr(entry, 'cn')) ?? samAccountName;
@@ -207,7 +234,8 @@ export class LdapService {
       title: firstString(attr(entry, 'title')),
       departmentRaw: firstString(attr(entry, 'department')),
       managerDn: firstString(attr(entry, 'manager')),
-      memberOf: allStrings(attr(entry, 'memberOf')),
+      memberOf: membership.groups,
+      memberOfComplete: membership.complete,
       userAccountControl: uac,
       isDisabled: isDisabled(uac),
       createdAt: parseGeneralizedTime(firstString(attr(entry, 'whenCreated'))),

@@ -142,6 +142,7 @@ export class LdapSyncService {
           userId: result.userId,
           persistedRoles: persisted.roles,
           directoryGroupDns: directoryUser.memberOf,
+          directoryGroupsComplete: directoryUser.memberOfComplete,
         });
         const changed = await this.roles.persistRoles(result.userId, effective);
         if (changed.changed) {

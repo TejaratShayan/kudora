@@ -91,10 +91,37 @@ export class RoleResolverService {
     userId: string;
     persistedRoles: readonly Role[];
     directoryGroupDns?: readonly string[];
+    /**
+     * Whether the directory read above returned the WHOLE membership. False when
+     * AD truncated `memberOf` into ranges (see readMemberOf in ldap.service).
+     * A partial list is treated as no fresh read at all: it is a fine basis for
+     * confirming a role and a terrible one for revoking one.
+     */
+    directoryGroupsComplete?: boolean;
   }): Promise<Role[]> {
     const roles = new Set<Role>([Role.EMPLOYEE]);
 
-    if (input.directoryGroupDns === undefined) {
+    /*
+     * An INCOMPLETE membership read is demoted to "no fresh read".
+     *
+     * The replacement rule below is what makes an AD revocation actually take
+     * effect, and it only holds if the group list is the whole truth. When AD
+     * truncates `memberOf` the list is a prefix, and every group past the cut
+     * looks exactly like a group the user was removed from — so a user in more
+     * than MaxValRange groups would be stripped of every mapped role at login
+     * and the demotion would be persisted. Falling back to the roles already on
+     * the row delays a genuine revocation until a complete read; silently
+     * revoking on a truncated one is not a trade worth making.
+     */
+    const truncated = input.directoryGroupDns !== undefined && input.directoryGroupsComplete === false;
+    if (truncated) {
+      this.logger.warn(
+        { userId: input.userId, received: input.directoryGroupDns?.length ?? 0 },
+        'Directory returned a truncated group membership; keeping persisted roles',
+      );
+    }
+
+    if (input.directoryGroupDns === undefined || truncated) {
       // No fresh directory read (an ordinary request, or an admin recompute): the
       // roles already on the User row stand. They were written by the last login or
       // the last sync, both of which did have a directory read.
