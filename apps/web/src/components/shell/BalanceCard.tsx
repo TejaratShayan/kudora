@@ -21,12 +21,24 @@ import type { MeBundle, WalletDto } from '@/data/types';
  * the bundle it is nullable and this card cannot render without it. The caller
  * decides whether there is a card at all; this component then never has to ask.
  */
-export function BalanceCard({ me, wallet }: { me: MeBundle; wallet: WalletDto }) {
+export function BalanceCard({ me, wallet }: { me: MeBundle; wallet: WalletDto | null }) {
   const { t } = useTranslation();
   const locale = useLocale();
   const mono = numericFontClass(locale);
 
   const { period } = me;
+
+  /*
+   * No wallet is a REAL state, not an error: `GET /me` returns null until the
+   * first allowance grant, and on a deployment with no open period that is
+   * everyone. This used to render nothing at all, on the reasoning that a card
+   * of zeroes reads as "your allowance is spent" when the truth is "it has not
+   * been granted". That reasoning still holds — which is why the figures are
+   * dashes and a sentence says why, rather than zeroes. What does not hold is
+   * hiding the card: an empty sidebar answers the question "where are my
+   * balances" with silence.
+   */
+  if (wallet === null) return <EmptyBalances />;
 
   /**
    * The allowance GRANTED this period is not on the bundle, so the period's
@@ -114,6 +126,40 @@ export function BalanceCard({ me, wallet }: { me: MeBundle; wallet: WalletDto })
           </span>
         )}
       </div>
+    </div>
+  );
+}
+
+/**
+ * The same card with nothing in it yet, and the reason spelled out.
+ *
+ * Deliberately dashes rather than zeroes. Zero is a fact about a wallet that
+ * exists; this wallet does not, and the difference is the difference between
+ * "you have spent it all" and "nobody has been given any". The second is an
+ * administrator's problem — an allowance period has to be opened — and the
+ * sentence is what tells them to go and do it.
+ */
+function EmptyBalances() {
+  const { t } = useTranslation();
+
+  return (
+    <div
+      className="rounded-panel border border-line p-3.5"
+      style={{
+        background:
+          'linear-gradient(180deg, var(--color-surface), var(--color-surface-head))',
+      }}
+    >
+      <span className="label-caps">{t('wallet.toGive')}</span>
+      <p className="mt-1 text-[26px] leading-8 font-semibold tracking-[-0.02em] text-muted-3">—</p>
+
+      <hr className="my-3 border-0 border-t border-line-soft" />
+
+      <span className="label-caps">{t('wallet.earned')}</span>
+      <p className="mt-1 text-[26px] leading-8 font-semibold tracking-[-0.02em] text-muted-3">—</p>
+
+      <p className="mt-3 text-xs font-semibold text-ink">{t('wallet.notGranted')}</p>
+      <p className="mt-0.5 text-xs text-muted-2">{t('wallet.notGrantedHint')}</p>
     </div>
   );
 }

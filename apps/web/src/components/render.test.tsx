@@ -114,7 +114,7 @@ describe('renders without a DOM', () => {
   });
 
   it('BalanceCard shows both balances in Persian digits', () => {
-    const html = renderToStaticMarkup(<BalanceCard me={fx.meBundle} wallet={fx.meBundle.wallet!} />);
+    const html = renderToStaticMarkup(<BalanceCard me={fx.meBundle} wallet={fx.meBundle.wallet} />);
     // ۳۴۰ᵏ — the giving balance, in the locale's own digits.
     expect(html).toContain('۳۴۰');
     expect(html).toContain('ᵏ');
@@ -152,6 +152,30 @@ describe('renders without a DOM', () => {
       expect(html).not.toContain('ᵏ');
       expect(html.length).toBeGreaterThan(0);
     }
+  });
+
+  /**
+   * Hiding the card entirely was the first fix for the null wallet, and it
+   * answered "where are my balances?" with an empty sidebar. The card renders
+   * either way now; what changes is that it says why it is empty.
+   */
+  it('the sidebar still shows the balances card before the first grant', () => {
+    const ungranted = { ...fx.meBundle, wallet: null, period: null };
+    const html = renderToStaticMarkup(
+      <QueryClientProvider client={new QueryClient()}>
+        <MemoryRouter>
+          <Sidebar panel="employee" groups={[]} me={ungranted} />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+
+    // Both labels present, so the card is there…
+    expect(html).toContain('برای بخشش');
+    expect(html).toContain('کسب‌شده');
+    // …with dashes rather than zeroes, and the reason underneath.
+    expect(html).toContain('—');
+    expect(html).toContain('هنوز سهمیه‌ای تخصیص نشده');
+    expect(html).not.toContain('۰ᵏ');
   });
 
   it('DateField offers Persian months, never Gregorian ones', () => {

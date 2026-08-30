@@ -99,6 +99,8 @@ export const en = {
     earned: 'Earned',
     reserved: 'reserved',
     givenThisMonth: 'given this month',
+    notGranted: 'No allowance yet',
+    notGrantedHint: 'Nothing to give until an allowance period is open.',
     daysLeft_one: '{{count, number}} day left',
     daysLeft_other: '{{count, number}} days left',
   },

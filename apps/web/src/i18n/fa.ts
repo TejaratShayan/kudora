@@ -96,6 +96,8 @@ export const fa: Resources = {
     earned: 'کسب‌شده',
     reserved: 'رزروشده',
     givenThisMonth: 'بخشیده‌شده این ماه',
+    notGranted: 'هنوز سهمیه‌ای تخصیص نشده',
+    notGrantedHint: 'تا وقتی دورهٔ سهمیه باز نشده، چیزی برای بخشش وجود ندارد.',
     daysLeft_one: '{{count, number}} روز مانده',
     daysLeft_other: '{{count, number}} روز مانده',
   },

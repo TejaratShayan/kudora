@@ -177,3 +177,52 @@ unlike the moderation input, which has it. Paste two emoji into the tag field
 today and both are stored and rendered wherever the tag appears. A picker makes
 that unreachable through the UI, but the input is also reachable by keyboard;
 normalise on save rather than relying on the picker to be the only path in.
+
+---
+
+## The date field's year cannot be typed
+
+**Reported:** 2026-08-30 — "تاریخ تولد فیلدهاش کار نمیکنه، من نمیتونم سال رو تغییر بدم"
+
+### The bug
+
+[`DateField.tsx:137`](apps/web/src/components/primitives/DateField.tsx#L137)
+
+```ts
+onChange={(event) => {
+  const year = Number(event.target.value);
+  // Ignore half-typed years rather than emitting a date in year 14.
+  if (year >= yearFloor && year <= yearCeiling) emit({ ...parts, year });
+}}
+```
+
+The input is **fully controlled** — `value={parts.year}`, and `parts` is derived
+from the `value` prop, which only moves when `emit` fires. Every intermediate
+state of typing a year is out of bounds: from `1405`, backspacing gives `140`,
+which is below `yearFloor` of `1300`, so `emit` is skipped, so the prop never
+changes, so React re-renders `1405` and the keystroke is undone. The same is
+true of every shorter prefix.
+
+The guard is right about not emitting year 14. It is wrong about what to do
+instead: rejecting the keystroke rather than holding it. The field is therefore
+only changeable with the spinner arrows, one year per click — and for a birthday
+that is roughly thirty clicks from the default.
+
+### The fix
+
+Local draft state for the text, committed on blur (or when it parses in range),
+instead of deriving the displayed string from the prop on every keystroke. Then
+`140` can sit in the box unemitted while somebody finishes typing `1370`, and an
+out-of-range value on blur snaps back to the last good one.
+
+### Two more things visible in the same screenshot
+
+- **"تاریخی انتخاب نشده" under a field showing 8 شهریور 1405.** When `value` is
+  empty, `parts` falls back to `today` for display, so the control looks like it
+  holds a date while the caption correctly says it does not. Either show an
+  empty/placeholder state in the three inputs, or drop the caption — showing both
+  at once is the control contradicting itself.
+- **Defaulting a BIRTHDAY to today's year.** 1405 is the furthest possible
+  starting point from any real birth year. `DateField` already takes `minYear` /
+  `maxYear`; the birthday usage should pass a sensible default year too, or the
+  first thing every single person does is fight the field that does not work.

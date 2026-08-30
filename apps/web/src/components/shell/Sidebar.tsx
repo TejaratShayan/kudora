@@ -56,12 +56,14 @@ export function Sidebar({ panel, groups, me }: SidebarProps) {
       <Brand panel={panel} withSignOut />
 
       {/*
-        `me.wallet` and not just `me`: the wallet is null before the first
-        allowance grant, and this card is entirely about the two balances. No
-        card is the honest answer — a card of zeroes would read as "your
-        allowance is spent" when the truth is "it has not been granted".
+        Gated on `me` alone, not on `me.wallet`. The card handles a null wallet
+        itself and says why it is empty — hiding it left the sidebar answering
+        "where are my balances" with nothing at all.
+
+        Still absent for the café counter, which is a shared device and shows
+        nobody's money.
       */}
-      {!isCafe && me?.wallet && <BalanceCard me={me} wallet={me.wallet} />}
+      {!isCafe && me && <BalanceCard me={me} wallet={me.wallet} />}
 
       {/*
        * No inner scroller, and no `flex-1` either.
