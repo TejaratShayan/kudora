@@ -120,6 +120,8 @@ export class LdapSyncService {
     let reactivated = 0;
     let updated = 0;
     let roleChanges = 0;
+    /** Entries the directory gave us that we could not write down. */
+    let failures = 0;
 
     for (const directoryUser of employees) {
       try {
@@ -168,6 +170,14 @@ export class LdapSyncService {
         }
       } catch (error) {
         // One malformed entry must not abort the run for the other 71 people.
+        //
+        // But a failure here is NOT the same as "this person is not in the
+        // directory", and counting it that way is what deactivated the entire
+        // company on 2026-08-30: a schema migration had not been applied, every
+        // `user.update` threw, nothing reached `seenUserIds`, and the leaver pass
+        // then read 69 present employees as 69 leavers. Every failure is counted
+        // and the leaver pass below refuses to run if there were any.
+        failures++;
         this.logger.error(
           { err: error, samAccountName: directoryUser.samAccountName },
           'Failed to provision a directory user; continuing',
@@ -188,20 +198,78 @@ export class LdapSyncService {
       SETTING_KEYS.syncLeaverSafetyFloor,
       DEFAULT_LEAVER_SAFETY_FLOOR,
     );
-    const ratio = activeLocal.length === 0 ? 1 : employees.length / activeLocal.length;
+
+    /*
+     * The ratio is computed on people we SUCCESSFULLY ACCOUNTED FOR, not on
+     * people the directory mentioned.
+     *
+     * It used to be `employees.length / activeLocal.length`, which asks "did the
+     * directory return enough people". That is not the question deactivation
+     * turns on. The question is "did we manage to record enough of them", and
+     * the two came apart catastrophically: a directory that answered perfectly
+     * and a database that rejected every write scored 69/69 = 1.0 and sailed
+     * over the floor, while `seenUserIds` was empty and all 69 were deactivated
+     * as leavers. Everybody was locked out of the product by a sync whose own
+     * summary said `aborted: null`.
+     */
+    const ratio = activeLocal.length === 0 ? 1 : seenUserIds.size / activeLocal.length;
 
     let deactivated = 0;
-    if (ratio < floor) {
+    /*
+     * Why the SUMMARY carries this and not just the log.
+     *
+     * On 2026-08-30 the run that deactivated the whole company finished with
+     * `aborted: null` and "Directory sync complete". Anyone reading the summary
+     * — including the change log screen — was told it was a clean run. A refusal
+     * to deactivate is a partial run, and the record has to say so.
+     */
+    let leaverPassSkipped: string | null = null;
+
+    if (failures > 0) {
+      /*
+       * ANY failure stops the leaver pass outright, ahead of the ratio.
+       *
+       * A person we could not write down is UNKNOWN, never GONE, and the two
+       * must not share a code path. This is deliberately absolute rather than
+       * proportional: one unexplained failure means the run does not understand
+       * the directory well enough to take anybody's access away, and the cost of
+       * waiting a day to deactivate a real leaver is nothing beside the cost of
+       * deactivating someone who is still here.
+       */
       this.logger.error(
-        { employees: employees.length, activeLocal: activeLocal.length, ratio, floor },
-        'Directory returned far fewer people than we have active; refusing to deactivate anyone',
+        { failures, employees: employees.length, seen: seenUserIds.size },
+        'Some directory users could not be provisioned; refusing to deactivate anyone this run',
       );
       await this.audit.record({
         action: AUDIT_ACTIONS.directorySyncAborted,
         entityType: 'DirectorySync',
         actorId,
-        after: { reason: 'leaver_safety_floor', ratio, floor, employees: employees.length },
+        after: {
+          reason: 'provisioning_failures',
+          failures,
+          employees: employees.length,
+          seen: seenUserIds.size,
+        },
       });
+      leaverPassSkipped = 'provisioning_failures';
+    } else if (ratio < floor) {
+      this.logger.error(
+        { seen: seenUserIds.size, activeLocal: activeLocal.length, ratio, floor },
+        'Accounted for far fewer people than we have active; refusing to deactivate anyone',
+      );
+      await this.audit.record({
+        action: AUDIT_ACTIONS.directorySyncAborted,
+        entityType: 'DirectorySync',
+        actorId,
+        after: {
+          reason: 'leaver_safety_floor',
+          ratio,
+          floor,
+          seen: seenUserIds.size,
+          employees: employees.length,
+        },
+      });
+      leaverPassSkipped = 'leaver_safety_floor';
     } else if (missing.length > 0) {
       deactivated = await this.provisioning.deactivate(missing.map((u) => u.id));
       for (const user of missing) {
@@ -227,7 +295,7 @@ export class LdapSyncService {
       managerLinks,
       roleChanges,
       unmappedDepartments: [...unmappedDepartments],
-      aborted: null,
+      aborted: leaverPassSkipped,
     };
 
     this.logger.log(summary, 'Directory sync complete');
