@@ -140,3 +140,40 @@ Do not start until this is settled — the two produce different data models.
   already used on the current input for exactly that reason; whatever the picker
   emits has to go through the same normalisation or "👍" and "👍🏽" become two
   different entries that look identical in the pill row.
+
+---
+
+## Emoji picker for the tag symbol field
+
+**Asked for:** 2026-08-30
+
+In the tag editor, `نماد` is a plain text input you type an emoji into. Clicking
+it should open the emoji list and let you pick one.
+
+### Where it is
+
+[`LabelsPage.tsx:245`](apps/web/src/routes/labels/LabelsPage.tsx#L245) — a
+`TextInput` bound to `draft.icon`, defaulting to `⭐`.
+
+### Build it with the moderation picker, not beside it
+
+This is the same control as the one wanted on the moderation screen, in a
+different shape: **one** emoji, replacing a value, versus **many**, adding to a
+set. Whichever gets built first should be a shared component in
+`components/primitives/` taking a `multiple` or `value | values` distinction —
+two hand-rolled emoji grids that drift apart is the predictable outcome of
+building them a week apart.
+
+The palette question from the moderation item does NOT apply here. A tag's icon
+is free-form: any emoji is valid, nothing constrains it to a palette, and there
+is no dead-end case to design around. So this one can be built as soon as a
+picker exists — it is the moderation entry that is blocked on a decision, not
+this one.
+
+### Worth fixing while in there
+
+`draft.icon` takes whatever is typed, with no `firstGrapheme` normalisation —
+unlike the moderation input, which has it. Paste two emoji into the tag field
+today and both are stored and rendered wherever the tag appears. A picker makes
+that unreachable through the UI, but the input is also reachable by keyboard;
+normalise on save rather than relying on the picker to be the only path in.
