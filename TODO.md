@@ -226,3 +226,36 @@ out-of-range value on blur snaps back to the last good one.
   starting point from any real birth year. `DateField` already takes `minYear` /
   `maxYear`; the birthday usage should pass a sensible default year too, or the
   first thing every single person does is fight the field that does not work.
+
+---
+
+## Make the settings stepper's number typeable
+
+**Follows from:** the kudos step going from 25 to 1 on 2026-08-30
+
+`Stepper` renders its value as a `<span>`, not an input
+([`CataloguePage.tsx:498`](apps/web/src/routes/catalogue/CataloguePage.tsx#L498)),
+so the two buttons are the only way to change any of these settings.
+
+That was survivable at a step of 25 and is not at a step of 1. Taking
+`allowance.monthlyAmount` from 500 to 1000 is now five hundred clicks. The
+smaller step is right — a bound of 32 has to be reachable — but it only pays off
+once the number can be typed.
+
+### Shape
+
+Value becomes an `<input type="text" inputMode="numeric">` with local draft
+state, committed on blur or Enter, buttons unchanged. Note the same controlled-
+input trap the date field fell into: hold the draft locally while it is being
+typed rather than deriving it from the prop on every keystroke, or a
+half-deleted number snaps back and the field cannot be edited at all.
+
+Locale digits are the other catch — `formatKudos` and `formatNumber` render
+Persian digits, and the input has to accept `۳۰` as well as `30`. Parse both;
+`packages/shared` already has the digit handling.
+
+### Where it lands
+
+`Stepper` lives in `CataloguePage.tsx` and is imported by the settings screen.
+It is a shared primitive in everything but location — move it to
+`components/primitives/` as part of this.

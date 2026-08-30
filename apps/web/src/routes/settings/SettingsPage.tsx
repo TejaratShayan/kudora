@@ -152,12 +152,23 @@ function SettingRow({
   const value = typeof setting.value === 'number' ? setting.value : 0;
 
   /**
-   * The step follows the KIND and the unit rather than being a constant. Kudos
-   * settings move in 25s because that is the coin denomination people think in;
-   * a ratio is basis points, so it moves in 5% steps; a plain count moves in 1s
-   * because "twelve and a half people" is not a number.
+   * The step follows the KIND rather than being a constant: a ratio is stored in
+   * basis points, so its buttons move 5% at a time rather than 0.01%. Everything
+   * else moves by one.
+   *
+   * Kudos amounts used to step by 25, on the reasoning that it is the
+   * denomination people think in. That was wrong about what these controls are
+   * for. They are not a compose box where somebody picks a round number to send
+   * — they are the BOUNDS an administrator sets once, and a bound of 30 or 32 is
+   * as legitimate as one of 25. With a 25 step those were unreachable: the
+   * buttons only ever offer the current value plus a multiple of 25, so a
+   * minimum sitting at 5 could go to 30 or 55 and never to 6.
+   *
+   * The cost is real and is not paid down here: the figure is not typeable, so
+   * a large move is now a lot of clicking. Making it an input is the other half
+   * and is written up in TODO.md.
    */
-  const step = setting.kind === 'ratio' ? 500 : setting.unit === 'kudos' ? 25 : 1;
+  const step = setting.kind === 'ratio' ? 500 : 1;
 
   return (
     <div className="card flex flex-wrap items-center gap-4 px-4.5 py-4">
