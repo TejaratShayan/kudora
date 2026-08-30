@@ -23,6 +23,7 @@ import {
 import { DateField } from '@/components/primitives/DateField';
 import { Toggle } from '@/components/primitives/form';
 import { useSessionStore } from '@/stores/session';
+import { THROW_PALETTE } from '@kudora/shared';
 import type { ProfileBundle, RecognitionDto } from '@/data/types';
 
 /**
@@ -149,7 +150,10 @@ function EmojiThrower({ userId, name }: { userId: string; name: string }) {
   const send = useSendEmoji();
   const [thrown, setThrown] = useState<string | null>(null);
 
-  const PALETTE = ['🎉', '👏', '🔥', '💚', '⭐', '☕', '🌱', '🏆'];
+  // THROW_PALETTE, not a local array. The moderation screen forbids emoji FROM
+  // this set, and while the two lists lived apart an administrator could forbid
+  // one that was never on offer and see nothing happen.
+  const PALETTE = THROW_PALETTE;
 
   if (moderation.data?.servatjooEnabled !== true) return null;
 

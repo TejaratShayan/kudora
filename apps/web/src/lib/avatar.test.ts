@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { avatarHueIndex, avatarSrc, initialsFor } from './avatar';
+import { toLatinDigits } from './format';
 
 /**
  * Initials avatars are the normal case for ~89% of the directory, so these are
@@ -110,5 +111,28 @@ describe('avatarSrc', () => {
   it("leaves the mock client's data URLs alone", () => {
     const url = 'data:image/png;base64,iVBORw0KGgo=';
     expect(avatarSrc(url)).toBe(url);
+  });
+});
+
+/**
+ * Retyping a number the field just showed you.
+ *
+ * The settings stepper displays Persian digits under `fa`, and became typeable
+ * when its step dropped from 25 to 1. Without this conversion the first thing
+ * anybody does — select the value, retype it — parses to NaN and is discarded.
+ */
+describe('toLatinDigits', () => {
+  it('converts the digits the Persian UI actually renders', () => {
+    expect(toLatinDigits('۱۴۰۵')).toBe('1405');
+    expect(Number(toLatinDigits('۵۰۰'))).toBe(500);
+  });
+
+  it('also handles Arabic-Indic, which a pasted number may carry', () => {
+    expect(toLatinDigits('٤٢')).toBe('42');
+  });
+
+  it('leaves Latin digits and everything else alone', () => {
+    expect(toLatinDigits('1405')).toBe('1405');
+    expect(toLatinDigits('۱۲ kudos')).toBe('12 kudos');
   });
 });

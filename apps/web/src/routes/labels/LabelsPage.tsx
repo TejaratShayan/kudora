@@ -29,6 +29,7 @@ import {
   useUpdateAdminTag,
 } from '@/data/queries';
 import type { AdminTagDto } from '@/data/types';
+import { EmojiPicker } from '@/components/primitives/EmojiPicker';
 
 interface Draft {
   slug: string;
@@ -243,7 +244,18 @@ export default function LabelsPage() {
             </Field>
 
             <Field label={t('labels.field.icon')} hint={t('labels.iconHint')}>
-              <TextInput value={draft.icon} onChange={(icon) => setDraft({ ...draft, icon })} />
+              {/*
+                A picker rather than a text box. The old input also took whatever
+                was typed with no grapheme normalisation, so two pasted emoji
+                were stored and rendered wherever the tag appeared; the picker
+                can only ever emit one.
+              */}
+              <EmojiPicker
+                value={draft.icon}
+                mode="one"
+                label={t('labels.field.icon')}
+                onPick={(icon) => setDraft({ ...draft, icon })}
+              />
             </Field>
 
             <Field

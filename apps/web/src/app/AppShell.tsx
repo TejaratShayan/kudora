@@ -149,9 +149,11 @@ export function AppShell({ panel }: { panel: Panel }) {
 
           <main
             id="main"
-            // The bottom padding clears the fixed mobile tab bar; without it the
-            // last row of every screen sits underneath it.
-            className="min-w-0 flex-1 pb-24 md:pb-0"
+            // Ordinary spacing only. The tab-bar clearance moved to the footer
+            // below, which is now the lowest thing on the page — leaving it here
+            // would have put 96px of nothing above a footer that was itself
+            // still underneath the bar.
+            className="min-w-0 flex-1 pb-6 md:pb-0"
           >
             <ErrorBoundary
               // Keyed on the path so navigating away from a broken screen clears
@@ -170,17 +172,26 @@ export function AppShell({ panel }: { panel: Panel }) {
                 <Outlet />
               </Suspense>
             </ErrorBoundary>
-
-            {/*
-              Inside `main`, after the routed screen: the footer belongs to the
-              page content, so it scrolls with it and sits below whatever the
-              screen rendered rather than floating over a short one.
-            */}
-            <div className="page-shell pt-0 pb-6">
-              <SiteFooter />
-            </div>
           </main>
         </div>
+      </div>
+
+      {/*
+        OUTSIDE the frame, on the desk.
+
+        It used to sit inside `main`, after the routed screen, on the reasoning
+        that the footer belonged to the page content. It reads better below the
+        box: the lockup and the copyright are statements about the APPLICATION,
+        not about whichever screen happens to be open, and inside the frame they
+        arrived as the last row of every page.
+
+        `max-w-[1360px] mx-auto` mirrors the frame above so the two line up; the
+        horizontal padding replaces what `page-shell` used to supply. The top
+        border is gone — the frame's own edge is directly above it now, and two
+        rules a few pixels apart looked like a mistake.
+      */}
+      <div className="mx-auto w-full max-w-[1360px] px-4 md:px-1">
+        <SiteFooter className="border-t-0 pt-4 pb-24 md:pb-6" />
       </div>
 
       <ToastViewport />

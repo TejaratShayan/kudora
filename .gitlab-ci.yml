@@ -81,7 +81,7 @@ before_script:
     # runner and docker itself warns about it. The value never reaches the log this way.
     - echo "$LOCAL_REGISTRY_PASS" | docker login -u "$LOCAL_REGISTRY_USER" --password-stdin "$LOCAL_REGISTRY"
     - DOCKER_BUILDKIT=1
-    - echo "- docker build --build-arg CMD=$APP --build-arg LOCAL_REGISTRY=$LOCAL_REGISTRY --build-arg PORT=$PORT --build-arg VERSION=$CONTAINER_TAG -t $CONTAINER_RELEASE_IMAGE -f $DOCKER_FILE ."
+    - echo "- docker build --build-arg CMD=$APP --build-arg LOCAL_REGISTRY=$LOCAL_REGISTRY --build-arg PORT=$PORT --build-arg VERSION=$CONTAINER_TAG --build-arg GIT_COMMIT=$CI_COMMIT_SHA -t $CONTAINER_RELEASE_IMAGE -f $DOCKER_FILE ."
     # -f $DOCKER_FILE was in the echo above but NOT in the command below, so every app was built from
     # the default Dockerfile — whose ENTRYPOINT is /app/api. The worker image was therefore a second
     # copy of the API, and nothing in the deployment ever ran the job queue: no assessments, no
@@ -91,7 +91,7 @@ before_script:
     # VERSION is passed too. The Dockerfile already declares ARG VERSION=dev and stamps it into the
     # binary, but nothing ever supplied one, so every image reported itself as "dev" — and the
     # dashboard footer shows the server version precisely so a stale deployment is visible.
-    - docker build --build-arg CMD=$APP --build-arg LOCAL_REGISTRY=$LOCAL_REGISTRY --build-arg PORT=$PORT --build-arg VERSION=$CONTAINER_TAG -t $CONTAINER_RELEASE_IMAGE -f $DOCKER_FILE .
+    - docker build --build-arg CMD=$APP --build-arg LOCAL_REGISTRY=$LOCAL_REGISTRY --build-arg PORT=$PORT --build-arg VERSION=$CONTAINER_TAG --build-arg GIT_COMMIT=$CI_COMMIT_SHA -t $CONTAINER_RELEASE_IMAGE -f $DOCKER_FILE .
     - docker tag  $CONTAINER_RELEASE_IMAGE $CONTAINER_TAG_LATEST
     - docker push  $CONTAINER_RELEASE_IMAGE
     - docker push $CONTAINER_TAG_LATEST

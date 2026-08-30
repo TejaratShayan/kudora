@@ -132,3 +132,19 @@ export function formatDate(iso: string, locale: Locale, timeZone = 'Asia/Tehran'
 export function daysUntil(iso: string, now = Date.now()): number {
   return Math.max(0, Math.ceil((new Date(iso).getTime() - now) / 86_400_000));
 }
+
+/**
+ * Persian (and Arabic-Indic) digits to Latin, so a typed number can be parsed.
+ *
+ * Needed because the numeric fields DISPLAY Persian digits under `fa`: without
+ * this, retyping the value the box just showed you produces NaN. Both ranges are
+ * covered — `۰`–`۹` (U+06F0) is what Persian keyboards emit, `٠`–`٩` (U+0660)
+ * is what an Arabic one does, and a pasted number can be either.
+ */
+export function toLatinDigits(text: string): string {
+  return text.replace(/[۰-۹٠-٩]/g, (digit) => {
+    const code = digit.codePointAt(0) ?? 0;
+    const base = code >= 0x06f0 ? 0x06f0 : 0x0660;
+    return String(code - base);
+  });
+}

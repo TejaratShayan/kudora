@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 
 import { cn } from '@/lib/cn';
 import { useLocale } from '@/stores/ui';
-import { formatKudos, formatNumber, numericFontClass } from '@/lib/format';
+import { formatKudos, formatNumber, numericFontClass, toLatinDigits } from '@/lib/format';
 import { Button } from '@/components/primitives/Button';
 import { NavIcon } from '@/components/shell/NavIcon';
 import { PageHeader } from '@/components/primitives/PageHeader';
@@ -480,6 +480,21 @@ export function Stepper({
 }) {
   const locale = useLocale();
   const mono = numericFontClass(locale);
+  const [draft, setDraft] = useState<string | null>(null);
+
+  /**
+   * Commits a typed value, or discards it.
+   *
+   * Anything that does not parse to a number at or above `min` is dropped and
+   * the box falls back to the committed value — an out-of-range entry is a typo,
+   * and clamping it silently would set a number nobody chose.
+   */
+  function commit(text: string | null): void {
+    if (text === null) return;
+    const parsed = Number(toLatinDigits(text).replace(/[^\d-]/g, ''));
+    if (!Number.isFinite(parsed) || parsed < min) return;
+    if (parsed !== value) onChange(parsed);
+  }
 
   const button =
     'pressable grid size-8 place-items-center rounded-lg border border-line-input bg-surface text-ink disabled:text-muted-4';
@@ -495,9 +510,46 @@ export function Stepper({
       >
         −
       </button>
-      <span className={cn('w-[74px] text-center text-lg font-medium text-ink', mono)}>
-        <bdi>{suffix === 'kudos' ? formatKudos(value, locale) : formatNumber(value, locale)}</bdi>
-      </span>
+      {/*
+        TYPEABLE, and it had to become so once the step dropped to 1.
+
+        This was a `<span>`, so the buttons were the only way to move it. At a
+        step of 25 that was survivable; at 1, taking the monthly allowance from
+        500 to 1000 is five hundred clicks. The smaller step is right — a bound
+        of 32 has to be reachable — but it only pays off if the number can also
+        be typed.
+
+        The draft is held locally and committed on blur or Enter, for the same
+        reason the date field's year had to be: deriving the displayed text from
+        the prop on every keystroke means a half-deleted number is out of range,
+        never emitted, and snapped back before it can be finished.
+
+        Persian digits are accepted as well as Latin, because that is what the
+        field DISPLAYS in Persian — a box you cannot retype what it just showed
+        you is worse than one that was never editable.
+      */}
+      <input
+        type="text"
+        inputMode="numeric"
+        aria-label={label}
+        disabled={busy}
+        value={draft ?? (suffix === 'kudos' ? formatKudos(value, locale) : formatNumber(value, locale))}
+        onChange={(event) => setDraft(event.target.value)}
+        onBlur={() => {
+          commit(draft);
+          setDraft(null);
+        }}
+        onKeyDown={(event) => {
+          if (event.key !== 'Enter') return;
+          commit(draft);
+          setDraft(null);
+          event.currentTarget.blur();
+        }}
+        className={cn(
+          'field w-[74px] px-1 py-1 text-center text-lg font-medium text-ink',
+          mono,
+        )}
+      />
       <button
         type="button"
         className={button}

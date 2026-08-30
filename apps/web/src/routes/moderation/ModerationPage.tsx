@@ -9,6 +9,8 @@ import { NavIcon } from '@/components/shell/NavIcon';
 import { toast } from '@/components/primitives/Toast';
 import { Field, TextInput, Toggle } from '@/components/primitives/form';
 import { useModeration, useUpdateModeration } from '@/data/queries';
+import { EmojiPicker } from '@/components/primitives/EmojiPicker';
+import { THROW_PALETTE } from '@kudora/shared';
 
 /**
  * What people may not write, and what they may not throw.
@@ -52,7 +54,6 @@ export default function ModerationPage() {
   const update = useUpdateModeration();
 
   const [word, setWord] = useState('');
-  const [emoji, setEmoji] = useState('');
 
   if (moderation.isPending || !moderation.data) {
     return (
@@ -81,15 +82,24 @@ export default function ModerationPage() {
     toast(t('moderation.wordAdded'), { tone: 'accent' });
   }
 
-  function addEmoji(): void {
-    const next = firstGrapheme(emoji.trim());
-    if (next === undefined || config.forbiddenEmojis.includes(next)) {
-      setEmoji('');
-      return;
-    }
-    update.mutate({ forbiddenEmojis: [...config.forbiddenEmojis, next] });
-    setEmoji('');
-    toast(t('moderation.emojiAdded'), { tone: 'accent' });
+  /**
+   * One handler for both directions, because the picker is a toggle now rather
+   * than an add button beside a separate remove list. The pills below still
+   * remove, and both paths end in the same mutation.
+   */
+  function toggleEmoji(picked: string): void {
+    const next = firstGrapheme(picked);
+    if (next === undefined) return;
+
+    const on = config.forbiddenEmojis.includes(next);
+    update.mutate({
+      forbiddenEmojis: on
+        ? config.forbiddenEmojis.filter((e) => e !== next)
+        : [...config.forbiddenEmojis, next],
+    });
+    toast(t(on ? 'moderation.emojiRemoved' : 'moderation.emojiAdded'), {
+      tone: on ? 'neutral' : 'accent',
+    });
   }
 
   return (
@@ -206,13 +216,27 @@ export default function ModerationPage() {
                 {t('moderation.emojisHint')}
               </p>
 
+              {/*
+                The keyboard, and the palette marked inside it.
+                
+                `forbiddenEmojis` is subtracted from THROW_PALETTE — eight emoji
+                — while the keyboard offers 264. Forbidding one of the other 256
+                is accepted and does nothing, because it was never on offer. The
+                old text box had the same dead end and no way to see it; the
+                ring on the palette entries is what makes it visible. Not
+                disabled, because the palette can grow and a rule written today
+                should still hold when it does.
+              */}
               <div className="flex flex-wrap items-end gap-2">
-                <Field label={t('moderation.addEmoji')} className="w-40">
-                  <TextInput value={emoji} placeholder="🍌" onChange={setEmoji} />
+                <Field label={t('moderation.addEmoji')}>
+                  <EmojiPicker
+                    value={config.forbiddenEmojis}
+                    mode="many"
+                    highlight={THROW_PALETTE}
+                    label={t('moderation.addEmoji')}
+                    onPick={toggleEmoji}
+                  />
                 </Field>
-                <Button variant="primary" iconStart={<NavIcon name="plus" size={16} />} disabled={emoji.trim().length === 0} onClick={addEmoji}>
-                  {t('moderation.add')}
-                </Button>
               </div>
 
               {config.forbiddenEmojis.length === 0 ? (

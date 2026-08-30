@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { cn } from '@/lib/cn';
@@ -80,6 +81,12 @@ export function DateField({
     ? jalaliMonthLength(parts.year, parts.month)
     : gregorianMonthLength(parts.year, parts.month);
 
+  /**
+   * What is in the year box WHILE it is being typed, or null when it is showing
+   * the committed value. See the comment on the input itself.
+   */
+  const [draft, setDraft] = useState<string | null>(null);
+
   const yearFloor = minYear ?? (jalali ? 1300 : 1920);
   const yearCeiling = maxYear ?? (jalali ? 1500 : 2120);
 
@@ -126,19 +133,39 @@ export function DateField({
           ))}
         </select>
 
+        {/*
+          THE YEAR IS DRAFTED LOCALLY, and that is the whole fix.
+
+          This was a fully controlled input whose onChange dropped any value
+          outside [yearFloor, yearCeiling]. Every intermediate state of typing a
+          year is outside it: from 1405, backspacing gives 140, which is below
+          the floor, so nothing was emitted, so the prop never moved, so React
+          re-rendered 1405 and the keystroke was undone. The field could not be
+          typed into at all — only nudged with the spinner arrows, one year per
+          click, which for a birthday is about thirty clicks from the default.
+
+          The guard was right that a date in year 14 must never be emitted. It
+          was wrong to reject the keystroke instead of holding it. So `draft`
+          holds whatever is being typed, `emit` fires only when it parses in
+          range, and blur snaps back to the last good value.
+        */}
         <input
           type="number"
           className={cn('field w-[5.5rem] px-2 py-2.5 text-lg', mono)}
-          value={parts.year}
+          value={draft ?? parts.year}
           disabled={disabled}
           aria-label={t('date.year')}
           min={yearFloor}
           max={yearCeiling}
           onChange={(event) => {
-            const year = Number(event.target.value);
-            // Ignore half-typed years rather than emitting a date in year 14.
-            if (year >= yearFloor && year <= yearCeiling) emit({ ...parts, year });
+            const text = event.target.value;
+            setDraft(text);
+            const year = Number(text);
+            if (text !== '' && year >= yearFloor && year <= yearCeiling) {
+              emit({ ...parts, year });
+            }
           }}
+          onBlur={() => setDraft(null)}
         />
       </div>
 

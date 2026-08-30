@@ -892,6 +892,22 @@ export const en = {
     },
   },
 
+  emoji: {
+    choose: 'Choose',
+    search: 'Search groups',
+    noMatch: 'Nothing matches',
+    group: {
+      praise: 'Praise',
+      faces: 'Faces',
+      people: 'People',
+      work: 'Work',
+      tech: 'Tech',
+      food: 'Food & drink',
+      nature: 'Nature',
+      objects: 'Objects',
+    },
+  },
+
   access: {
     title: 'Access',
     subtitle: 'Who gets which role, and how the directory becomes this roster.',
@@ -946,12 +962,12 @@ export const en = {
       'Greetings, empty states and button labels only. Rules, warnings, money notices and the survey privacy promise are never rewritten — a company that jokes in the same breath as a promise has told people not to believe it.',
     toneOn: 'Playful Persian is on.',
     toneOff: 'Back to the normal Persian.',
-    servatjoo: 'Servatjoo mode',
+    servatjoo: 'Emoji throw mode',
     servatjooToggle: 'Let colleagues throw emoji at each other',
     servatjooHint:
       'Adds a small emoji palette to everyone’s profile. Whatever somebody throws rains down the next time the recipient opens their wall — once, and then it is gone.',
-    servatjooOn: 'Servatjoo mode is on.',
-    servatjooOff: 'Servatjoo mode is off.',
+    servatjooOn: 'Emoji throw mode is on.',
+    servatjooOff: 'Emoji throw mode is off.',
     emojis: 'Forbidden emoji',
     emojisHint: 'Anything listed here disappears from the palette rather than being offered and then refused.',
     addEmoji: 'Add an emoji',

@@ -410,6 +410,12 @@ export const SETTING_DEFINITIONS: readonly SettingDefinition[] = [
     },
   },
   {
+    /**
+     * The KEY keeps the codename; the interface calls this "emoji throw mode".
+     * The two differ on purpose — renaming a Setting key is a data migration
+     * for a word nobody sees, and the name also runs through the web types,
+     * both clients and a translation namespace. Do not "fix" the mismatch.
+     */
     key: 'moderation.servatjooEnabled',
     group: 'moderation',
     kind: 'boolean',

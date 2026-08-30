@@ -46,6 +46,17 @@ ENV VITE_API_MODE=$VITE_API_MODE
 ENV VITE_API_BASE=$VITE_API_BASE
 ENV VITE_API_ORIGIN=$VITE_API_ORIGIN
 
+# The commit the footer shows beside the version.
+#
+# vite.config.ts has read GIT_COMMIT since the footer was written and nothing
+# ever set it, so the hash has been blank in every build ever made — which is
+# exactly the thing a bug report needs and the one thing it could not carry.
+# Defaulted to empty rather than to a placeholder: SiteFooter drops the whole
+# segment when it is empty, so a local build shows a clean version rather than a
+# dangling separator, and a lie like "unknown" would render as one.
+ARG GIT_COMMIT=
+ENV GIT_COMMIT=$GIT_COMMIT
+
 
 
 RUN pnpm --filter @kudora/shared build
