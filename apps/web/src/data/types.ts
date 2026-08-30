@@ -1088,3 +1088,52 @@ export interface AuditFilters {
   from?: string;
   to?: string;
 }
+
+/* ── Personnel administration (HR + super admin) ─────────────────────────── */
+
+/**
+ * One person as an administrator sees them: the effective value and the
+ * directory's own value, side by side, on every correctable field.
+ *
+ * Both are sent because a screen that showed only the effective value could not
+ * answer the question an administrator actually has — "is this what AD says, or
+ * is it something one of us typed?" — and because the answer decides whether
+ * clearing the correction is safe.
+ */
+export interface PersonnelRow {
+  id: string;
+  samAccountName: string;
+  displayName: string;
+  email: string | null;
+  title: string | null;
+  avatarUrl: string | null;
+  hasDirectoryPhoto: boolean;
+  isActive: boolean;
+  suspendedAt: string | null;
+  lastSyncedAt: string | null;
+
+  department: DepartmentRef | null;
+  departmentDirectory: DepartmentRef | null;
+  departmentIsOverridden: boolean;
+
+  /** `YYYY-MM-DD`, company time. */
+  birthday: string | null;
+  birthdayDirectory: string | null;
+  birthdayIsOverridden: boolean;
+
+  joinedAt: string;
+  joinedAtDirectory: string;
+  joinedAtIsOverridden: boolean;
+
+  /** Resolved on the row by the last login or sync. */
+  roles: Role[];
+  /** The subset granted locally rather than by an AD group — the editable part. */
+  grantedRoles: Role[];
+}
+
+export interface DepartmentRef {
+  id: string;
+  slug: string;
+  /** `{ en, fa }` — departments are named in both languages. */
+  name: Record<string, string>;
+}

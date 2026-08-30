@@ -57,6 +57,8 @@ import type {
   RequestRedemptionResult,
   RewardDto,
   Role,
+  PersonnelRow,
+  DepartmentRef,
   RoleMappingDto,
   RoleOverrideDto,
   SurveyStatus,
@@ -2371,4 +2373,88 @@ export const mockClient: KudoraApi = {
     vendor.operators = vendor.operators.filter((o) => o.user.id !== userId);
     return delay(undefined);
   },
+
+  /* ── Personnel ───────────────────────────────────────────────────────────
+   *
+   * Backed by the same in-memory rows as the rest of the mock, and it keeps the
+   * property the real endpoint is built around: the DIRECTORY fields never
+   * change, only the overrides beside them. Demoing "HR corrects a department
+   * and the nightly sync does not undo it" is the whole point of the screen.
+   */
+  listPersonnel: ({ q }: { q?: string; cursor?: string }) => {
+    const term = (q ?? '').trim().toLowerCase();
+    const items = mockPersonnel.filter(
+      (p) =>
+        term === '' ||
+        p.displayName.toLowerCase().includes(term) ||
+        p.samAccountName.toLowerCase().includes(term),
+    );
+    return delay({ items, nextCursor: null });
+  },
+
+  setPersonDepartment: (id: string, departmentId: string | null) => {
+    const person = mockPersonnel.find((p) => p.id === id);
+    if (!person) return Promise.reject(new Error(`mock: no person ${id}`));
+    person.department =
+      departmentId === null
+        ? person.departmentDirectory
+        : (mockDepartments.find((d) => d.id === departmentId) ?? person.department);
+    person.departmentIsOverridden = departmentId !== null;
+    return delay(person);
+  },
+
+  setPersonRoles: (id: string, roles: Role[]) => {
+    const person = mockPersonnel.find((p) => p.id === id);
+    if (!person) return Promise.reject(new Error(`mock: no person ${id}`));
+    person.grantedRoles = roles.filter((r) => r !== 'EMPLOYEE');
+    person.roles = ['EMPLOYEE', ...person.grantedRoles];
+    return delay(person);
+  },
+
+  setPersonDates: (id: string, dates: { birthday?: string | null; joinedAt?: string | null }) => {
+    const person = mockPersonnel.find((p) => p.id === id);
+    if (!person) return Promise.reject(new Error(`mock: no person ${id}`));
+    if (dates.birthday !== undefined) {
+      person.birthday = dates.birthday ?? person.birthdayDirectory;
+      person.birthdayIsOverridden = dates.birthday !== null;
+    }
+    if (dates.joinedAt !== undefined) {
+      person.joinedAt = dates.joinedAt ?? person.joinedAtDirectory;
+      person.joinedAtIsOverridden = dates.joinedAt !== null;
+    }
+    return delay(person);
+  },
 };
+
+const mockDepartments: DepartmentRef[] = [
+  { id: 'dept-eng', slug: 'engineering', name: { en: 'Engineering', fa: 'مهندسی' } },
+  { id: 'dept-hr', slug: 'human-resources', name: { en: 'Human Resources', fa: 'منابع انسانی' } },
+  { id: 'dept-fin', slug: 'finance', name: { en: 'Finance', fa: 'مالی' } },
+];
+
+const mockPersonnel: PersonnelRow[] = fx.users.slice(0, 24).map((person, index) => {
+  const directory = mockDepartments[index % mockDepartments.length] ?? null;
+  return {
+    id: person.id,
+    samAccountName: person.samAccountName,
+    displayName: person.displayName,
+    email: `${person.samAccountName}@example.invalid`,
+    title: person.title,
+    avatarUrl: person.avatarUrl,
+    hasDirectoryPhoto: false,
+    isActive: true,
+    suspendedAt: null,
+    lastSyncedAt: '2026-08-30T02:00:00.000Z',
+    department: directory,
+    departmentDirectory: directory,
+    departmentIsOverridden: false,
+    birthday: index % 3 === 0 ? '1994-06-02' : null,
+    birthdayDirectory: index % 3 === 0 ? '1994-06-02' : null,
+    birthdayIsOverridden: false,
+    joinedAt: '2024-03-01T00:00:00.000Z',
+    joinedAtDirectory: '2024-03-01T00:00:00.000Z',
+    joinedAtIsOverridden: false,
+    roles: ['EMPLOYEE'],
+    grantedRoles: [],
+  };
+});

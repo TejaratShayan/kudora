@@ -4,6 +4,7 @@ import { AuthModule } from '../auth/auth.module.js';
 
 import { NotificationsController } from './notifications.controller.js';
 import { MeController } from './me.controller.js';
+import { PersonnelAdminController } from './personnel-admin.controller.js';
 import { PeopleAdminController, UserSuspensionController } from './people-admin.controller.js';
 import { ProfilesController } from './profiles.controller.js';
 import { ProfilesService } from './profiles.service.js';
@@ -14,6 +15,7 @@ import { ProfilesService } from './profiles.service.js';
   controllers: [
     MeController,
     PeopleAdminController,
+    PersonnelAdminController,
     UserSuspensionController,
     ProfilesController,
     NotificationsController,

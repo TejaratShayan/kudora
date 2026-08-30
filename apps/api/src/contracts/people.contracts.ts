@@ -10,6 +10,7 @@
 import { z } from 'zod';
 
 import { createZodDto } from '../common/validation/zod-dto.js';
+import { roleSchema } from './auth.contracts.js';
 
 /** A calendar day, no time. The client sends what it read; the server anchors it. */
 const isoDay = z
@@ -53,3 +54,41 @@ export const suspendUserSchema = z
   .strict();
 
 export class SuspendUserDto extends createZodDto('SuspendUser', suspendUserSchema) {}
+
+/**
+ * Correcting somebody's department.
+ *
+ * NULL is "remove my correction", not "this person has no department" — the
+ * same distinction the date overrides draw. The directory value stands again
+ * afterwards, whatever it is.
+ */
+export const setPersonDepartmentSchema = z
+  .object({
+    departmentId: z.uuid().nullable(),
+  })
+  .strict();
+
+export class SetPersonDepartmentDto extends createZodDto(
+  'SetPersonDepartment',
+  setPersonDepartmentSchema,
+) {}
+
+/**
+ * The complete set of locally granted roles for one person — a PUT, not a patch.
+ *
+ * Sending the whole set rather than add/remove operations is deliberate: two
+ * administrators editing the same person with operations produce a union that
+ * neither of them chose, and role sets are exactly where that matters. Whoever
+ * saves last wins, visibly.
+ *
+ * The reason is required for the same purpose it serves on RoleOverride itself —
+ * somebody reads it months later while deciding whether the grant still applies.
+ */
+export const setPersonRolesSchema = z
+  .object({
+    roles: z.array(roleSchema).max(5),
+    reason: z.string().trim().min(3).max(500),
+  })
+  .strict();
+
+export class SetPersonRolesDto extends createZodDto('SetPersonRoles', setPersonRolesSchema) {}

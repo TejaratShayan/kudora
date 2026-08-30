@@ -32,6 +32,7 @@ import type {
   LeaderboardRow,
   LoginInput,
   MeBundle,
+  PersonnelRow,
   MyRedemptionDto,
   NotificationDto,
   Page,
@@ -143,6 +144,15 @@ export interface KudoraApi {
    * enforced by the server, mirrored in the UI only so the screen does not offer
    * a button that always 403s.
    */
+  /* ── Personnel (HR + super admin) ────────────────────────────────────── */
+  listPersonnel(params: { q?: string; cursor?: string }): Promise<Page<PersonnelRow>>;
+  setPersonDepartment(id: string, departmentId: string | null): Promise<PersonnelRow>;
+  setPersonRoles(id: string, roles: Role[], reason: string): Promise<PersonnelRow>;
+  setPersonDates(
+    id: string,
+    dates: { birthday?: string | null; joinedAt?: string | null },
+  ): Promise<unknown>;
+
   getAdminSettings(): Promise<SettingsBundle>;
   updateAdminSettings(updates: Record<string, unknown>): Promise<SettingsBundle>;
 

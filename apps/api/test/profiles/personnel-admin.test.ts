@@ -1,0 +1,266 @@
+import { describe, expect, it } from 'vitest';
+
+import { AuditService } from '../../src/audit/audit.service.js';
+import { PersonnelAdminController } from '../../src/profiles/personnel-admin.controller.js';
+import { PrincipalService } from '../../src/auth/principal.service.js';
+import { RoleResolverService } from '../../src/auth/role-resolver.service.js';
+import { makeUser, prisma } from '../setup/db.js';
+import type { Principal } from '../../src/auth/principal.service.js';
+import type { PrismaService } from '../../src/prisma/prisma.service.js';
+import type { Role } from '../../src/generated/prisma/enums.js';
+
+/**
+ * The staff list an administrator corrects the directory from.
+ *
+ * Two properties carry this file. The first is that every correction OUTLIVES a
+ * directory sync — the columns AD writes are rewritten on every login, so a
+ * correction stored in one of them is gone by morning. The second is that
+ * HR_ADMIN cannot promote anybody, themselves included, to an administrative
+ * role: "HR can edit roles" is two clicks from "HR can pay themselves" unless
+ * the ladder is enforced on the server.
+ */
+
+const request = {
+  ip: '10.0.0.9',
+  socket: { remoteAddress: '10.0.0.9' },
+  get: (header: string) => (header.toLowerCase() === 'user-agent' ? 'vitest' : undefined),
+} as never;
+
+const asPrincipal = (id: string, roles: Role[]): Principal =>
+  ({ user: { id, roles } }) as unknown as Principal;
+
+function controller(): PersonnelAdminController {
+  const prismaService = { db: prisma } as unknown as PrismaService;
+  return new PersonnelAdminController(
+    prismaService,
+    new AuditService(prismaService),
+    new PrincipalService(prismaService, new RoleResolverService(prismaService)),
+  );
+}
+
+let counter = 0;
+const slug = (): string => `dept-${process.pid}-${++counter}`;
+
+async function makeDepartment(): Promise<{ id: string }> {
+  const s = slug();
+  return prisma.department.create({
+    data: { slug: s, name: { en: s, fa: s } },
+    select: { id: true },
+  });
+}
+
+describe('personnel list', () => {
+  it('includes people who are inactive or suspended', async () => {
+    // A leaver whose joining date needs correcting still has to be findable.
+    const user = await makeUser();
+    await prisma.user.update({ where: { id: user.id }, data: { isActive: false } });
+
+    const page = await controller().list(user.displayName);
+    expect(page.items.map((p) => p.id)).toContain(user.id);
+  });
+
+  it('excludes service accounts — they are not colleagues', async () => {
+    const user = await makeUser();
+    // `User_service_account_is_hidden` — a service account must be hidden from the
+    // leaderboard too, and the database will not let the two disagree.
+    await prisma.user.update({
+      where: { id: user.id },
+      data: { isServiceAccount: true, hideFromLeaderboard: true },
+    });
+
+    const page = await controller().list(user.displayName);
+    expect(page.items.map((p) => p.id)).not.toContain(user.id);
+  });
+
+  it('searches on username and email, not only display name', async () => {
+    const user = await makeUser();
+    const row = await prisma.user.findUniqueOrThrow({
+      where: { id: user.id },
+      select: { samAccountName: true },
+    });
+
+    const page = await controller().list(row.samAccountName);
+    expect(page.items.map((p) => p.id)).toContain(user.id);
+  });
+});
+
+describe('department correction', () => {
+  it('SURVIVES the columns that sync rewrites', async () => {
+    const user = await makeUser();
+    const directory = await makeDepartment();
+    const corrected = await makeDepartment();
+
+    // What AD said, written the way provisioning writes it.
+    await prisma.user.update({ where: { id: user.id }, data: { departmentId: directory.id } });
+
+    const hr = await makeUser({ roles: ['HR_ADMIN'] });
+    const after = await controller().setDepartment(
+      user.id,
+      { departmentId: corrected.id },
+      asPrincipal(hr.id, ['HR_ADMIN']),
+      request,
+    );
+
+    expect(after.department?.id).toBe(corrected.id);
+    // The directory column is untouched, which is what lets sync keep writing it.
+    expect(after.departmentDirectory?.id).toBe(directory.id);
+    expect(after.departmentIsOverridden).toBe(true);
+
+    // Now the sync runs and rewrites the directory column, as it does nightly.
+    await prisma.user.update({ where: { id: user.id }, data: { departmentId: directory.id } });
+    const reread = await controller().list(user.displayName);
+    expect(reread.items[0]?.department?.id).toBe(corrected.id);
+  });
+
+  it('null clears the correction rather than clearing the department', async () => {
+    const user = await makeUser();
+    const directory = await makeDepartment();
+    const corrected = await makeDepartment();
+    await prisma.user.update({ where: { id: user.id }, data: { departmentId: directory.id } });
+
+    const hr = await makeUser({ roles: ['HR_ADMIN'] });
+    const principal = asPrincipal(hr.id, ['HR_ADMIN']);
+    await controller().setDepartment(user.id, { departmentId: corrected.id }, principal, request);
+    const after = await controller().setDepartment(user.id, { departmentId: null }, principal, request);
+
+    // Back to what AD says — not to nothing.
+    expect(after.department?.id).toBe(directory.id);
+    expect(after.departmentIsOverridden).toBe(false);
+  });
+
+  it('records the directory value on BOTH sides of the audit entry', async () => {
+    const user = await makeUser();
+    const directory = await makeDepartment();
+    const corrected = await makeDepartment();
+    await prisma.user.update({ where: { id: user.id }, data: { departmentId: directory.id } });
+
+    const hr = await makeUser({ roles: ['HR_ADMIN'] });
+    await controller().setDepartment(
+      user.id,
+      { departmentId: corrected.id },
+      asPrincipal(hr.id, ['HR_ADMIN']),
+      request,
+    );
+
+    const entry = await prisma.auditLog.findFirst({
+      where: { action: 'admin.person.department_changed', entityId: user.id },
+      orderBy: { id: 'desc' },
+    });
+    // Without the directory value alongside, "HR moved them to Finance" and "AD
+    // has said Finance all along" are the same two rows.
+    expect(entry?.after).toMatchObject({ override: corrected.id, directory: directory.id });
+  });
+});
+
+describe('role editing', () => {
+  it('grants through RoleOverride, which outlives a directory refresh', async () => {
+    const user = await makeUser();
+    const admin = await makeUser({ roles: ['SUPER_ADMIN'] });
+
+    await controller().setRoles(
+      user.id,
+      { roles: ['TEAM_LEAD'], reason: 'Promoted to team lead' },
+      asPrincipal(admin.id, ['SUPER_ADMIN']),
+      request,
+    );
+
+    const rows = await prisma.roleOverride.findMany({ where: { userId: user.id } });
+    expect(rows.map((r) => r.role)).toEqual(['TEAM_LEAD']);
+    expect(rows[0]?.reason).toBe('Promoted to team lead');
+  });
+
+  it('never stores EMPLOYEE — everybody who can sign in already has it', async () => {
+    const user = await makeUser();
+    const admin = await makeUser({ roles: ['SUPER_ADMIN'] });
+
+    await controller().setRoles(
+      user.id,
+      { roles: ['EMPLOYEE', 'TEAM_LEAD'], reason: 'Team lead' },
+      asPrincipal(admin.id, ['SUPER_ADMIN']),
+      request,
+    );
+
+    const rows = await prisma.roleOverride.findMany({ where: { userId: user.id } });
+    expect(rows.map((r) => r.role)).toEqual(['TEAM_LEAD']);
+  });
+
+  it('revokes what is left out — the payload is the whole set', async () => {
+    const user = await makeUser();
+    const admin = await makeUser({ roles: ['SUPER_ADMIN'] });
+    const principal = asPrincipal(admin.id, ['SUPER_ADMIN']);
+
+    await controller().setRoles(user.id, { roles: ['TEAM_LEAD', 'CAFE_OPERATOR'], reason: 'Both' }, principal, request);
+    await controller().setRoles(user.id, { roles: ['TEAM_LEAD'], reason: 'Counter duty ended' }, principal, request);
+
+    const rows = await prisma.roleOverride.findMany({ where: { userId: user.id } });
+    expect(rows.map((r) => r.role)).toEqual(['TEAM_LEAD']);
+  });
+
+  it('HR may grant the ordinary roles', async () => {
+    const user = await makeUser();
+    const hr = await makeUser({ roles: ['HR_ADMIN'] });
+
+    await expect(
+      controller().setRoles(
+        user.id,
+        { roles: ['TEAM_LEAD'], reason: 'Now leads the team' },
+        asPrincipal(hr.id, ['HR_ADMIN']),
+        request,
+      ),
+    ).resolves.toBeDefined();
+  });
+
+  /**
+   * THE ONE THAT MATTERS. Without this an HR administrator grants themselves
+   * SUPER_ADMIN and then has every power in the product, including paying
+   * themselves. A role that can grant itself is not a role.
+   */
+  it('HR CANNOT grant SUPER_ADMIN — not to anyone, not to themselves', async () => {
+    const user = await makeUser();
+    const hr = await makeUser({ roles: ['HR_ADMIN'] });
+    const principal = asPrincipal(hr.id, ['HR_ADMIN']);
+
+    await expect(
+      controller().setRoles(user.id, { roles: ['SUPER_ADMIN'], reason: 'x' }, principal, request),
+    ).rejects.toThrow(/super administrator/i);
+
+    await expect(
+      controller().setRoles(hr.id, { roles: ['SUPER_ADMIN'], reason: 'x' }, principal, request),
+    ).rejects.toThrow(/super administrator/i);
+
+    expect(await prisma.roleOverride.count({ where: { role: 'SUPER_ADMIN', userId: hr.id } })).toBe(0);
+  });
+
+  it('HR cannot grant HR_ADMIN either — the ladder has one rung, not a loop', async () => {
+    const user = await makeUser();
+    const hr = await makeUser({ roles: ['HR_ADMIN'] });
+
+    await expect(
+      controller().setRoles(
+        user.id,
+        { roles: ['HR_ADMIN'], reason: 'x' },
+        asPrincipal(hr.id, ['HR_ADMIN']),
+        request,
+      ),
+    ).rejects.toThrow(/super administrator/i);
+  });
+
+  it('HR cannot REVOKE an administrative role either', async () => {
+    const user = await makeUser();
+    const admin = await makeUser({ roles: ['SUPER_ADMIN'] });
+    const hr = await makeUser({ roles: ['HR_ADMIN'] });
+
+    await controller().setRoles(
+      user.id,
+      { roles: ['SUPER_ADMIN'], reason: 'Appointed' },
+      asPrincipal(admin.id, ['SUPER_ADMIN']),
+      request,
+    );
+
+    // Revocation is as privileged as granting: locking out every administrator
+    // is not a smaller act than appointing one.
+    await expect(
+      controller().setRoles(user.id, { roles: [], reason: 'x' }, asPrincipal(hr.id, ['HR_ADMIN']), request),
+    ).rejects.toThrow(/super administrator/i);
+  });
+});

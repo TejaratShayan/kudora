@@ -1,0 +1,296 @@
+import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
+
+import { Avatar } from '@/components/Avatar';
+import { Bidi } from '@/components/primitives/Bidi';
+import { Button } from '@/components/primitives/Button';
+import { DateField } from '@/components/primitives/DateField';
+import { EmptyState } from '@/components/primitives/EmptyState';
+import { PageHeader } from '@/components/primitives/PageHeader';
+import { Field, TextInput } from '@/components/primitives/form';
+import { cn } from '@/lib/cn';
+import { formatDate } from '@/lib/format';
+import { toast } from '@/components/primitives/Toast';
+import { useCorrectPerson, usePersonnel } from '@/data/queries';
+import { useDebounced } from '@/lib/hooks';
+import { useLocale } from '@/stores/ui';
+import { useSessionStore } from '@/stores/session';
+import type { PersonnelRow, Role } from '@/data/types';
+
+/**
+ * Everyone the directory has given us, and the four things HR may correct.
+ *
+ * ── Why every field shows two values ─────────────────────────────────────────
+ *
+ * Nothing here is written back to Active Directory — Kudora binds read-only. A
+ * correction is stored BESIDE the directory value, and the nightly sync keeps
+ * overwriting the directory column while the correction stands. So the question
+ * an administrator actually has is never "what is this person's department"; it
+ * is "is this what AD says, or something one of us typed, and is it safe to
+ * clear". A screen showing only the effective value cannot answer that, so the
+ * directory value is shown underneath whenever the two differ.
+ *
+ * ── The role ladder ──────────────────────────────────────────────────────────
+ *
+ * HR_ADMIN may grant EMPLOYEE, TEAM_LEAD and CAFE_OPERATOR. Only SUPER_ADMIN may
+ * grant the two administrative roles, because an HR administrator who could
+ * grant SUPER_ADMIN could grant it to themselves. The options are hidden here
+ * for people who cannot use them — and hiding is only a courtesy. The rule is
+ * enforced in personnel-admin.controller.ts, where it cannot be skipped.
+ */
+
+/** Mirrors HR_GRANTABLE on the server. Kept in sync by personnel-admin.test.ts. */
+const HR_GRANTABLE: readonly Role[] = ['TEAM_LEAD', 'CAFE_OPERATOR'];
+const ADMIN_GRANTABLE: readonly Role[] = ['TEAM_LEAD', 'CAFE_OPERATOR', 'HR_ADMIN', 'SUPER_ADMIN'];
+
+export default function PersonnelPage() {
+  const { t } = useTranslation();
+  const [query, setQuery] = useState('');
+  // 300ms: long enough that a typed name is one request, short enough that the
+  // list does not feel detached from the keyboard.
+  const debounced = useDebounced(query, 300);
+  const personnel = usePersonnel(debounced);
+  const [editing, setEditing] = useState<string | null>(null);
+
+  const session = useSessionStore((s) => s.session);
+  const isSuperAdmin = session?.user.roles.includes('SUPER_ADMIN') === true;
+  const grantable = isSuperAdmin ? ADMIN_GRANTABLE : HR_GRANTABLE;
+
+  const rows = personnel.data?.items ?? [];
+
+  return (
+    <div className="page-shell screen-enter max-w-[980px]">
+      <PageHeader title={t('personnel.title')} subtitle={t('personnel.subtitle')} />
+
+      <div className="mt-5 max-w-[380px]">
+        <Field label={t('personnel.search')}>
+          <TextInput value={query} onChange={setQuery} placeholder={t('personnel.searchHint')} />
+        </Field>
+      </div>
+
+      {rows.length === 0 ? (
+        <EmptyState
+          className="mt-6"
+          title={personnel.isPending ? t('common.loading') : t('personnel.none')}
+          body={personnel.isPending ? '' : t('personnel.noneHint')}
+        />
+      ) : (
+        <ul className="mt-5 flex flex-col gap-2">
+          {rows.map((person) => (
+            <PersonRow
+              key={person.id}
+              person={person}
+              grantable={grantable}
+              open={editing === person.id}
+              onToggle={() => setEditing(editing === person.id ? null : person.id)}
+            />
+          ))}
+        </ul>
+      )}
+
+      {personnel.data?.nextCursor !== null && personnel.data !== undefined && (
+        <p className="mt-4 text-sm text-muted-2">{t('personnel.more')}</p>
+      )}
+    </div>
+  );
+}
+
+function PersonRow({
+  person,
+  grantable,
+  open,
+  onToggle,
+}: {
+  person: PersonnelRow;
+  grantable: readonly Role[];
+  open: boolean;
+  onToggle: () => void;
+}) {
+  const { t } = useTranslation();
+  const locale = useLocale();
+
+  return (
+    <li className="card px-4.5 py-3.5">
+      <div className="flex flex-wrap items-center gap-3">
+        <Avatar user={{ ...person, avatarUrl: person.avatarUrl }} size={38} decorative />
+
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-md font-semibold text-ink">
+            <Bidi>{person.displayName}</Bidi>
+          </p>
+          <p className="truncate text-sm text-muted-2">
+            <bdi>{person.samAccountName}</bdi>
+            {person.title !== null && <> · <Bidi>{person.title}</Bidi></>}
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-1.5">
+          {person.department !== null && (
+            <Pill overridden={person.departmentIsOverridden}>
+              <Bidi>{person.department.name[locale] ?? person.department.slug}</Bidi>
+            </Pill>
+          )}
+          {person.roles
+            .filter((role) => role !== 'EMPLOYEE')
+            .map((role) => (
+              <Pill key={role} overridden={person.grantedRoles.includes(role)}>
+                {t(`personnel.role.${role}`)}
+              </Pill>
+            ))}
+          {!person.isActive && <Pill tone="danger">{t('personnel.inactive')}</Pill>}
+        </div>
+
+        <Button variant="ghost" onClick={onToggle} aria-expanded={open}>
+          {open ? t('common.close') : t('personnel.correct')}
+        </Button>
+      </div>
+
+      {open && <CorrectionForm person={person} grantable={grantable} />}
+    </li>
+  );
+}
+
+/**
+ * A pill, and whether the thing in it came from us or from the directory.
+ *
+ * The accent border is the whole signal: it means "somebody here typed this",
+ * which is exactly the set of values an administrator can undo.
+ */
+function Pill({
+  children,
+  overridden = false,
+  tone,
+}: {
+  children: React.ReactNode;
+  overridden?: boolean;
+  tone?: 'danger';
+}) {
+  return (
+    <span
+      className={cn(
+        'rounded-pill border px-2.5 py-0.5 text-xs',
+        tone === 'danger'
+          ? 'border-danger-line bg-danger-soft text-danger'
+          : overridden
+            ? 'border-accent bg-accent-soft text-accent-strong'
+            : 'border-line-input bg-surface text-muted-2',
+      )}
+    >
+      {children}
+    </span>
+  );
+}
+
+function CorrectionForm({
+  person,
+  grantable,
+}: {
+  person: PersonnelRow;
+  grantable: readonly Role[];
+}) {
+  const { t } = useTranslation();
+  const locale = useLocale();
+  const correct = useCorrectPerson();
+
+  const [roles, setRoles] = useState<Role[]>(person.grantedRoles);
+  const [reason, setReason] = useState('');
+  const [birthday, setBirthday] = useState(person.birthday ?? '');
+  const [joinedAt, setJoinedAt] = useState(person.joinedAt.slice(0, 10));
+
+  const rolesChanged =
+    roles.length !== person.grantedRoles.length ||
+    roles.some((role) => !person.grantedRoles.includes(role));
+
+  function save(): void {
+    correct.mutate(
+      {
+        id: person.id,
+        ...(rolesChanged ? { roles: { roles, reason: reason.trim() } } : {}),
+        ...(birthday === (person.birthday ?? '') ? {} : { birthday: birthday === '' ? null : birthday }),
+        ...(joinedAt === person.joinedAt.slice(0, 10) ? {} : { joinedAt }),
+      },
+      {
+        onSuccess: () => toast(t('personnel.saved'), { tone: 'accent' }),
+        onError: (error: unknown) =>
+          toast(error instanceof Error ? error.message : t('personnel.saveFailed')),
+      },
+    );
+  }
+
+  // A role change without a reason is the one thing that cannot be saved: the
+  // reason is what somebody reads months later deciding whether it still applies.
+  const blocked = rolesChanged && reason.trim().length < 3;
+
+  return (
+    <div className="mt-4 border-t border-line-soft pt-4">
+      <div className="grid gap-4 md:grid-cols-2">
+        <div>
+          <p className="label-caps mb-2">{t('personnel.roles')}</p>
+          <div className="flex flex-wrap gap-1.5">
+            {grantable.map((role) => {
+              const on = roles.includes(role);
+              return (
+                <button
+                  key={role}
+                  type="button"
+                  aria-pressed={on}
+                  onClick={() => setRoles(on ? roles.filter((r) => r !== role) : [...roles, role])}
+                  className={cn(
+                    'pressable rounded-pill border px-3 py-1 text-sm',
+                    on
+                      ? 'border-accent bg-accent-soft text-accent-strong'
+                      : 'border-line-input bg-surface text-muted-2 hover:border-accent',
+                  )}
+                >
+                  {t(`personnel.role.${role}`)}
+                </button>
+              );
+            })}
+          </div>
+          <p className="mt-2 max-w-[46ch] text-xs text-muted-2">{t('personnel.rolesHint')}</p>
+
+          {rolesChanged && (
+            <div className="mt-3">
+              <Field label={t('personnel.reason')} hint={t('personnel.reasonHint')}>
+                <TextInput value={reason} onChange={setReason} />
+              </Field>
+            </div>
+          )}
+        </div>
+
+        <div className="flex flex-col gap-3">
+          <Field label={t('personnel.birthday')}>
+            <DateField value={birthday} onChange={setBirthday} maxYear={new Date().getFullYear()} />
+          </Field>
+          {person.birthdayIsOverridden && person.birthdayDirectory !== null && (
+            <Directory value={formatDate(person.birthdayDirectory, locale)} />
+          )}
+
+          <Field label={t('personnel.joinedAt')} hint={t('personnel.joinedAtHint')}>
+            <DateField value={joinedAt} onChange={setJoinedAt} />
+          </Field>
+          {person.joinedAtIsOverridden && (
+            <Directory value={formatDate(person.joinedAtDirectory, locale)} />
+          )}
+        </div>
+      </div>
+
+      <div className="mt-4 flex items-center gap-2">
+        <Button variant="primary" disabled={blocked || correct.isPending} onClick={save}>
+          {t('common.save')}
+        </Button>
+        {blocked && <span className="text-xs text-muted-2">{t('personnel.reasonRequired')}</span>}
+      </div>
+    </div>
+  );
+}
+
+/** What AD says, for a field somebody here has overridden. */
+function Directory({ value }: { value: string }) {
+  const { t } = useTranslation();
+  return (
+    <p className="-mt-1 text-xs text-muted-3">
+      {t('personnel.directoryValue')} <bdi>{value}</bdi>
+    </p>
+  );
+}

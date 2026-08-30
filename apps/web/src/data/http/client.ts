@@ -26,6 +26,7 @@ import type {
   DepartmentSummary,
   EmojiBurstDto,
   Role,
+  PersonnelRow,
   RoleMappingDto,
   RoleOverrideDto,
   UnmappedDepartmentDto,
@@ -418,6 +419,36 @@ export const httpClient: KudoraApi = {
   removeAvatar: () => request<void>('/me/avatar', { method: 'DELETE' }),
 
   /* ── admin (feature 3) ─────────────────────────────────────────────────── */
+
+  /* ── Personnel (HR + super admin) ────────────────────────────────────── */
+
+  listPersonnel: (params: { q?: string; cursor?: string }) =>
+    request<Page<PersonnelRow>>(
+      `/admin/personnel${qs({
+        ...(params.q === undefined || params.q === '' ? {} : { q: params.q }),
+        ...(params.cursor === undefined ? {} : { cursor: params.cursor }),
+      })}`,
+    ),
+
+  /** Null clears the correction; it does not mean "no department". */
+  setPersonDepartment: (id: string, departmentId: string | null) =>
+    request<PersonnelRow>(`/admin/personnel/${id}/department`, {
+      method: 'PATCH',
+      body: JSON.stringify({ departmentId }),
+    }),
+
+  /** The WHOLE locally-granted set, not a delta — last save wins, visibly. */
+  setPersonRoles: (id: string, roles: Role[], reason: string) =>
+    request<PersonnelRow>(`/admin/personnel/${id}/roles`, {
+      method: 'PATCH',
+      body: JSON.stringify({ roles, reason }),
+    }),
+
+  setPersonDates: (id: string, dates: { birthday?: string | null; joinedAt?: string | null }) =>
+    request<unknown>(`/admin/users/${id}/dates`, {
+      method: 'PATCH',
+      body: JSON.stringify(dates),
+    }),
 
   getAdminSettings: () => request<SettingsBundle>('/admin/settings'),
 

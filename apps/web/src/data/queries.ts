@@ -13,6 +13,7 @@ import type {
   CreateRecognitionInput,
   FeedQuery,
   MeBundle,
+  Role,
   Page,
   RecognitionDto,
   AdjustStockInput,
@@ -66,6 +67,8 @@ export const qk = {
   surveys: ['surveys'] as const,
   departments: ['departments'] as const,
   moderation: ['moderation'] as const,
+  personnel: (q: string) => ['personnel', q] as const,
+  personnelAll: ['personnel'] as const,
   people: (q: string, department: string) => ['people', q, department] as const,
   suspendedUsers: ['admin', 'suspended'] as const,
   auditActions: ['admin', 'audit', 'actions'] as const,
@@ -1087,5 +1090,66 @@ export function useEntityAudit(entityType: string, entityId: string, enabled = t
     queryFn: () => api.getEntityAudit(entityType, entityId),
     enabled,
     retry: false,
+  });
+}
+
+/* ── Personnel (HR + super admin) ─────────────────────────────────────────── */
+
+/**
+ * The staff list. Debounced by the caller, not here — a query key that changes
+ * on every keystroke is a request on every keystroke.
+ */
+export function usePersonnel(q: string) {
+  return useQuery({
+    queryKey: qk.personnel(q),
+    queryFn: () => api.listPersonnel({ q }),
+    ...ADMIN_QUERY_OPTIONS,
+    // The previous page stays on screen while a new search resolves, so typing
+    // does not blank the table under the cursor.
+    placeholderData: (previous) => previous,
+  });
+}
+
+/**
+ * One mutation for all four corrections, because they share the only thing that
+ * matters afterwards: the whole list has to be refetched, and the principal
+ * cache on the server may now disagree with what this browser holds.
+ */
+export function useCorrectPerson() {
+  const qc = useQueryClient();
+
+  return useMutation({
+    mutationFn: (input: {
+      id: string;
+      departmentId?: string | null;
+      roles?: { roles: Role[]; reason: string };
+      birthday?: string | null;
+      joinedAt?: string | null;
+    }) => {
+      const calls: Promise<unknown>[] = [];
+      if (input.departmentId !== undefined) {
+        calls.push(api.setPersonDepartment(input.id, input.departmentId));
+      }
+      if (input.roles !== undefined) {
+        calls.push(api.setPersonRoles(input.id, input.roles.roles, input.roles.reason));
+      }
+      if (input.birthday !== undefined || input.joinedAt !== undefined) {
+        calls.push(
+          api.setPersonDates(input.id, {
+            ...(input.birthday === undefined ? {} : { birthday: input.birthday }),
+            ...(input.joinedAt === undefined ? {} : { joinedAt: input.joinedAt }),
+          }),
+        );
+      }
+      // Sequential, not Promise.all: they touch the same row, and a role change
+      // that lands between a department read and its write is a lost update.
+      return calls.reduce<Promise<unknown>>((chain, call) => chain.then(() => call), Promise.resolve());
+    },
+
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: qk.personnelAll });
+      // Correcting your own roles changes your own nav.
+      void qc.invalidateQueries({ queryKey: qk.me });
+    },
   });
 }

@@ -70,6 +70,9 @@ export const PANEL_NAV: Record<Panel, NavGroup[]> = {
         { to: '/hr/catalogue', key: 'catalogue' },
         { to: '/hr/vendors', key: 'vendors' },
         { to: '/hr/celebrations', key: 'celebrations' },
+        // The staff list. In "Manage" rather than "Explore" because it is the one
+        // HR screen that CHANGES a person's record.
+        { to: '/hr/personnel', key: 'personnel' },
       ],
     },
     {
@@ -108,6 +111,13 @@ export const PANEL_NAV: Record<Panel, NavGroup[]> = {
         { to: '/admin/allowances', key: 'allowances' },
         { to: '/admin/moderation', key: 'moderation' },
         { to: '/admin/access', key: 'access' },
+        /**
+         * "Configure" and not "Manage": a staff list is a standing reference an
+         * administrator corrects occasionally, not work that arrives in a queue.
+         * It sits under `access` because the two are read together — access says
+         * which AD group maps to a role, this says who ended up with one.
+         */
+        { to: '/admin/personnel', key: 'personnel' },
       ],
     },
     {

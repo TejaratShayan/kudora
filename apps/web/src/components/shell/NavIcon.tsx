@@ -49,6 +49,14 @@ const PATHS: Record<string, readonly string[]> = {
   allowances: ['M12 8.5c3.6 0 6.5-1 6.5-2.2S15.6 4 12 4 5.5 5.1 5.5 6.3 8.4 8.5 12 8.5z', 'M5.5 6.3v11.4c0 1.2 2.9 2.3 6.5 2.3s6.5-1.1 6.5-2.3V6.3', 'M5.5 12c0 1.2 2.9 2.2 6.5 2.2s6.5-1 6.5-2.2'],
   moderation: ['M12 3.5l7 2.7v5.4c0 4.2-2.9 7-7 8.9-4.1-1.9-7-4.7-7-8.9V6.2z', 'M9.5 12l1.8 1.8 3.4-3.6'],
   access: ['M14.5 4.5a5 5 0 0 1 0 10 5 5 0 0 1-3.4-1.3L9.5 15H7v2.5H4.5V15l6.6-6.6a5 5 0 0 1 3.4-3.9z', 'M16 8.5h.01'],
+  // A person on a record card. Deliberately NOT the `people` glyph: that one is
+  // the employee directory you browse, this is the staff file you correct, and
+  // two nav rows with the same icon is two rows nobody can tell apart.
+  personnel: [
+    'M4.5 4.5h15v15h-15z',
+    'M12 11.2a2.4 2.4 0 1 0 0-4.8 2.4 2.4 0 0 0 0 4.8z',
+    'M8 16.6c0-1.9 1.8-3 4-3s4 1.1 4 3',
+  ],
   // A banknote: the one screen where money leaves the company.
   payouts: ['M3.5 7h17v10h-17z', 'M12 14.4a2.4 2.4 0 1 0 0-4.8 2.4 2.4 0 0 0 0 4.8z', 'M6.5 10v.01M17.5 14v.01'],
   // A code being read at the counter.

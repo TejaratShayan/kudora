@@ -223,3 +223,21 @@ export function useHotkey(
     return () => document.removeEventListener('keydown', onKey);
   }, [match, active, isTypingTarget]);
 }
+
+/**
+ * A value that lags behind, so a search box is one request and not one per key.
+ *
+ * Returns the previous value until `delayMs` has passed with no further change.
+ * The timer is cleared on every change and on unmount, so a component that goes
+ * away mid-type does not set state on a corpse.
+ */
+export function useDebounced<T>(value: T, delayMs: number): T {
+  const [settled, setSettled] = useState(value);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => setSettled(value), delayMs);
+    return () => window.clearTimeout(timer);
+  }, [value, delayMs]);
+
+  return settled;
+}

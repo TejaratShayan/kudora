@@ -31,6 +31,13 @@ export const AUDIT_ACTIONS = {
   rolesChanged: 'auth.roles.changed',
   roleMappingChanged: 'admin.role_mapping.changed',
   roleOverrideGranted: 'admin.role_override.granted',
+  /**
+   * A department CORRECTION, not a transfer. Sync rewrites `departmentId` from
+   * AD on every login, so this records the override that outlives it — and the
+   * `before`/`after` carry the directory value alongside, because "HR moved them
+   * to Finance" and "AD has said Finance all along" look identical otherwise.
+   */
+  personDepartmentChanged: 'admin.person.department_changed',
   roleOverrideRevoked: 'admin.role_override.revoked',
   impersonationStarted: 'auth.impersonation.started',
   directorySyncStarted: 'directory.sync.started',
