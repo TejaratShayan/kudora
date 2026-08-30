@@ -129,7 +129,7 @@ async function bootstrap(): Promise<void> {
    * Scoped by `type` rather than by path so no other route can ever be handed an
    * unparsed Buffer where it expects a validated object. The limit is slightly above
    * AVATAR_LIMITS.maxBytes so an oversized upload is refused by the validator — with
-   * a message naming the actual size — rather than by the parser with a bare 413.
+   * a message naming the actual size — rather than by the parser with a bare 413. //
    */
   app.useBodyParser("raw", { type: ["image/png", "image/jpeg"], limit: "3mb" });
 
