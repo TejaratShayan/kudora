@@ -702,7 +702,7 @@ export const en = {
       'Everyone has been granted. Running it again is safe: anybody already paid for this period is skipped.',
     openPeriod: 'Open the period and grant everyone',
     regrant: 'Grant anyone missed',
-    rolloverQueued: 'Queued. Balances appear once the worker has run it.',
+    rolloverQueued: 'Queued. Balances appear once the worker has run it — anyone whose allowance has since risen is topped up.',
     companyDefault: 'Company default',
     companyDefaultHint: 'What everyone gets when no rule and no override applies to them.',
     everyone: 'Everyone',

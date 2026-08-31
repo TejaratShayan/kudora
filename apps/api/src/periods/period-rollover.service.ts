@@ -53,6 +53,10 @@ export interface RolloverSummary {
   readonly closedPrevious: number;
   readonly granted: number;
   readonly alreadyGranted: number;
+  /** People whose effective allowance rose after they were already granted. */
+  readonly toppedUp: number;
+  /** People granted MORE than they are now entitled to. Never clawed back. */
+  readonly overGranted: number;
   readonly totalKudos: number;
 }
 
@@ -136,6 +140,8 @@ export class PeriodRolloverService {
 
     let granted = 0;
     let alreadyGranted = 0;
+    let toppedUp = 0;
+    let overGranted = 0;
     let totalKudos = 0;
 
     for (const person of people) {
@@ -149,11 +155,17 @@ export class PeriodRolloverService {
       if (amount <= 0) continue;
 
       const result = await this.grant(person.id, period.id, amount);
-      if (result === 'granted') {
+      if (result.outcome === 'granted') {
         granted += 1;
-        totalKudos += amount;
+        totalKudos += result.delta;
+      } else if (result.outcome === 'topped-up') {
+        toppedUp += 1;
+        totalKudos += result.delta;
       } else {
         alreadyGranted += 1;
+        if (result.outcome === 'over-granted' || result.outcome === 'needs-attention') {
+          overGranted += 1;
+        }
       }
     }
 
@@ -165,6 +177,8 @@ export class PeriodRolloverService {
       closedPrevious: closed.count,
       granted,
       alreadyGranted,
+      toppedUp,
+      overGranted,
       totalKudos,
     };
 
@@ -180,12 +194,34 @@ export class PeriodRolloverService {
     return summary;
   }
 
-  /** One person's grant, idempotent on (user, period). */
+  /**
+   * One person's grant for a period, brought to the right TOTAL.
+   *
+   * Not simply "skip if a row exists". A grant that has already been made can be
+   * the WRONG SIZE — an allowance rule written after the rollover ran, or a
+   * department that only got linked to the person by a later sync. The first
+   * version skipped anybody with a grant row, so the fix for "Management should
+   * be 1000 and everyone got 500" was to edit the ledger by hand, which is the
+   * one thing an append-only ledger exists to prevent.
+   *
+   * So this compares what they HAVE been granted for this period against what
+   * they are entitled to now, and posts the difference.
+   *
+   * A shortfall is topped up. A surplus is NOT clawed back: the coins may
+   * already have been given away, and reversing a grant somebody has spent would
+   * put the wallet behind the ledger or refuse a send that was legitimate when it
+   * was made. It is counted and reported instead, because an administrator who
+   * lowered an allowance should be told it did not apply retroactively rather
+   * than discover it next month.
+   */
   private async grant(
     userId: string,
     periodId: string,
     amount: number,
-  ): Promise<'granted' | 'already'> {
+  ): Promise<{
+    outcome: 'granted' | 'topped-up' | 'unchanged' | 'over-granted' | 'needs-attention';
+    delta: number;
+  }> {
     return this.prisma.db.$transaction(async (tx) => {
       await tx.wallet.upsert({
         where: { userId_periodId: { userId, periodId } },
@@ -202,11 +238,42 @@ export class PeriodRolloverService {
         FOR UPDATE
       `);
 
-      const already = await tx.ledgerEntry.findFirst({
-        where: { userId, type: 'MONTHLY_GRANT', refType: 'AllowancePeriod', refId: periodId },
-        select: { id: true },
+      /*
+       * Both kinds of entry count toward what this person HAS for the period:
+       * the grant itself and any correction posted against it.
+       *
+       * They are separate types because `LedgerEntry` carries a unique key on
+       * (userId, type, refType, refId) — a database-level backstop against
+       * paying the same grant twice, and a better guarantee than any check in
+       * this file. That constraint also means at most ONE correction per period,
+       * which is why a second one is reported rather than attempted.
+       */
+      const posted = await tx.ledgerEntry.findMany({
+        where: {
+          userId,
+          type: { in: ['MONTHLY_GRANT', 'ADMIN_ADJUST'] },
+          refType: 'AllowancePeriod',
+          refId: periodId,
+        },
+        select: { type: true, delta: true },
       });
-      if (already !== null) return 'already';
+      const already = posted.reduce((sum, entry) => sum + entry.delta, 0);
+      const corrected = posted.some((entry) => entry.type === 'ADMIN_ADJUST');
+
+      if (already === amount) return { outcome: 'unchanged', delta: 0 };
+      if (already > amount) return { outcome: 'over-granted', delta: 0 };
+      if (corrected) {
+        // A second correction cannot be posted against the same period. Saying so
+        // beats throwing inside a loop that is paying everybody else.
+        this.logger.warn(
+          { userId, periodId, already, entitled: amount },
+          'Allowance is short but this period has already been corrected once; adjust by hand',
+        );
+        return { outcome: 'needs-attention', delta: 0 };
+      }
+
+      const delta = amount - already;
+      const isCorrection = already > 0;
 
       const wallet = await tx.wallet.findUniqueOrThrow({
         where: { userId_periodId: { userId, periodId } },
@@ -217,22 +284,28 @@ export class PeriodRolloverService {
         data: {
           userId,
           wallet: 'GIVING',
-          type: 'MONTHLY_GRANT',
-          delta: amount,
-          balanceAfter: wallet.givingBalance + amount,
+          // ADMIN_ADJUST, not a second MONTHLY_GRANT: the unique key forbids one,
+          // and a correction is honestly a different event from a monthly grant.
+          type: isCorrection ? 'ADMIN_ADJUST' : 'MONTHLY_GRANT',
+          delta,
+          balanceAfter: wallet.givingBalance + delta,
           refType: 'AllowancePeriod',
           refId: periodId,
           periodId,
-          reason: 'Monthly allowance',
+          // The reason distinguishes the two in the ledger, which is where
+          // somebody will be reading it a month later.
+          reason: isCorrection
+            ? 'Allowance corrected — entitlement rose after the grant'
+            : 'Monthly allowance',
         },
       });
 
       await tx.wallet.update({
         where: { userId_periodId: { userId, periodId } },
-        data: { givingBalance: { increment: amount }, version: { increment: 1 } },
+        data: { givingBalance: { increment: delta }, version: { increment: 1 } },
       });
 
-      return 'granted';
+      return { outcome: isCorrection ? 'topped-up' : 'granted', delta };
     });
   }
 }

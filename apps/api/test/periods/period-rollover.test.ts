@@ -35,24 +35,19 @@ function service(): PeriodRolloverService {
 }
 
 /** `run` takes the advisory lock; `execute` is the work. */
-const execute = (svc: PeriodRolloverService): Promise<{
+interface Summary {
   periodId: string;
   granted: number;
   alreadyGranted: number;
+  toppedUp: number;
+  overGranted: number;
+  totalKudos: number;
   opened: boolean;
   closedPrevious: number;
-}> =>
-  (
-    svc as unknown as {
-      execute(actorId: string | null): Promise<{
-        periodId: string;
-        granted: number;
-        alreadyGranted: number;
-        opened: boolean;
-        closedPrevious: number;
-      }>;
-    }
-  ).execute(null);
+}
+
+const execute = (svc: PeriodRolloverService): Promise<Summary> =>
+  (svc as unknown as { execute(actorId: string | null): Promise<Summary> }).execute(null);
 
 describe('period rollover', () => {
   it('opens a period and gives everyone a wallet with a balance', async () => {
@@ -152,5 +147,110 @@ describe('period rollover', () => {
       orderBy: { id: 'desc' },
     });
     expect(entry).not.toBeNull();
+  });
+});
+
+/**
+ * The rollover as a TRUE-UP rather than a one-shot.
+ *
+ * Reported from production: a department rule said Management should get 1000,
+ * the rollover had already run, and everybody kept the 500 company default.
+ * The first version skipped anybody who had a grant row at all, so the only
+ * remedy was editing the ledger by hand — the one thing an append-only ledger
+ * exists to prevent.
+ */
+describe('correcting an allowance after the rollover has run', () => {
+  it('TOPS UP somebody whose rule was written after they were granted', async () => {
+    const user = await makeUser();
+    const first = await execute(service());
+
+    const before = await prisma.wallet.findUniqueOrThrow({
+      where: { userId_periodId: { userId: user.id, periodId: first.periodId } },
+    });
+
+    // The administrator notices Management should get more, and says so.
+    await prisma.userAllowanceOverride.create({
+      data: { userId: user.id, amount: before.givingBalance + 500, reason: 'Management tier, agreed with HR', updatedBy: user.id },
+    });
+
+    const second = await execute(service());
+
+    const after = await prisma.wallet.findUniqueOrThrow({
+      where: { userId_periodId: { userId: user.id, periodId: first.periodId } },
+    });
+    expect(after.givingBalance).toBe(before.givingBalance + 500);
+    expect(second.toppedUp).toBeGreaterThan(0);
+  });
+
+  it('posts the difference, not a second full grant', async () => {
+    const user = await makeUser();
+    const first = await execute(service());
+    const original = (
+      await prisma.wallet.findUniqueOrThrow({
+        where: { userId_periodId: { userId: user.id, periodId: first.periodId } },
+      })
+    ).givingBalance;
+
+    await prisma.userAllowanceOverride.create({
+      data: { userId: user.id, amount: original + 300, reason: 'Correction to the department tier', updatedBy: user.id },
+    });
+    await execute(service());
+
+    const entries = await prisma.ledgerEntry.findMany({
+      where: {
+        userId: user.id,
+        type: { in: ['MONTHLY_GRANT', 'ADMIN_ADJUST'] },
+        refId: first.periodId,
+      },
+      orderBy: { id: 'asc' },
+    });
+    // Two entries, and the second is the SHORTFALL — the ledger reads as a
+    // correction rather than as a duplicate payment. It is an ADMIN_ADJUST
+    // because `LedgerEntry` has a unique key on (userId, type, refType, refId):
+    // a second MONTHLY_GRANT for one period is impossible by construction, which
+    // is a better guarantee than any check in the service.
+    expect(entries).toHaveLength(2);
+    expect(entries[1]?.type).toBe('ADMIN_ADJUST');
+    expect(entries[1]?.delta).toBe(300);
+    expect(entries[1]?.reason).toContain('corrected');
+  });
+
+  it('still does nothing when the amount has not changed', async () => {
+    await makeUser();
+    const first = await execute(service());
+    const second = await execute(service());
+
+    expect(second.toppedUp).toBe(0);
+    expect(second.granted).toBe(0);
+    expect(second.alreadyGranted).toBeGreaterThan(0);
+    expect(second.periodId).toBe(first.periodId);
+  });
+
+  /**
+   * A surplus is reported and left alone. The coins may already have been given
+   * away, and reversing a grant somebody has spent would put the wallet behind
+   * the ledger or refuse a send that was legitimate when it was made.
+   */
+  it('does NOT claw back when an allowance is lowered', async () => {
+    const user = await makeUser();
+    const first = await execute(service());
+    const original = (
+      await prisma.wallet.findUniqueOrThrow({
+        where: { userId_periodId: { userId: user.id, periodId: first.periodId } },
+      })
+    ).givingBalance;
+
+    await prisma.userAllowanceOverride.create({
+      data: { userId: user.id, amount: Math.max(1, original - 200), reason: 'Lowered after a role change', updatedBy: user.id },
+    });
+    const second = await execute(service());
+
+    const after = await prisma.wallet.findUniqueOrThrow({
+      where: { userId_periodId: { userId: user.id, periodId: first.periodId } },
+    });
+    expect(after.givingBalance).toBe(original);
+    // Counted, so the administrator is told it did not apply retroactively
+    // rather than discovering it next month.
+    expect(second.overGranted).toBeGreaterThan(0);
   });
 });
