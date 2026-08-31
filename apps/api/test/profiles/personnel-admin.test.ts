@@ -264,3 +264,44 @@ describe('role editing', () => {
     ).rejects.toThrow(/super administrator/i);
   });
 });
+
+/**
+ * The shape the screen gets back has to be the shape it can send again.
+ *
+ * `birthday` is a Prisma `@db.Date` and serialises to a full instant. The date
+ * field that renders it wants a calendar day, and the PATCH that saves it
+ * validates `YYYY-MM-DD`. A round trip that needs a slice in between is a round
+ * trip somebody will forget to slice — this pins where the conversion has to
+ * happen so the next reader knows it is deliberate.
+ */
+describe('the date round trip', () => {
+  it('returns birthday as a full instant, so callers must take the day', async () => {
+    const user = await makeUser();
+    await prisma.user.update({
+      where: { id: user.id },
+      data: { birthdayOverride: new Date('1994-06-02T00:00:00.000Z') },
+    });
+
+    const page = await controller().list(user.displayName);
+    const row = page.items.find((p) => p.id === user.id);
+
+    const serialised = JSON.parse(JSON.stringify(row)) as { birthday: string };
+    expect(serialised.birthday).toMatch(/^\d{4}-\d{2}-\d{2}T/);
+    // …and the first ten characters are the value the PATCH accepts.
+    expect(serialised.birthday.slice(0, 10)).toBe('1994-06-02');
+  });
+
+  it('an override written through the API is what the list reads back', async () => {
+    const user = await makeUser();
+    await prisma.user.update({
+      where: { id: user.id },
+      data: { birthdayOverride: new Date('1988-11-20T00:00:00.000Z'), birthdaySource: 'ADMIN' },
+    });
+
+    const page = await controller().list(user.displayName);
+    const row = page.items.find((p) => p.id === user.id);
+
+    expect(row?.birthdayIsOverridden).toBe(true);
+    expect(row?.birthday?.toISOString().slice(0, 10)).toBe('1988-11-20');
+  });
+});

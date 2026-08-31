@@ -69,7 +69,22 @@ export function DateField({
   const mono = numericFontClass(locale);
   const jalali = locale === 'fa';
 
-  const parsed = value === '' ? null : new Date(`${value}T12:00:00Z`);
+  /*
+   * The DAY, whatever shape the caller had.
+   *
+   * The prop is documented as `YYYY-MM-DD`, and every API that feeds it stores a
+   * Prisma `@db.Date` — which serialises to a full instant,
+   * `1994-06-02T00:00:00.000Z`. Handed that, the old line built
+   * `1994-06-02T00:00:00.000ZT12:00:00Z`, got Invalid Date, decided the value
+   * was absent and displayed TODAY. On the personnel screen that made a saved
+   * birthday look like it had never been written: correct in the database, and
+   * the field reopened on today's date every time.
+   *
+   * Slicing here rather than at each call site because there is one of these and
+   * there will be many of those, and the next one to forget is the next bug.
+   */
+  const day = value.slice(0, 10);
+  const parsed = day === '' ? null : new Date(`${day}T12:00:00Z`);
   const valid = parsed !== null && !Number.isNaN(parsed.getTime());
   const today = new Date();
   const parts: JalaliParts = jalali

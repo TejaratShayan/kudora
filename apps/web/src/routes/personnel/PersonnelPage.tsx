@@ -9,7 +9,7 @@ import { EmptyState } from '@/components/primitives/EmptyState';
 import { PageHeader } from '@/components/primitives/PageHeader';
 import { Field, TextInput } from '@/components/primitives/form';
 import { cn } from '@/lib/cn';
-import { formatDate } from '@/lib/format';
+import { formatDate, numericFontClass } from '@/lib/format';
 import { toast } from '@/components/primitives/Toast';
 import { useCorrectPerson, usePersonnel } from '@/data/queries';
 import { useDebounced } from '@/lib/hooks';
@@ -108,6 +108,7 @@ function PersonRow({
 }) {
   const { t } = useTranslation();
   const locale = useLocale();
+  const mono = numericFontClass(locale);
 
   return (
     <li className="card px-4.5 py-3.5">
@@ -140,12 +141,47 @@ function PersonRow({
           {!person.isActive && <Pill tone="danger">{t('personnel.inactive')}</Pill>}
         </div>
 
+        {/*
+          The two dates ON THE ROW, not only inside the form.
+          
+          They were editable and invisible: after saving a birthday the row
+          looked identical, so the only way to see whether it had worked was to
+          reopen the form — which, until the value was sliced to a calendar day,
+          reopened on today. Two ways of not being able to tell, stacked.
+        */}
+        <dl className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-2">
+          <div className="flex items-center gap-1.5">
+            <dt>{t('personnel.birthday')}</dt>
+            <dd className={cn(mono, person.birthdayIsOverridden && 'text-accent-strong')}>
+              <bdi>{person.birthday === null ? '—' : formatDate(person.birthday, locale)}</bdi>
+            </dd>
+          </div>
+          <div className="flex items-center gap-1.5">
+            <dt>{t('personnel.joinedAt')}</dt>
+            <dd className={cn(mono, person.joinedAtIsOverridden && 'text-accent-strong')}>
+              <bdi>{formatDate(person.joinedAt, locale)}</bdi>
+            </dd>
+          </div>
+        </dl>
+
         <Button variant="ghost" onClick={onToggle} aria-expanded={open}>
           {open ? t('common.close') : t('personnel.correct')}
         </Button>
       </div>
 
-      {open && <CorrectionForm person={person} grantable={grantable} />}
+      {open && (
+        /*
+         * Keyed on the SERVER's values, so a successful save remounts the form
+         * with what was actually stored. Without it the draft state outlives the
+         * mutation and the screen keeps showing what you typed rather than what
+         * came back — indistinguishable from a save that did nothing.
+         */
+        <CorrectionForm
+          key={`${person.id}:${person.birthday ?? ''}:${person.joinedAt}:${person.grantedRoles.join()}`}
+          person={person}
+          grantable={grantable}
+        />
+      )}
     </li>
   );
 }
@@ -194,7 +230,7 @@ function CorrectionForm({
 
   const [roles, setRoles] = useState<Role[]>(person.grantedRoles);
   const [reason, setReason] = useState('');
-  const [birthday, setBirthday] = useState(person.birthday ?? '');
+  const [birthday, setBirthday] = useState((person.birthday ?? '').slice(0, 10));
   const [joinedAt, setJoinedAt] = useState(person.joinedAt.slice(0, 10));
 
   const rolesChanged =
@@ -206,8 +242,13 @@ function CorrectionForm({
       {
         id: person.id,
         ...(rolesChanged ? { roles: { roles, reason: reason.trim() } } : {}),
-        ...(birthday === (person.birthday ?? '') ? {} : { birthday: birthday === '' ? null : birthday }),
-        ...(joinedAt === person.joinedAt.slice(0, 10) ? {} : { joinedAt }),
+        // Compared on the DAY at both ends. `person.birthday` is a full instant
+        // off the wire, so comparing it raw made every save look like a change
+        // and every unchanged field get written.
+        ...((person.birthday ?? '').slice(0, 10) === birthday
+          ? {}
+          : { birthday: birthday === '' ? null : birthday }),
+        ...(person.joinedAt.slice(0, 10) === joinedAt ? {} : { joinedAt }),
       },
       {
         onSuccess: () => toast(t('personnel.saved'), { tone: 'accent' }),
