@@ -135,15 +135,20 @@ export default function GivePage() {
 
   const hint = recipients.length === 0
     ? t('give.hintNoOne')
-    : picked.length === 0
-      ? t('give.hintNoTag')
-      : trimmed.length === 0
-        ? t('give.hintNoMessage')
-        : !affordable
-          ? t('give.hintNotEnough', { total: formatKudos(total, locale) })
-          : hits.length > 0
-            ? t('give.hintForbidden', { words: hits.join('، ') })
-            : t('give.hintReady');
+    : activeTags.length === 0
+      // "Pick a label" is an impossible instruction when none exist. The hint
+      // names the ONE thing still missing, and with no labels in the database
+      // that thing is not something this person can do.
+      ? t('give.hintNoTagsExist')
+      : picked.length === 0
+        ? t('give.hintNoTag')
+        : trimmed.length === 0
+          ? t('give.hintNoMessage')
+          : !affordable
+            ? t('give.hintNotEnough', { total: formatKudos(total, locale) })
+            : hits.length > 0
+              ? t('give.hintForbidden', { words: hits.join('، ') })
+              : t('give.hintReady');
 
   const ready =
     recipients.length > 0 &&
@@ -264,6 +269,23 @@ export default function GivePage() {
         </Step>
 
         <Step index={3} label={t('give.step3')}>
+          {/*
+            AN EMPTY LABEL LIST IS A DEAD END, NOT A BLANK SECTION.
+
+            `tagIds` requires at least one — "Pick at least one label" in the
+            send schema — so with no active labels in the database nobody can
+            send a recognition at all. This step rendered a heading with nothing
+            under it, and the send hint said to write a message, so the screen
+            asked for something it had not offered and blamed the wrong step.
+
+            Labels are created on the admin Labels screen and are not seeded in
+            production, so on a fresh deployment this is the state EVERY user
+            lands in. It has to say so.
+          */}
+          {activeTags.length === 0 && (
+            <p className="max-w-[58ch] text-sm text-warn">{t('give.noTags')}</p>
+          )}
+
           <div className="flex flex-wrap gap-2">
             {activeTags.map((tag) => (
               <TagChip

@@ -135,6 +135,8 @@ export const en = {
     subtitle: 'Pick someone, choose an amount, tag it, and say what they actually did.',
     step1: 'Who',
     step2: 'How much',
+    hintNoTagsExist: 'Nothing can be sent until an administrator adds a label.',
+    noTags: 'No labels have been set up yet, and a recognition needs at least one. An administrator adds them under Labels.',
     step3: 'What for',
     step4: 'Why',
     searchPlaceholder: 'Search for a colleague',
