@@ -589,6 +589,9 @@ export const httpClient: KudoraApi = {
 
   triggerDirectorySync: () => request<void>('/admin/directory/sync', { method: 'POST' }),
 
+  /** Opens the current period and grants everyone. Idempotent — see the API. */
+  triggerPeriodRollover: () => request<{ jobId: string }>('/admin/periods/rollover', { method: 'POST' }),
+
   getAdminTags: () => request<AdminTagDto[]>('/admin/tags'),
 
   createAdminTag: (input: CreateTagInput) =>

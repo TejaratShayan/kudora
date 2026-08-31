@@ -30,8 +30,13 @@ import {
   useSetAllowanceOverride,
   useUpdateAdminSettings,
   useUpdateAllowanceRule,
+  useMe,
   useUserSearch,
 } from '@/data/queries';
+import { useQueryClient } from '@tanstack/react-query';
+import { JALALI_MONTHS } from '@kudora/shared';
+import { api } from '@/data/client';
+import { qk } from '@/data/queries';
 import type { Role } from '@/data/types';
 
 const ROLES: Role[] = ['EMPLOYEE', 'TEAM_LEAD', 'CAFE_OPERATOR', 'HR_ADMIN', 'SUPER_ADMIN'];
@@ -134,6 +139,8 @@ export default function AllowancesPage() {
   return (
     <div className="page-shell screen-enter max-w-[820px]">
       <PageHeader title={t('allowances.title')} subtitle={t('allowances.subtitle')} />
+
+      <PeriodCard />
 
       {/* ── 3. The company default ─────────────────────────────────────── */}
       <section className="mt-6">
@@ -453,5 +460,84 @@ export default function AllowancesPage() {
         )}
       </EditorSheet>
     </div>
+  );
+}
+
+/**
+ * The allowance period, and the button that opens one.
+ *
+ * ── Why this is the loudest thing on the screen when it is empty ─────────────
+ *
+ * Nothing else in the product works until a period is open: no wallet exists,
+ * so `GET /me` returns `wallet: null`, the balances card shows dashes, and every
+ * send is refused for want of a balance. That state is also the DEFAULT on a new
+ * deployment — the monthly rollover runs on the first of the month, so a company
+ * that installs Kudora on the 15th has a fortnight of a product that appears
+ * broken and says nothing about why.
+ *
+ * So the empty state explains rather than just offering a button, and the button
+ * says what it will do rather than "run".
+ */
+function PeriodCard() {
+  const { t } = useTranslation();
+  const me = useMe();
+  const qc = useQueryClient();
+  const [running, setRunning] = useState(false);
+
+  const period = me.data?.period ?? null;
+
+  async function rollover(): Promise<void> {
+    setRunning(true);
+    try {
+      await api.triggerPeriodRollover();
+      toast(t('allowances.rolloverQueued'), { tone: 'accent' });
+      // The grant happens in the worker, so there is nothing to refetch yet —
+      // but the period appears as soon as it does, and /me is what carries it.
+      await qc.invalidateQueries({ queryKey: qk.me });
+    } catch (cause) {
+      toast(cause instanceof Error ? cause.message : t('errors.loadFailed'), { tone: 'danger' });
+    } finally {
+      setRunning(false);
+    }
+  }
+
+  return (
+    <section className="mt-6">
+      <SectionHeading rank="label" className="mb-3">
+        {t('allowances.period')}
+      </SectionHeading>
+
+      <div className="card flex flex-wrap items-center gap-4 px-4.5 py-4">
+        <div className="min-w-0 flex-1">
+          {period === null ? (
+            <>
+              <p className="text-md font-semibold text-warn">{t('allowances.noPeriod')}</p>
+              <p className="mt-1 max-w-[58ch] text-sm text-muted-2">
+                {t('allowances.noPeriodHint')}
+              </p>
+            </>
+          ) : (
+            <>
+              <p className="text-md font-semibold text-ink">
+                {t('allowances.periodOpen', {
+                  month: `${JALALI_MONTHS[period.month - 1] ?? period.month} ${period.year}`,
+                })}
+              </p>
+              <p className="mt-1 max-w-[58ch] text-sm text-muted-2">
+                {t('allowances.periodHint')}
+              </p>
+            </>
+          )}
+        </div>
+
+        <Button
+          variant={period === null ? 'primary' : 'ghost'}
+          disabled={running}
+          onClick={() => void rollover()}
+        >
+          {period === null ? t('allowances.openPeriod') : t('allowances.regrant')}
+        </Button>
+      </div>
+    </section>
   );
 }

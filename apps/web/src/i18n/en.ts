@@ -690,6 +690,16 @@ export const en = {
   allowances: {
     title: 'Allowances',
     subtitle: 'How much everyone gets to give away each month. A person beats a rule; a rule beats the default.',
+    period: 'Allowance period',
+    noPeriod: 'No period is open',
+    noPeriodHint:
+      'Until one is, nobody has a balance and nothing can be sent. The rollover runs on the first of each month — open the current one now to start.',
+    periodOpen: 'Open — {{month}}',
+    periodHint:
+      'Everyone has been granted. Running it again is safe: anybody already paid for this period is skipped.',
+    openPeriod: 'Open the period and grant everyone',
+    regrant: 'Grant anyone missed',
+    rolloverQueued: 'Queued. Balances appear once the worker has run it.',
     companyDefault: 'Company default',
     companyDefaultHint: 'What everyone gets when no rule and no override applies to them.',
     everyone: 'Everyone',

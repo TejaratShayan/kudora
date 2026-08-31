@@ -231,6 +231,7 @@ export interface KudoraApi {
   getUnmappedDepartments(): Promise<UnmappedDepartmentDto[]>;
   /** Queue a directory sync now, rather than waiting for the schedule. */
   triggerDirectorySync(): Promise<void>;
+  triggerPeriodRollover(): Promise<{ jobId: string }>;
 
   getAdminTags(): Promise<AdminTagDto[]>;
   createAdminTag(input: CreateTagInput): Promise<AdminTagDto>;

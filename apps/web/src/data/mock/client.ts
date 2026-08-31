@@ -1915,6 +1915,8 @@ export const mockClient: KudoraApi = {
       { departmentRaw: 'Infrastructure & Devops', userCount: 1 },
     ]),
 
+  triggerPeriodRollover: () => delay({ jobId: 'mock-rollover' }),
+
   triggerDirectorySync: () => delay(undefined, 400),
 
   getAdminTags: () => delay(structuredClone(adminTags)),
