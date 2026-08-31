@@ -1115,6 +1115,11 @@ export interface PersonnelRow {
   department: DepartmentRef | null;
   departmentDirectory: DepartmentRef | null;
   departmentIsOverridden: boolean;
+  /**
+   * The raw AD `department` string. Present even when it mapped to nothing,
+   * which is the case worth telling apart from "AD says nothing about them".
+   */
+  departmentRaw: string | null;
 
   /**
    * The squad inside the department. Free text and purely local — the directory

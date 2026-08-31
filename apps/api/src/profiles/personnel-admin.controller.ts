@@ -65,6 +65,7 @@ const PERSON_SELECT = {
   roles: true,
   departmentId: true,
   departmentIdOverride: true,
+  departmentRaw: true,
   team: true,
   dept: { select: { id: true, slug: true, name: true } },
   deptOverride: { select: { id: true, slug: true, name: true } },
@@ -325,6 +326,7 @@ function shape(row: {
   roles: Role[];
   departmentId: string | null;
   departmentIdOverride: string | null;
+  departmentRaw: string | null;
   team: string | null;
   dept: { id: string; slug: string; name: unknown } | null;
   deptOverride: { id: string; slug: string; name: unknown } | null;
@@ -350,6 +352,15 @@ function shape(row: {
     department: row.deptOverride ?? row.dept,
     departmentDirectory: row.dept,
     departmentIsOverridden: row.departmentIdOverride !== null,
+    /*
+     * What AD SAID, even when it folded to nothing.
+     *
+     * A department the resolver could not map leaves `departmentId` null and
+     * this column holding a real value, and the screen used to render that as
+     * an empty cell — indistinguishable from a person AD says nothing about.
+     * Sent so "unmapped" can be shown as the different thing it is.
+     */
+    departmentRaw: row.departmentRaw,
     team: row.team,
     birthday: row.birthdayOverride ?? row.birthday,
     birthdayDirectory: row.birthday,

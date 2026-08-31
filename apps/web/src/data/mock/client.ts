@@ -2458,6 +2458,7 @@ const mockPersonnel: PersonnelRow[] = fx.users.slice(0, 24).map((person, index) 
     department: directory,
     departmentDirectory: directory,
     departmentIsOverridden: false,
+    departmentRaw: directory?.name.en ?? null,
     team: index % 4 === 0 ? 'B2B-Squad' : index % 4 === 1 ? 'Core-Squad' : null,
     birthday: index % 3 === 0 ? '1994-06-02' : null,
     birthdayDirectory: index % 3 === 0 ? '1994-06-02' : null,

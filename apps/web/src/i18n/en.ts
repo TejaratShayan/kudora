@@ -876,6 +876,7 @@ export const en = {
     team: 'Team',
     teamHint: 'The squad inside the department. Set here only — the directory has no team.',
     teamPlaceholder: 'e.g. B2B-Squad',
+    departmentUnmapped: 'not mapped',
     department: 'Department',
     departmentHint: 'A correction. The nightly sync keeps writing what AD says; this wins over it.',
     departmentFromDirectory: 'Whatever the directory says ({{name}})',

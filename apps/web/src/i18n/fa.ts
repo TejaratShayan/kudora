@@ -855,6 +855,7 @@ export const fa: Resources = {
     team: 'تیم',
     teamHint: 'تیم داخل دپارتمان. فقط اینجا تنظیم می‌شود — دایرکتوری فیلد تیم ندارد.',
     teamPlaceholder: 'مثلاً B2B-Squad',
+    departmentUnmapped: 'نگاشت نشده',
     department: 'دپارتمان',
     departmentHint: 'یک اصلاح. همگام‌سازی شبانه همچنان حرف اکتیودایرکتوری را می‌نویسد؛ این بر آن مقدم است.',
     departmentFromDirectory: 'هرچه دایرکتوری بگوید ({{name}})',

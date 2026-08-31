@@ -131,6 +131,17 @@ function PersonRow({
               <Bidi>{person.department.name[locale] ?? person.department.slug}</Bidi>
             </Pill>
           )}
+          {/*
+            AD said something the resolver could not place. Shown rather than
+            dropped: an empty cell reads as "no department", and the difference
+            between that and "Logistics, which we have no department for" is the
+            difference between nothing to do and one alias to add.
+          */}
+          {person.department === null && person.departmentRaw !== null && (
+            <Pill tone="warn">
+              <Bidi>{person.departmentRaw}</Bidi> · {t('personnel.departmentUnmapped')}
+            </Pill>
+          )}
           {/* Always "overridden" styling: a team can only ever have been set here. */}
           {person.team !== null && (
             <Pill overridden>
@@ -205,7 +216,7 @@ function Pill({
 }: {
   children: React.ReactNode;
   overridden?: boolean;
-  tone?: 'danger';
+  tone?: 'danger' | 'warn';
 }) {
   return (
     <span
@@ -213,7 +224,9 @@ function Pill({
         'rounded-pill border px-2.5 py-0.5 text-xs',
         tone === 'danger'
           ? 'border-danger-line bg-danger-soft text-danger'
-          : overridden
+          : tone === 'warn'
+            ? 'border-warn-line bg-warn-soft text-warn'
+            : overridden
             ? 'border-accent bg-accent-soft text-accent-strong'
             : 'border-line-input bg-surface text-muted-2',
       )}
