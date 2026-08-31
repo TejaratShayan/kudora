@@ -52,6 +52,20 @@ export interface AllowanceResolution {
 }
 
 /** Settings owned by this milestone. Others are read generically by key. */
+/**
+ * Least to most senior. Used to break a tie between two allowance rules that are
+ * equally specific — see resolveAllowanceFor. Deliberately the same ordering as
+ * the role-granting ladder in personnel-admin.controller.ts: one idea about
+ * which role outranks which, not two that can drift apart.
+ */
+const ROLE_SENIORITY: readonly string[] = [
+  'EMPLOYEE',
+  'TEAM_LEAD',
+  'CAFE_OPERATOR',
+  'HR_ADMIN',
+  'SUPER_ADMIN',
+];
+
 export const SETTING_KEYS = {
   allowanceMonthlyAmount: 'allowance.monthlyAmount',
   /** Below this many employees, the nightly sync refuses to deactivate anyone. */
@@ -197,8 +211,43 @@ export class SettingsService {
     const score = (r: { departmentId: string | null; role: string | null }): number =>
       (r.role === null ? 0 : 2) + (r.departmentId === null ? 0 : 1);
 
+    /*
+     * ── THE TIE-BREAK, AND WHY IT IS NOT OPTIONAL ────────────────────────────
+     *
+     * Two role rules score identically. A person holds SEVERAL roles — everybody
+     * holds EMPLOYEE, and an administrator holds EMPLOYEE and SUPER_ADMIN — so
+     * with a rule per role, several match at the same specificity and the
+     * reducer below used to keep whichever the database returned first. That is
+     * row order: arbitrary, and it silently paid an administrator the EMPLOYEE
+     * amount.
+     *
+     * Reported exactly that way: rules of 500/600/800/1000 for the four roles, a
+     * user holding {EMPLOYEE, SUPER_ADMIN}, and a grant of 500.
+     *
+     * Seniority breaks it, using the SAME ladder the role grants use — EMPLOYEE
+     * weakest, SUPER_ADMIN strongest. It has to be seniority rather than "the
+     * largest amount", because an allowance is not always a reward: capping a
+     * role BELOW the company default is a legitimate thing to configure, and a
+     * highest-wins rule would make it impossible to express.
+     *
+     * EMPLOYEE being weakest is the load-bearing part. Everybody holds it, so a
+     * rule on it is effectively a second company default; if it could win a tie,
+     * no other role rule would ever apply to anyone.
+     */
+    const seniority = (role: string | null): number =>
+      role === null ? -1 : ROLE_SENIORITY.indexOf(role);
+
+    const better = (
+      candidate: { departmentId: string | null; role: string | null },
+      current: { departmentId: string | null; role: string | null },
+    ): boolean => {
+      const byScore = score(candidate) - score(current);
+      if (byScore !== 0) return byScore > 0;
+      return seniority(candidate.role) > seniority(current.role);
+    };
+
     const best = matches.reduce<(typeof matches)[number] | null>(
-      (acc, r) => (acc === null || score(r) > score(acc) ? r : acc),
+      (acc, r) => (acc === null || better(r, acc) ? r : acc),
       null,
     );
 

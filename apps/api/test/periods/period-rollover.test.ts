@@ -308,3 +308,90 @@ describe('a role rule reaches somebody who holds that role among others', () => 
     expect(wallet.givingBalance).toBe(1000);
   });
 });
+
+/**
+ * THE REPORTED CONFIGURATION, exactly as it stands in production.
+ *
+ *   EMPLOYEE 500 · TEAM_LEAD 600 · HR_ADMIN 800 · SUPER_ADMIN 1000
+ *
+ * and a person holding {EMPLOYEE, SUPER_ADMIN} was granted 500.
+ *
+ * The earlier test passed because it wrote ONE role rule. With four, two of them
+ * match the same person at the same specificity, and the winner used to be
+ * whichever row the database returned first.
+ */
+describe('several role rules, and a person holding several roles', () => {
+  async function writeTheLadder(author: string): Promise<void> {
+    for (const [role, amount] of [
+      ['EMPLOYEE', 500],
+      ['TEAM_LEAD', 600],
+      ['HR_ADMIN', 800],
+      ['SUPER_ADMIN', 1000],
+    ] as const) {
+      await prisma.allowanceRule.create({
+        data: { departmentId: null, role, amount, updatedBy: author },
+      });
+    }
+  }
+
+  it('pays the MOST SENIOR role, not whichever rule the database returned first', async () => {
+    const admin = await makeUser({ roles: ['EMPLOYEE', 'SUPER_ADMIN'] });
+    await writeTheLadder(admin.id);
+
+    const summary = await execute(service());
+
+    const wallet = await prisma.wallet.findUniqueOrThrow({
+      where: { userId_periodId: { userId: admin.id, periodId: summary.periodId } },
+    });
+    // 500 here is the EMPLOYEE rule winning a tie — the reported bug.
+    expect(wallet.givingBalance).toBe(1000);
+  });
+
+  it('an HR admin gets 800, not 1000 and not 500', async () => {
+    const author = await makeUser();
+    const hr = await makeUser({ roles: ['EMPLOYEE', 'HR_ADMIN'] });
+    await writeTheLadder(author.id);
+
+    const summary = await execute(service());
+
+    const wallet = await prisma.wallet.findUniqueOrThrow({
+      where: { userId_periodId: { userId: hr.id, periodId: summary.periodId } },
+    });
+    expect(wallet.givingBalance).toBe(800);
+  });
+
+  it('somebody with only EMPLOYEE still gets the EMPLOYEE rule', async () => {
+    const author = await makeUser();
+    const person = await makeUser();
+    await writeTheLadder(author.id);
+
+    const summary = await execute(service());
+
+    const wallet = await prisma.wallet.findUniqueOrThrow({
+      where: { userId_periodId: { userId: person.id, periodId: summary.periodId } },
+    });
+    expect(wallet.givingBalance).toBe(500);
+  });
+
+  /**
+   * Seniority, not "the largest amount". Capping a senior role BELOW the others
+   * is a legitimate thing to configure, and a highest-wins tie-break would make
+   * it impossible to express.
+   */
+  it('honours a senior role configured LOWER than a junior one', async () => {
+    const admin = await makeUser({ roles: ['EMPLOYEE', 'SUPER_ADMIN'] });
+    await prisma.allowanceRule.create({
+      data: { departmentId: null, role: 'EMPLOYEE', amount: 500, updatedBy: admin.id },
+    });
+    await prisma.allowanceRule.create({
+      data: { departmentId: null, role: 'SUPER_ADMIN', amount: 100, updatedBy: admin.id },
+    });
+
+    const summary = await execute(service());
+
+    const wallet = await prisma.wallet.findUniqueOrThrow({
+      where: { userId_periodId: { userId: admin.id, periodId: summary.periodId } },
+    });
+    expect(wallet.givingBalance).toBe(100);
+  });
+});
