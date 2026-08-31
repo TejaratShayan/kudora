@@ -121,3 +121,45 @@ describe('the month grid', () => {
     expect(step(1405, 6, 12)).toEqual({ year: 1406, month: 6 });
   });
 });
+
+/**
+ * The year grid is what replaced the typed year field.
+ *
+ * Removing the three inputs is only safe if the calendar can still reach a year
+ * far from today. An arrow that moves twelve months is thirty-five presses from
+ * a birthday in 1370; a page of twenty-four years is two.
+ */
+describe('the year grid', () => {
+  const PAGE = 24;
+  const pageFor = (year: number, floor: number, ceiling: number): number[] => {
+    const start = Math.max(floor, year - (year % PAGE));
+    return Array.from({ length: PAGE }, (_, i) => start + i).filter(
+      (candidate) => candidate >= floor && candidate <= ceiling,
+    );
+  };
+
+  it('always contains the year it is showing', () => {
+    for (const year of [1300, 1370, 1405, 1499]) {
+      expect(pageFor(year, 1300, 1500)).toContain(year);
+    }
+  });
+
+  it('never offers a year outside the bounds the caller set', () => {
+    // A birthday field passes maxYear = this year; offering 1490 would be a
+    // date the field would then refuse.
+    const page = pageFor(1405, 1300, 1405);
+    expect(Math.max(...page)).toBeLessThanOrEqual(1405);
+    expect(Math.min(...page)).toBeGreaterThanOrEqual(1300);
+  });
+
+  it('reaches 1370 from 1405 in two pages, not thirty-five steps', () => {
+    let year = 1405;
+    let pages = 0;
+    while (!pageFor(year, 1300, 1500).includes(1370)) {
+      year -= PAGE;
+      pages += 1;
+      if (pages > 5) break;
+    }
+    expect(pages).toBeLessThanOrEqual(2);
+  });
+});

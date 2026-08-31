@@ -374,9 +374,7 @@ export const fa: Resources = {
   },
 
   date: {
-    day: 'روز',
     month: 'ماه',
-    year: 'سال',
     none: 'تاریخی انتخاب نشده',
     pick: 'انتخاب از تقویم',
   },

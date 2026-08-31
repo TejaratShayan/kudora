@@ -178,16 +178,23 @@ describe('renders without a DOM', () => {
     expect(html).not.toContain('۰ᵏ');
   });
 
-  it('DateField offers Persian months, never Gregorian ones', () => {
+  it('DateField speaks Shamsi, never Gregorian', () => {
     const noop = (): void => undefined;
     const html = renderToStaticMarkup(<DateField value="2026-08-25" onChange={noop} />);
-    // The screenshot that started this: a native date input rendering 08/25/2026
-    // under a Persian label. Under `fa` the control must speak Shamsi.
-    expect(html).toContain('مرداد');
-    expect(html).toContain('اسفند');
+
+    /*
+     * The screenshot that started this: a native date input rendering 08/25/2026
+     * under a Persian label. Under `fa` the control must speak Shamsi.
+     *
+     * Asserted on the CLOSED trigger rather than on the month options, which is
+     * where it used to look — the three selects are gone and the calendar lives
+     * inside a popover that a static render never opens. The trigger is what
+     * somebody actually sees first, so it is the better place to check anyway.
+     */
+    expect(html).toContain('شهریور');
     expect(html).not.toContain('August');
-    // 25 Mordad 1405 is the same day as 2026-08-16 — the year shown is Jalali.
-    expect(html).toContain('1405');
+    // 2026-08-25 is 3 Shahrivar 1405, and the year shown is the Jalali one.
+    expect(html).toMatch(/1405|۱۴۰۵/);
   });
 
   it('isolates a Latin name so the bidi algorithm cannot rearrange it', () => {

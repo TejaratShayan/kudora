@@ -94,16 +94,6 @@ export function DateField({
     : toGregorian(valid ? parsed : today);
 
   const months = jalali ? JALALI_MONTHS : GREGORIAN_MONTHS;
-  const daysInMonth = jalali
-    ? jalaliMonthLength(parts.year, parts.month)
-    : gregorianMonthLength(parts.year, parts.month);
-
-  /**
-   * What is in the year box WHILE it is being typed, or null when it is showing
-   * the committed value. See the comment on the input itself.
-   */
-  const [draft, setDraft] = useState<string | null>(null);
-
   const yearFloor = minYear ?? (jalali ? 1300 : 1920);
   const yearCeiling = maxYear ?? (jalali ? 1500 : 2120);
 
@@ -121,144 +111,55 @@ export function DateField({
   return (
     <div>
       {/*
-        WRAPS rather than overflows. Three controls with fixed-width day and year
-        need ~260px; dropped into a narrower column they used to spill sideways,
-        overlap each other and give the whole sheet a horizontal scrollbar. The
-        month select also gets `min-w-0`, without which a flex child refuses to
-        shrink below its content and pushes the row wide on its own.
+        ONE CONTROL, and the three typed fields are gone.
+
+        They were a day select, a month select and a year input, defended at
+        length above: keyboard-first, no popover to position inside an RTL
+        drawer, nothing to trap focus. That defence held while they were the only
+        way in. Beside a calendar they were two ways to do one thing, in a row
+        that needed 260px and wrapped awkwardly under 300, and the second way was
+        the one nobody used.
+
+        What the fields WERE good at has to survive their removal, and it is one
+        thing: reaching a year far from today. A birthday in 1370 is thirty-five
+        steps from 1405 if the only year control is an arrow. That is what the
+        year GRID inside the calendar is for — two clicks, not thirty-five.
       */}
-      <div className="flex flex-wrap items-stretch gap-1.5">
-        <select
-          id={id}
-          className={cn('field min-w-[4.5rem] px-2 py-2.5 text-lg', mono)}
-          value={parts.day}
-          disabled={disabled}
-          aria-label={t('date.day')}
-          onChange={(event) => emit({ ...parts, day: Number(event.target.value) })}
-        >
-          {Array.from({ length: daysInMonth }, (_, i) => i + 1).map((day) => (
-            <option key={day} value={day}>
-              {day}
-            </option>
-          ))}
-        </select>
-
-        <select
-          className="field min-w-0 flex-1 basis-24 px-2 py-2.5 text-lg"
-          value={parts.month}
-          disabled={disabled}
-          aria-label={t('date.month')}
-          onChange={(event) => emit({ ...parts, month: Number(event.target.value) })}
-        >
-          {months.map((name, index) => (
-            <option key={name} value={index + 1}>
-              {name}
-            </option>
-          ))}
-        </select>
-
-        {/*
-          THE YEAR IS DRAFTED LOCALLY, and that is the whole fix.
-
-          This was a fully controlled input whose onChange dropped any value
-          outside [yearFloor, yearCeiling]. Every intermediate state of typing a
-          year is outside it: from 1405, backspacing gives 140, which is below
-          the floor, so nothing was emitted, so the prop never moved, so React
-          re-rendered 1405 and the keystroke was undone. The field could not be
-          typed into at all — only nudged with the spinner arrows, one year per
-          click, which for a birthday is about thirty clicks from the default.
-
-          The guard was right that a date in year 14 must never be emitted. It
-          was wrong to reject the keystroke instead of holding it. So `draft`
-          holds whatever is being typed, `emit` fires only when it parses in
-          range, and blur snaps back to the last good value.
-        */}
-        <input
-          type="number"
-          className={cn('field w-[5.5rem] px-2 py-2.5 text-lg', mono)}
-          value={draft ?? parts.year}
-          disabled={disabled}
-          aria-label={t('date.year')}
-          min={yearFloor}
-          max={yearCeiling}
-          onChange={(event) => {
-            const text = event.target.value;
-            setDraft(text);
-            const year = Number(text);
-            if (text !== '' && year >= yearFloor && year <= yearCeiling) {
-              emit({ ...parts, year });
-            }
-          }}
-          onBlur={() => setDraft(null)}
+      <Popover
+        align="start"
+        label={t('date.pick')}
+        className="w-[268px] p-2"
+        trigger={(props) => (
+          <button
+            type="button"
+            id={id}
+            {...props}
+            disabled={disabled}
+            className={cn(
+              'field flex w-full items-center justify-between gap-2 px-3.5 py-2.5 text-lg',
+              mono,
+              !valid && 'text-muted-3',
+            )}
+          >
+            <bdi>{valid ? formatDate(parsed.toISOString(), locale) : t('date.none')}</bdi>
+            <NavIcon name="celebrations" size={16} />
+          </button>
+        )}
+      >
+        <CalendarGrid
+          parts={parts}
+          jalali={jalali}
+          months={months}
+          yearFloor={yearFloor}
+          yearCeiling={yearCeiling}
+          valid={valid}
+          onPick={(next) => emit(next)}
         />
-
-        {/*
-          THE PICKER SITS BESIDE THE FIELDS RATHER THAN REPLACING THEM.
-
-          The note at the top of this file argues against a calendar grid, and
-          it is still right about the case it describes: a birthday in 1370 is
-          thirty-five month-clicks away, and somebody who knows the number should
-          be able to type it. It was wrong only in assuming that is the ONLY
-          case. "Some Thursday next month" is a real question this product asks —
-          a survey window, a period close — and browsing is the honest answer to
-          it.
-
-          So both. The fields stay keyboard-first and remain the default path;
-          the calendar is one button away for the dates people look for rather
-          than know.
-        */}
-        <Popover
-          align="start"
-          label={t('date.pick')}
-          className="w-[268px] p-2"
-          trigger={(props) => (
-            <button
-              type="button"
-              {...props}
-              disabled={disabled}
-              aria-label={t('date.pick')}
-              className="field pressable grid w-11 shrink-0 place-items-center"
-            >
-              <NavIcon name="celebrations" size={16} />
-            </button>
-          )}
-        >
-          <CalendarGrid
-            parts={parts}
-            jalali={jalali}
-            months={months}
-            yearFloor={yearFloor}
-            yearCeiling={yearCeiling}
-            valid={valid}
-            onPick={(next) => emit(next)}
-          />
-        </Popover>
-      </div>
-
-      <p className={cn('mt-1 text-sm text-muted', mono)} aria-live="polite">
-        {valid ? formatDate(parsed.toISOString(), locale) : t('date.none')}
-      </p>
+      </Popover>
     </div>
   );
 }
 
-/**
- * A month at a time.
- *
- * ── The week does not start on the same day in both calendars ────────────────
- *
- * The Persian week begins on Saturday and the Gregorian one, here, on Sunday.
- * `Date#getUTCDay` counts from Sunday, so the Jalali column index is shifted by
- * one — get that wrong and every date lands one column off, which looks like a
- * styling problem and is an off-by-one.
- *
- * ── Year navigation is a first-class control, not a consequence ──────────────
- *
- * Its own pair of arrows beside the month's. A calendar reached only by month
- * steps is thirty-five clicks from a birthday, which is the exact complaint the
- * typed fields exist to answer; a picker that cannot cross years quickly would
- * be decoration beside them.
- */
 function CalendarGrid({
   parts,
   jalali,
@@ -281,6 +182,15 @@ function CalendarGrid({
   const locale = useLocale();
   const mono = numericFontClass(locale);
   const [shown, setShown] = useState({ year: parts.year, month: parts.month });
+  /**
+   * Clicking the year swaps the day grid for a grid of years.
+   *
+   * This is what replaces the typed year field. An arrow that moves twelve
+   * months is thirty-five presses from a birthday; a page of twenty-four years
+   * is two. Without it, removing the inputs would have made the commonest date
+   * in the product the hardest one to enter.
+   */
+  const [pickingYear, setPickingYear] = useState(false);
 
   const length = jalali
     ? jalaliMonthLength(shown.year, shown.month)
@@ -299,18 +209,83 @@ function CalendarGrid({
     setShown({ year, month: (total % 12) + 1 });
   };
 
+  /**
+   * Twenty-four years at a time, aligned so the shown year is always on the page
+   * rather than at an arbitrary offset from it.
+   */
+  const PAGE = 24;
+  const pageStart = Math.max(yearFloor, shown.year - (shown.year % PAGE));
+  const yearPage = Array.from({ length: PAGE }, (_, i) => pageStart + i).filter(
+    (year) => year >= yearFloor && year <= yearCeiling,
+  );
+  const shiftYearPage = (direction: number): void => {
+    const next = shown.year + direction * PAGE;
+    if (next < yearFloor || next > yearCeiling) return;
+    setShown((current) => ({ ...current, year: next }));
+  };
+
   const weekdays = jalali ? WEEKDAYS_FA : WEEKDAYS_EN;
 
   return (
     <div>
       <div className="mb-2 flex items-center justify-between gap-1">
-        <Stepper label={t('date.month')} onBack={() => step(-1)} onNext={() => step(1)}>
-          {months[shown.month - 1]}
+        <Stepper
+          label={t('date.month')}
+          onBack={() => (pickingYear ? shiftYearPage(-1) : step(-1))}
+          onNext={() => (pickingYear ? shiftYearPage(1) : step(1))}
+        >
+          {pickingYear ? (
+            <span className={mono}>
+              {formatYear(yearPage[0] ?? shown.year, locale)}–
+              {formatYear(yearPage.at(-1) ?? shown.year, locale)}
+            </span>
+          ) : (
+            months[shown.month - 1]
+          )}
         </Stepper>
-        <Stepper label={t('date.year')} onBack={() => step(-12)} onNext={() => step(12)}>
-          <span className={mono}>{formatYear(shown.year, locale)}</span>
-        </Stepper>
+
+        {/* The year is a BUTTON, which is the whole affordance. */}
+        <button
+          type="button"
+          aria-expanded={pickingYear}
+          onClick={() => setPickingYear((open) => !open)}
+          className={cn(
+            'pressable shrink-0 rounded-control px-2 py-1 text-sm font-medium',
+            pickingYear ? 'bg-accent-soft text-accent-strong' : 'text-ink hover:bg-surface-head',
+            mono,
+          )}
+        >
+          {formatYear(shown.year, locale)}
+        </button>
       </div>
+
+      {pickingYear && (
+        <div className="grid grid-cols-4 gap-0.5">
+          {yearPage.map((year) => (
+            <button
+              key={year}
+              type="button"
+              aria-pressed={year === shown.year}
+              onClick={() => {
+                setShown((current) => ({ ...current, year }));
+                setPickingYear(false);
+              }}
+              className={cn(
+                'pressable grid h-9 place-items-center rounded-control text-base',
+                mono,
+                year === shown.year
+                  ? 'bg-accent font-semibold text-on-accent'
+                  : 'text-ink hover:bg-surface-head',
+              )}
+            >
+              {formatYear(year, locale)}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {!pickingYear && (
+        <>
 
       <div className="mb-1 grid grid-cols-7 gap-0.5">
         {weekdays.map((day, index) => (
@@ -343,12 +318,14 @@ function CalendarGrid({
             </button>
           );
         })}
-      </div>
+          </div>
+        </>
+      )}
     </div>
   );
 }
 
-/** Back / label / forward, used for both the month and the year. */
+/** Back / label / forward, used for the month and for a page of years. */
 function Stepper({
   children,
   label,

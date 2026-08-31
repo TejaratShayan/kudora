@@ -383,9 +383,7 @@ export const en = {
   },
 
   date: {
-    day: 'Day',
     month: 'Month',
-    year: 'Year',
     none: 'No date chosen',
     pick: 'Pick from a calendar',
   },
