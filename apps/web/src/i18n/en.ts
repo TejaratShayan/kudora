@@ -822,6 +822,7 @@ export const en = {
       admin_setting_changed: 'Changed a setting',
       admin_allowance_rule_changed: 'Changed an allowance rule',
       admin_allowance_rule_deleted: 'Deleted an allowance rule',
+      admin_period_opened: 'Opened an allowance period and granted everyone',
       admin_allowance_override_set: 'Set a personal allowance',
       admin_allowance_override_cleared: 'Cleared a personal allowance',
       admin_vendor_changed: 'Changed a supplier',

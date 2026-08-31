@@ -801,6 +801,7 @@ export const fa: Resources = {
       admin_setting_changed: 'تنظیمی را تغییر داد',
       admin_allowance_rule_changed: 'قاعدهٔ سهمیه را تغییر داد',
       admin_allowance_rule_deleted: 'قاعدهٔ سهمیه را حذف کرد',
+      admin_period_opened: 'یک دورهٔ سهمیه باز کرد و به همه تخصیص داد',
       admin_allowance_override_set: 'سهمیهٔ شخصی تعیین کرد',
       admin_allowance_override_cleared: 'سهمیهٔ شخصی را برداشت',
       admin_vendor_changed: 'تأمین‌کننده را تغییر داد',

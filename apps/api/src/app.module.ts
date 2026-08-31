@@ -31,6 +31,7 @@ import { PrismaModule } from './prisma/prisma.module.js';
 import { JobsModule } from './jobs/jobs.module.js';
 import { SettingsModule } from './settings/settings.module.js';
 import { LdapSyncModule } from './sync/ldap-sync.module.js';
+import { PeriodsModule } from './periods/periods.module.js';
 import { ProfilesModule } from './profiles/profiles.module.js';
 import { RedemptionsModule } from './redemptions/redemptions.module.js';
 import { RewardsModule } from './rewards/rewards.module.js';
@@ -146,6 +147,7 @@ const PRETTY_AVAILABLE = ((): boolean => {
     PrismaModule,
     CelebrationsModule,
     RecognitionsModule,
+    PeriodsModule,
     ProfilesModule,
     RedemptionsModule,
     RewardsModule,

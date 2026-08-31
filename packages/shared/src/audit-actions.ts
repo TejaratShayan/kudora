@@ -53,6 +53,8 @@ export const AUDIT_ACTIONS = {
   settingChanged: 'admin.setting.changed',
   allowanceRuleChanged: 'admin.allowance_rule.changed',
   allowanceRuleDeleted: 'admin.allowance_rule.deleted',
+  /** A period opened and everybody granted. The one event that creates money. */
+  periodOpened: 'admin.period.opened',
   allowanceOverrideSet: 'admin.allowance_override.set',
   allowanceOverrideCleared: 'admin.allowance_override.cleared',
   /** Feature 1 — suppliers. `retired` and `deleted` are genuinely different events. */

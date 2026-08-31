@@ -125,6 +125,11 @@ export class AppConfigService {
     return this.env.BOOTSTRAP_SUPER_ADMIN_GROUP_DN?.trim() ?? null;
   }
 
+  /** The monthly allowance rollover. Read by PeriodRolloverJob. */
+  get periodRolloverCron(): string {
+    return this.env.PERIOD_ROLLOVER_CRON;
+  }
+
   /**
    * BOOTSTRAP values only. Nothing in a request path may read these — the Setting
    * table is authoritative once seeded, or the admin panel silently does nothing.
