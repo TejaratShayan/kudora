@@ -796,6 +796,12 @@ function invalidateEverythingShowingAnAvatar(qc: ReturnType<typeof useQueryClien
 export function useUploadAvatar() {
   const qc = useQueryClient();
   return useMutation({
+    /*
+     * Toasts its own failure at the call site, with copy specific to the action.
+     * Without this the global mutation handler would add a second toast saying
+     * the same thing.
+     */
+    meta: { handledLocally: true },
     mutationFn: (file: Blob) => api.uploadAvatar(file),
     onSuccess: () => invalidateEverythingShowingAnAvatar(qc),
   });
@@ -804,6 +810,12 @@ export function useUploadAvatar() {
 export function useRemoveAvatar() {
   const qc = useQueryClient();
   return useMutation({
+    /*
+     * Toasts its own failure at the call site, with copy specific to the action.
+     * Without this the global mutation handler would add a second toast saying
+     * the same thing.
+     */
+    meta: { handledLocally: true },
     mutationFn: () => api.removeAvatar(),
     onSuccess: () => invalidateEverythingShowingAnAvatar(qc),
   });
@@ -1129,6 +1141,12 @@ export function useCorrectPerson() {
   const qc = useQueryClient();
 
   return useMutation({
+    /*
+     * Toasts its own failure at the call site, with copy specific to the action.
+     * Without this the global mutation handler would add a second toast saying
+     * the same thing.
+     */
+    meta: { handledLocally: true },
     mutationFn: (input: {
       id: string;
       departmentId?: string | null;
