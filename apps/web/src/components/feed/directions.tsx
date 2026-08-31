@@ -9,6 +9,7 @@ import { Avatar } from '@/components/Avatar';
 import { Replies } from './Replies';
 import { TagChip } from '@/components/primitives/TagChip';
 import { tagInk } from '@/lib/tag-tint';
+import { groupBatches } from './group-batches';
 import type { RecognitionDto } from '@/data/types';
 
 /**
@@ -69,7 +70,7 @@ export function NotesDirection({ items, profileBase, onCheer }: DirectionProps) 
 
   return (
     <ul className="flex flex-col gap-3">
-      {items.map((item) => {
+      {groupBatches(items).map(({ lead: item, receivers, totalAmount }) => {
         const cheered = item.reactions.some((r) => r.mine);
         return (
           <li key={item.id}>
@@ -84,11 +85,29 @@ export function NotesDirection({ items, profileBase, onCheer }: DirectionProps) 
                       base={profileBase}
                     />{' '}
                     <span className="text-muted-3">{t('wall.thanked')}</span>{' '}
-                    <PersonLink
-                      name={item.receiver.displayName}
-                      userId={item.receiver.id}
-                      base={profileBase}
-                    />
+                    {/*
+                      Every recipient of the SEND, not just this row's.
+                      
+                      One message to five colleagues is five recognitions — the
+                      credit, the ledger entry and the anti-trading cap are all
+                      per person — and used to be five identical cards stacked in
+                      a column. `batchId` said which rows were one send and
+                      nothing read it.
+                    */}
+                    {receivers.map((receiver, index) => (
+                      <span key={receiver.id}>
+                        {index > 0 && (
+                          <span className="text-muted-3">
+                            {index === receivers.length - 1 ? t('wall.and') : '، '}
+                          </span>
+                        )}
+                        <PersonLink
+                          name={receiver.displayName}
+                          userId={receiver.id}
+                          base={profileBase}
+                        />
+                      </span>
+                    ))}
                   </p>
                   <p className="mt-0.5 text-xs text-muted-3">
                     <time dateTime={item.createdAt}>
@@ -101,8 +120,9 @@ export function NotesDirection({ items, profileBase, onCheer }: DirectionProps) 
                   end of the header rather than beside the message so the eye
                   reaches the sentence first.
                 */}
+                {/* The whole send, not one share of it. */}
                 <span className={cn('shrink-0 text-[12px] font-medium text-muted-3', mono)}>
-                  <bdi>{formatKudos(item.amount, locale)}</bdi>
+                  <bdi>{formatKudos(totalAmount, locale)}</bdi>
                 </span>
               </header>
 

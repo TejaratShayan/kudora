@@ -94,6 +94,17 @@ export class RecognitionsController {
          * columns the query selected.
          */
         bonusAmount: true,
+        /*
+         * Which send this recognition was part of.
+         *
+         * `RecognitionBatch` has existed since the composer learned to take more
+         * than one recipient, `batchId` is written on every row, and no reader
+         * ever asked for it — so one message sent to five colleagues arrived on
+         * the wall as five identical cards. The rows are right; a recognition
+         * really is per-person, because the credit, the ledger entry and the
+         * anti-trading cap all are. Only the PRESENTATION was wrong.
+         */
+        batchId: true,
         message: true,
         createdAt: true,
         reactionCount: true,
@@ -192,6 +203,17 @@ export class RecognitionsController {
          * columns the query selected.
          */
         bonusAmount: true,
+        /*
+         * Which send this recognition was part of.
+         *
+         * `RecognitionBatch` has existed since the composer learned to take more
+         * than one recipient, `batchId` is written on every row, and no reader
+         * ever asked for it — so one message sent to five colleagues arrived on
+         * the wall as five identical cards. The rows are right; a recognition
+         * really is per-person, because the credit, the ledger entry and the
+         * anti-trading cap all are. Only the PRESENTATION was wrong.
+         */
+        batchId: true,
         message: true,
         createdAt: true,
         reactionCount: true,

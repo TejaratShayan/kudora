@@ -112,6 +112,7 @@ export const en = {
     give: 'Give kudos',
     nudge:
       'You still have kudos to give this month. Unspent allowance expires — it cannot be kept.',
+    and: ' and ',
     thanked: 'thanked',
     cheer: 'Cheer',
     direction: 'Direction',
