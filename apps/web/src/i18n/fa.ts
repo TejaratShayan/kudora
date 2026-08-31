@@ -137,6 +137,8 @@ export const fa: Resources = {
     step4: 'چرا',
     searchPlaceholder: 'جست‌وجوی همکار',
     noPeople: 'برای جست‌وجو، نام را وارد کنید.',
+    remaining: 'باقیمانده برای بخشش این ماه',
+    afterThis: 'بعد از این',
     maxPer: 'حداکثر {{amount}} برای هر قدردانی',
     required: 'الزامی',
     messagePlaceholder: 'چه کاری انجام داد؟ دقیق بنویسید — همین جمله مهم‌ترین بخش است.',

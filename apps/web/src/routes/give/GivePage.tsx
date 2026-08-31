@@ -179,6 +179,44 @@ export default function GivePage() {
     <div className="page-shell screen-enter max-w-[660px]">
       <PageHeader title={t('give.title')} subtitle={t('give.subtitle')} />
 
+      {/*
+        WHAT IS LEFT, at the top, before anything is chosen.
+        
+        The number was already computed here — `allowance` decides whether the
+        send is affordable — and was only ever surfaced as a refusal at the
+        bottom of the form. Somebody deciding how much to give needs it BEFORE
+        they choose, not as an error after; the sidebar card is not visible on
+        mobile at all, and on desktop it is a glance away rather than in the
+        place the decision is made.
+
+        The "after this" figure appears only once there is something to subtract,
+        and goes warn-coloured when the total does not fit — the same fact the
+        hint states in words, in the currency people are counting in.
+      */}
+      {me.data?.wallet != null && (
+        <div className="mt-5 flex flex-wrap items-baseline gap-x-5 gap-y-1 rounded-panel border border-line bg-surface px-4 py-3">
+          <span className="text-sm text-muted-2">{t('give.remaining')}</span>
+          <bdi className={cn('text-lg font-semibold text-ink', numericFontClass(locale))}>
+            {formatKudos(allowance, locale)}
+          </bdi>
+
+          {total > 0 && recipients.length > 0 && (
+            <>
+              <span className="text-sm text-muted-2">{t('give.afterThis')}</span>
+              <bdi
+                className={cn(
+                  'text-lg font-semibold',
+                  numericFontClass(locale),
+                  affordable ? 'text-accent-strong' : 'text-warn',
+                )}
+              >
+                {formatKudos(Math.max(0, allowance - total), locale)}
+              </bdi>
+            </>
+          )}
+        </div>
+      )}
+
       <div className="mt-7 flex flex-col gap-6.5">
         <Step index={1} label={t('give.step1')}>
           <input

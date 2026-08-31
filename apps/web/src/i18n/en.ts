@@ -141,6 +141,8 @@ export const en = {
     step4: 'Why',
     searchPlaceholder: 'Search for a colleague',
     noPeople: 'Start typing a name.',
+    remaining: 'Left to give this month',
+    afterThis: 'after this',
     maxPer: 'max {{amount}} per recognition',
     required: 'Required',
     messagePlaceholder: 'What did they do? Be specific — the sentence is the point.',
