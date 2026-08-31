@@ -3,33 +3,12 @@ import { MutationCache, QueryClient, QueryClientProvider } from '@tanstack/react
 import { I18nextProvider } from 'react-i18next';
 import { MotionConfig } from 'motion/react';
 
-import i18n from 'i18next';
-
-import { ApiError } from '@/data/http/client';
+import { apiErrorMessage } from '@/lib/api-error';
 import { initI18n, setPlayfulPersian } from '@/i18n';
 import { toast } from '@/components/primitives/Toast';
 import { applyDocumentChrome, useUiStore } from '@/stores/ui';
 import { useSessionStore } from '@/stores/session';
 import { usePrefersReducedMotion } from '@/lib/hooks';
-
-/**
- * The message to show for a failed action.
- *
- * `ApiError` already carries what the server said — the transport pulls `code`
- * and `message` off the JSON body — so the API's own sentence is used verbatim
- * where there is one. Those sentences are written to be read by the person who
- * hit the rule ("That costs 500ᵏ but you have 340ᵏ left this month"), and
- * replacing them with a generic failure would throw away the only part of the
- * response that explains anything.
- *
- * A network failure has no server sentence, so it falls back to the translated
- * one.
- */
-function messageFor(error: unknown): string {
-  if (error instanceof ApiError && error.message.trim() !== '') return error.message;
-  if (error instanceof Error && error.message.trim() !== '') return error.message;
-  return i18n.t('errors.loadFailed');
-}
 
 function makeQueryClient(): QueryClient {
   return new QueryClient({
@@ -50,7 +29,7 @@ function makeQueryClient(): QueryClient {
     mutationCache: new MutationCache({
       onError: (error, _variables, _context, mutation) => {
         if (mutation.meta?.handledLocally === true) return;
-        toast(messageFor(error), { tone: 'danger' });
+        toast(apiErrorMessage(error), { tone: 'danger' });
       },
     }),
     defaultOptions: {

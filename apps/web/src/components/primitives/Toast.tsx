@@ -65,11 +65,13 @@ function ToastRow({ item }: { item: Toast }) {
   return (
     <motion.div
       layout
-      // Enters from the bottom in both directions — a toast is not
-      // direction-aware; it is not part of the reading flow.
-      initial={reduced ? { opacity: 0 } : { opacity: 0, y: 12, scale: 0.98 }}
+      // Enters from ABOVE, following the viewport it is now anchored to: a
+      // toast that slides up while sitting at the top reads as though it is
+      // leaving. Not direction-aware either way — it is not part of the reading
+      // flow, so it does not mirror.
+      initial={reduced ? { opacity: 0 } : { opacity: 0, y: -12, scale: 0.98 }}
       animate={{ opacity: 1, y: 0, scale: 1 }}
-      exit={reduced ? { opacity: 0 } : { opacity: 0, y: 8, scale: 0.98 }}
+      exit={reduced ? { opacity: 0 } : { opacity: 0, y: -8, scale: 0.98 }}
       transition={{ duration: reduced ? 0 : 0.24, ease: [0.16, 1, 0.3, 1] }}
       /**
        * Ink on paper-white text, and the inverse of everything else on screen.
@@ -122,7 +124,11 @@ export function ToastViewport() {
       role="status"
       aria-live="polite"
       aria-atomic="false"
-      className="pointer-events-none fixed inset-x-0 bottom-0 z-60 flex flex-col items-center gap-2 p-4"
+      // TOP, asked for directly. It was bottom-anchored, which on a phone put it
+      // over the tab bar and on desktop below the thing the person had just
+      // pressed — a message about a failed action arriving furthest from where
+      // the action was.
+      className="pointer-events-none fixed inset-x-0 top-0 z-60 flex flex-col items-center gap-2 p-4"
     >
       <AnimatePresence initial={false}>
         {toasts.map((item) => (

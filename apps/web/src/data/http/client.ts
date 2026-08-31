@@ -97,6 +97,17 @@ export class ApiError extends Error {
     message: string,
     readonly status: number,
     readonly code?: string,
+    /**
+     * The STRUCTURED half of the error, and the reason a Persian reader can be
+     * told what went wrong in Persian.
+     *
+     * `message` is English prose written at one of 139 throw sites; translating
+     * all of it server-side is a project. `details` is data — `{ required,
+     * available }`, `{ retryAfterSeconds }` — so the client can build the
+     * sentence in whichever language it is currently speaking. The filter has
+     * always sent this; nothing read it.
+     */
+    readonly details?: unknown,
   ) {
     super(message);
     this.name = 'ApiError';
@@ -129,15 +140,17 @@ async function send(path: string, init?: RequestInit): Promise<Response> {
 
 async function fail(res: Response): Promise<never> {
   let code: string | undefined;
+  let details: unknown;
   let message = `${res.status} ${res.statusText}`;
   try {
-    const body = (await res.json()) as { code?: string; message?: string };
+    const body = (await res.json()) as { code?: string; message?: string; details?: unknown };
     code = body.code;
+    details = body.details;
     if (body.message) message = body.message;
   } catch {
     /* non-JSON error body; the status line is all we get */
   }
-  throw new ApiError(message, res.status, code);
+  throw new ApiError(message, res.status, code, details);
 }
 
 /**

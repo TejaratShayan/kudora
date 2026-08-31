@@ -2,6 +2,8 @@ import { MutationCache, QueryClient } from '@tanstack/react-query';
 import { describe, expect, it, vi } from 'vitest';
 
 import { ApiError } from '@/data/http/client';
+import { apiErrorMessage } from '@/lib/api-error';
+import { initI18n } from '@/i18n';
 
 /**
  * A failed action has to say so.
@@ -17,19 +19,12 @@ import { ApiError } from '@/data/http/client';
  * already speak for themselves.
  */
 
-/** Mirrors Providers.tsx. Kept in step by the test below that asserts the copy. */
-function messageFor(error: unknown, fallback: string): string {
-  if (error instanceof ApiError && error.message.trim() !== '') return error.message;
-  if (error instanceof Error && error.message.trim() !== '') return error.message;
-  return fallback;
-}
-
 function clientWithToast(toast: (message: string) => void): QueryClient {
   return new QueryClient({
     mutationCache: new MutationCache({
       onError: (error, _v, _c, mutation) => {
         if (mutation.meta?.handledLocally === true) return;
-        toast(messageFor(error, 'That did not load'));
+        toast(apiErrorMessage(error));
       },
     }),
     defaultOptions: { mutations: { retry: 0 } },
@@ -53,25 +48,40 @@ async function runFailing(
     .catch(() => undefined);
 }
 
+initI18n('en');
+
 describe('failed mutations', () => {
-  it('surface the message the SERVER wrote, not a generic one', async () => {
+  it('build the sentence from the numbers the server sent', async () => {
     const toast = vi.fn();
+    // The server's own prose is English at all 139 throw sites. Its DETAILS are
+    // data, and data survives translation.
     await runFailing(
       clientWithToast(toast),
-      new ApiError('That costs 500ᵏ but you have 340ᵏ left this month', 422, 'VALIDATION_FAILED'),
+      new ApiError('That costs more than you have', 422, 'VALIDATION_FAILED', {
+        required: 500,
+        available: 340,
+      }),
     );
 
-    // The API's sentences are written for the person who hit the rule. Replacing
-    // them with "something went wrong" throws away the only part that explains.
-    expect(toast).toHaveBeenCalledWith('That costs 500ᵏ but you have 340ᵏ left this month');
+    expect(toast).toHaveBeenCalledWith(expect.stringContaining('500'));
+    expect(toast).toHaveBeenCalledWith(expect.stringContaining('340'));
   });
 
-  it('fall back to the translated message when there is no server sentence', async () => {
+  it('fall back to the CODE when there are no usable details', async () => {
     const toast = vi.fn();
-    // A dropped connection never reaches the API, so there is nothing to quote.
-    await runFailing(clientWithToast(toast), new TypeError(''));
+    await runFailing(clientWithToast(toast), new ApiError('Nope', 403, 'FORBIDDEN'));
 
-    expect(toast).toHaveBeenCalledWith('That did not load');
+    // Coarser than the server's sentence and in the right language, which is the
+    // trade this makes deliberately.
+    expect(toast).toHaveBeenCalledWith('You do not have permission to do that.');
+  });
+
+  it('keep the server message for a code we do not know', async () => {
+    const toast = vi.fn();
+    // A proxy or gateway error carries no code of ours. Better than a shrug.
+    await runFailing(clientWithToast(toast), new ApiError('502 Bad Gateway', 502));
+
+    expect(toast).toHaveBeenCalledWith('502 Bad Gateway');
   });
 
   it('stay silent for a mutation that reports its own failure', async () => {
@@ -91,25 +101,43 @@ describe('failed mutations', () => {
     // the balance going back up is not an explanation.
     await runFailing(clientWithToast(toast), new ApiError('One of those labels is unavailable', 422));
 
-    expect(toast).toHaveBeenCalledWith('One of those labels is unavailable');
+    expect(toast).toHaveBeenCalled();
   });
 });
 
 /**
- * `messageFor` above is a copy of the one in Providers.tsx, because the real one
- * is a module-private function inside a component file. A copy that drifts is
- * worse than no test, so this asserts the original still looks the way the copy
- * assumes.
+ * The point of the whole exercise: a Persian reader is told what happened in
+ * Persian. The server's prose is English at all 139 throw sites, so this only
+ * works because the code and the details survive translation where the sentence
+ * does not.
  */
-describe('the handler under test is the one that ships', () => {
-  it('Providers still prefers the server message and opts out on meta', async () => {
-    const source = await import('node:fs').then(({ readFileSync }) =>
-      readFileSync(new URL('./Providers.tsx', import.meta.url), 'utf8'),
+describe('in Persian', () => {
+  it('translates by code rather than quoting the English', async () => {
+    await initI18n('en').changeLanguage('fa');
+    const toast = vi.fn();
+
+    await runFailing(clientWithToast(toast), new ApiError('You may not do that', 403, 'FORBIDDEN'));
+
+    expect(toast).toHaveBeenCalledWith('اجازهٔ این کار را ندارید.');
+    await initI18n('en').changeLanguage('en');
+  });
+
+  it('and builds the detailed sentence in Persian too', async () => {
+    await initI18n('en').changeLanguage('fa');
+    const toast = vi.fn();
+
+    await runFailing(
+      clientWithToast(toast),
+      new ApiError('costs more than you have', 422, 'VALIDATION_FAILED', {
+        required: 500,
+        available: 340,
+      }),
     );
 
-    expect(source).toContain('mutationCache: new MutationCache(');
-    expect(source).toContain("mutation.meta?.handledLocally === true");
-    expect(source).toContain('if (error instanceof ApiError && error.message.trim()');
-    expect(source).toContain("i18n.t('errors.loadFailed')");
+    const said = toast.mock.calls[0]?.[0] as string;
+    // Persian prose, and the amounts still present.
+    expect(said).toContain('لازم دارد');
+    expect(said).toMatch(/500|۵۰۰/);
+    await initI18n('en').changeLanguage('en');
   });
 });
