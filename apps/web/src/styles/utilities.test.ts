@@ -84,3 +84,33 @@ describe('bespoke CSS utilities', () => {
     }
   });
 });
+
+/**
+ * The wall card reads the same size in both languages.
+ *
+ * `.message-body` had a Persian override at `--text-2xl`, so setting the base to
+ * 12px changed the English wall and left the Persian one at 19 — the same card,
+ * twice the weight on screen, depending on the switch in the sidebar. And the
+ * measure cap placed a right-aligned Persian message in the MIDDLE of an English
+ * card, which read as centred rather than as a language.
+ */
+describe('the wall message', () => {
+  const base = /@utility message-body \{([\s\S]*?)\n\}/.exec(CSS)?.[1] ?? '';
+  const persian = /html\[lang='fa'\] \.message-body \{([\s\S]*?)\n\}/.exec(CSS)?.[1] ?? '';
+
+  it('sets one size, and Persian does not override it', () => {
+    expect(base).toContain('font-size: 12px');
+    expect(persian).not.toContain('font-size');
+  });
+
+  it('keeps the extra Persian leading, which is not about apparent size', () => {
+    // A cursive script with tall ascenders needs the leading; it costs no size.
+    expect(persian).toContain('line-height');
+  });
+
+  it('has no measure cap, so a message aligns to its own side of the card', () => {
+    // With a cap, the block sits at the page's start and right-aligned text
+    // lands mid-card. Full width lets `text-align: start` do the whole job.
+    expect(base).not.toContain('max-inline-size');
+  });
+});

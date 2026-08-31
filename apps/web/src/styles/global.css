@@ -159,10 +159,31 @@
   letter-spacing: -0.012em;
   text-wrap: pretty;
   color: var(--color-ink-strong);
-  max-inline-size: var(--message-max-width);
   overflow-wrap: anywhere;
   white-space: pre-wrap;
 }
+
+/*
+ * ── NO MEASURE CAP, AND THAT IS THE ALIGNMENT FIX ───────────────────────────
+ *
+ * `max-inline-size: 68ch` used to sit on the rule above. `dir="auto"` gives the
+ * text its own direction so `text-align: start` puts Persian against the right —
+ * but the BLOCK is still placed by the page, so inside a wider LTR card the box
+ * occupied the left portion and the right-aligned text landed in the MIDDLE of
+ * the card. It read as centred and deliberate when it was neither.
+ *
+ * `:dir(rtl)` is the precise fix and cannot be used here: the build lowers it to
+ * a `:lang()` list for older browsers, and `:lang()` matches the page's language
+ * rather than the direction `dir="auto"` resolved — so it would never fire on
+ * the one case it exists for.
+ *
+ * Dropping the cap makes the block full width, and `text-align: start` then puts
+ * each message against its own side of the card with nothing to correct. What it
+ * costs is the measure: at 12px in a ~700px card a full line is around 95
+ * characters, past the comfortable 45–75. Bounded, though — the composer refuses
+ * anything over 500 characters, so this is a handful of long lines rather than
+ * an essay.
+ */
 
 /**
  * Amounts, balances, ranks, codes and timestamps.
@@ -616,8 +637,20 @@ html[lang='fa'] .label-caps {
  * whoever reads it next.
  */
 html[lang='fa'] .message-body {
+  /*
+   * Leading only. The size used to be bumped to `--text-2xl` here, which is why
+   * setting the base to 12px changed the English wall and left the Persian one
+   * at 19 — the same card, twice the weight on screen, depending on the switch
+   * in the sidebar.
+   *
+   * The bump was not arbitrary: Vazirmatn sets smaller than Figtree at the same
+   * px, so Persian genuinely needs a little more to read at the same size. But
+   * "a little" is not seven pixels, and asked for the two to match, matching
+   * beats the adjustment. The extra LEADING stays, because that is what a
+   * cursive script with tall ascenders actually needs and it costs no apparent
+   * size.
+   */
   line-height: 1.85;
-  font-size: var(--text-2xl);
 }
 
 /*
