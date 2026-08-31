@@ -74,3 +74,50 @@ describe('the year input', () => {
     expect(emit).not.toHaveBeenCalled();
   });
 });
+
+/**
+ * The calendar grid's two arithmetic decisions.
+ *
+ * Neither is visible until it is wrong, and both are wrong in the same way: the
+ * month renders, every date sits one column off, and it reads as a styling
+ * problem rather than an off-by-one.
+ */
+describe('the month grid', () => {
+  /** Mirrors CalendarGrid. `getUTCDay` is Sunday-based; Persian weeks start Saturday. */
+  const offsetFor = (firstDayUtcWeekday: number, jalali: boolean): number =>
+    jalali ? (firstDayUtcWeekday + 1) % 7 : firstDayUtcWeekday;
+
+  it('shifts the Persian week so Saturday is the first column', () => {
+    // A month starting on Saturday (getUTCDay 6) belongs in column 0.
+    expect(offsetFor(6, true)).toBe(0);
+    // …and one starting on Sunday in column 1, not column 0.
+    expect(offsetFor(0, true)).toBe(1);
+    expect(offsetFor(5, true)).toBe(6);
+  });
+
+  it('leaves the Gregorian week alone', () => {
+    expect(offsetFor(0, false)).toBe(0);
+    expect(offsetFor(6, false)).toBe(6);
+  });
+
+  /** Stepping months has to carry into the year, in both directions. */
+  const step = (year: number, month: number, by: number): { year: number; month: number } => {
+    const total = year * 12 + (month - 1) + by;
+    return { year: Math.floor(total / 12), month: (total % 12) + 1 };
+  };
+
+  it('carries across the year boundary going forward', () => {
+    expect(step(1405, 12, 1)).toEqual({ year: 1406, month: 1 });
+  });
+
+  it('and going back', () => {
+    expect(step(1405, 1, -1)).toEqual({ year: 1404, month: 12 });
+  });
+
+  it('jumps a whole year in one step', () => {
+    // The year arrows move 12 at a time — a birthday is thirty-five month-steps
+    // away otherwise, which is the complaint the typed fields exist to answer.
+    expect(step(1405, 6, -12)).toEqual({ year: 1404, month: 6 });
+    expect(step(1405, 6, 12)).toEqual({ year: 1406, month: 6 });
+  });
+});

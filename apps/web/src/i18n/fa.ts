@@ -378,6 +378,7 @@ export const fa: Resources = {
     month: 'ماه',
     year: 'سال',
     none: 'تاریخی انتخاب نشده',
+    pick: 'انتخاب از تقویم',
   },
 
   people: {

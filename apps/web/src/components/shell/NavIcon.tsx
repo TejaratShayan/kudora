@@ -72,6 +72,17 @@ const PATHS: Record<string, readonly string[]> = {
     'M11.5 7h8M11.5 12h6M11.5 17h7',
   ],
   more: ['M6 12h.01M12 12h.01M18 12h.01'],
+  /*
+   * The only DIRECTIONAL glyphs in the set, and the only ones that must be
+   * mirrored in Persian: an arrow toward the previous month points left in
+   * English and right in Persian. Everything else here is symmetric or
+   * pictorial, so this is a special case rather than a rule the set follows.
+   *
+   * Drawn pointing toward the END of the line and flipped by CSS for the other
+   * direction — one path, and the mirroring is a property of the layout rather
+   * than a second asset that can drift from the first.
+   */
+  chevron: ['M9.5 5.5 16 12l-6.5 6.5'],
   close: ['M6 6l12 12M18 6L6 18'],
 
   /*

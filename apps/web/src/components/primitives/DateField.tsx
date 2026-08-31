@@ -2,7 +2,9 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { cn } from '@/lib/cn';
-import { formatDate, numericFontClass } from '@/lib/format';
+import { NavIcon } from '@/components/shell/NavIcon';
+import { Popover } from './Popover';
+import { formatDate, formatYear, numericFontClass } from '@/lib/format';
 import {
   clampJalaliDay,
   fromGregorian,
@@ -189,6 +191,48 @@ export function DateField({
           }}
           onBlur={() => setDraft(null)}
         />
+
+        {/*
+          THE PICKER SITS BESIDE THE FIELDS RATHER THAN REPLACING THEM.
+
+          The note at the top of this file argues against a calendar grid, and
+          it is still right about the case it describes: a birthday in 1370 is
+          thirty-five month-clicks away, and somebody who knows the number should
+          be able to type it. It was wrong only in assuming that is the ONLY
+          case. "Some Thursday next month" is a real question this product asks —
+          a survey window, a period close — and browsing is the honest answer to
+          it.
+
+          So both. The fields stay keyboard-first and remain the default path;
+          the calendar is one button away for the dates people look for rather
+          than know.
+        */}
+        <Popover
+          align="start"
+          label={t('date.pick')}
+          className="w-[268px] p-2"
+          trigger={(props) => (
+            <button
+              type="button"
+              {...props}
+              disabled={disabled}
+              aria-label={t('date.pick')}
+              className="field pressable grid w-11 shrink-0 place-items-center"
+            >
+              <NavIcon name="celebrations" size={16} />
+            </button>
+          )}
+        >
+          <CalendarGrid
+            parts={parts}
+            jalali={jalali}
+            months={months}
+            yearFloor={yearFloor}
+            yearCeiling={yearCeiling}
+            valid={valid}
+            onPick={(next) => emit(next)}
+          />
+        </Popover>
       </div>
 
       <p className={cn('mt-1 text-sm text-muted', mono)} aria-live="polite">
@@ -197,3 +241,148 @@ export function DateField({
     </div>
   );
 }
+
+/**
+ * A month at a time.
+ *
+ * ── The week does not start on the same day in both calendars ────────────────
+ *
+ * The Persian week begins on Saturday and the Gregorian one, here, on Sunday.
+ * `Date#getUTCDay` counts from Sunday, so the Jalali column index is shifted by
+ * one — get that wrong and every date lands one column off, which looks like a
+ * styling problem and is an off-by-one.
+ *
+ * ── Year navigation is a first-class control, not a consequence ──────────────
+ *
+ * Its own pair of arrows beside the month's. A calendar reached only by month
+ * steps is thirty-five clicks from a birthday, which is the exact complaint the
+ * typed fields exist to answer; a picker that cannot cross years quickly would
+ * be decoration beside them.
+ */
+function CalendarGrid({
+  parts,
+  jalali,
+  months,
+  yearFloor,
+  yearCeiling,
+  valid,
+  onPick,
+}: {
+  parts: JalaliParts;
+  jalali: boolean;
+  months: readonly string[];
+  yearFloor: number;
+  yearCeiling: number;
+  /** False when the field is empty: nothing is "today's selection" to mark. */
+  valid: boolean;
+  onPick: (next: JalaliParts) => void;
+}) {
+  const { t } = useTranslation();
+  const locale = useLocale();
+  const mono = numericFontClass(locale);
+  const [shown, setShown] = useState({ year: parts.year, month: parts.month });
+
+  const length = jalali
+    ? jalaliMonthLength(shown.year, shown.month)
+    : gregorianMonthLength(shown.year, shown.month);
+
+  const first = jalali
+    ? fromJalali({ ...shown, day: 1 })
+    : fromGregorian({ ...shown, day: 1 });
+  // getUTCDay is Sunday-based; the Persian week starts on Saturday.
+  const offset = jalali ? (first.getUTCDay() + 1) % 7 : first.getUTCDay();
+
+  const step = (months: number): void => {
+    const total = shown.year * 12 + (shown.month - 1) + months;
+    const year = Math.floor(total / 12);
+    if (year < yearFloor || year > yearCeiling) return;
+    setShown({ year, month: (total % 12) + 1 });
+  };
+
+  const weekdays = jalali ? WEEKDAYS_FA : WEEKDAYS_EN;
+
+  return (
+    <div>
+      <div className="mb-2 flex items-center justify-between gap-1">
+        <Stepper label={t('date.month')} onBack={() => step(-1)} onNext={() => step(1)}>
+          {months[shown.month - 1]}
+        </Stepper>
+        <Stepper label={t('date.year')} onBack={() => step(-12)} onNext={() => step(12)}>
+          <span className={mono}>{formatYear(shown.year, locale)}</span>
+        </Stepper>
+      </div>
+
+      <div className="mb-1 grid grid-cols-7 gap-0.5">
+        {weekdays.map((day, index) => (
+          <span key={index} className="grid h-6 place-items-center text-2xs text-muted-3">
+            {day}
+          </span>
+        ))}
+      </div>
+
+      <div className="grid grid-cols-7 gap-0.5">
+        {Array.from({ length: offset }, (_, i) => <span key={`pad-${i}`} />)}
+        {Array.from({ length }, (_, i) => i + 1).map((day) => {
+          const selected =
+            valid && day === parts.day && shown.month === parts.month && shown.year === parts.year;
+          return (
+            <button
+              key={day}
+              type="button"
+              aria-pressed={selected}
+              onClick={() => onPick({ ...shown, day })}
+              className={cn(
+                'pressable grid h-8 place-items-center rounded-control text-base',
+                mono,
+                selected
+                  ? 'bg-accent text-on-accent font-semibold'
+                  : 'text-ink hover:bg-surface-head',
+              )}
+            >
+              {formatYear(day, locale)}
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+/** Back / label / forward, used for both the month and the year. */
+function Stepper({
+  children,
+  label,
+  onBack,
+  onNext,
+}: {
+  children: React.ReactNode;
+  label: string;
+  onBack: () => void;
+  onNext: () => void;
+}) {
+  const arrow = 'pressable grid size-6 shrink-0 place-items-center rounded-control text-muted hover:text-ink';
+  return (
+    <div className="flex min-w-0 flex-1 items-center justify-between gap-0.5">
+      {/*
+        One chevron, drawn toward the end of the line, mirrored per button and
+        again by direction. `rtl:-scale-x-100` is what keeps "previous" pointing
+        the way a Persian reader expects without a second glyph to keep in step.
+      */}
+      <button type="button" aria-label={`${label} −`} onClick={onBack} className={arrow}>
+        <span className="-scale-x-100 rtl:scale-x-100">
+          <NavIcon name="chevron" size={14} />
+        </span>
+      </button>
+      <span className="truncate text-sm font-medium text-ink">{children}</span>
+      <button type="button" aria-label={`${label} +`} onClick={onNext} className={arrow}>
+        <span className="rtl:-scale-x-100">
+          <NavIcon name="chevron" size={14} />
+        </span>
+      </button>
+    </div>
+  );
+}
+
+/** Saturday-first, matching the Persian week. */
+const WEEKDAYS_FA = ['ش', 'ی', 'د', 'س', 'چ', 'پ', 'ج'] as const;
+const WEEKDAYS_EN = ['S', 'M', 'T', 'W', 'T', 'F', 'S'] as const;

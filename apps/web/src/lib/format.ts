@@ -26,8 +26,24 @@ function nf(locale: Locale, options?: Intl.NumberFormatOptions): Intl.NumberForm
   return f;
 }
 
-export function formatNumber(value: number, locale: Locale): string {
-  return nf(locale).format(value);
+export function formatNumber(
+  value: number,
+  locale: Locale,
+  options?: Intl.NumberFormatOptions,
+): string {
+  return nf(locale, options).format(value);
+}
+
+/**
+ * A YEAR, in the reader's digits and without a thousands separator.
+ *
+ * `formatNumber(1405, 'fa')` is "۱٬۴۰۵" — correct for a quantity and wrong for a
+ * year, which is a label rather than an amount. The calendar header and the year
+ * field have to agree, and the field is a raw `<input type="number">` that can
+ * never group.
+ */
+export function formatYear(value: number, locale: Locale): string {
+  return formatNumber(value, locale, { useGrouping: false });
 }
 
 /**

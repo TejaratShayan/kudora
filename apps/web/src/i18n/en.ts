@@ -387,6 +387,7 @@ export const en = {
     month: 'Month',
     year: 'Year',
     none: 'No date chosen',
+    pick: 'Pick from a calendar',
   },
 
   people: {
