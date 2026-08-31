@@ -20,6 +20,23 @@ import type { Principal } from '../auth/principal.service.js';
 const toggleReactionSchema = z.object({ emoji: z.string().trim().min(1).max(32) }).strict();
 export class ToggleReactionDto extends createZodDto('ToggleReaction', toggleReactionSchema) {}
 
+/**
+ * Join rows to tags.
+ *
+ * `RecognitionTag` is a join table, so selecting `tags: { select: { tag: … } }`
+ * yields `[{ tag: {…} }]` — the row, not the tag. Spreading that straight into
+ * the response sent the client a list of wrappers whose `label` is undefined,
+ * and the wall crashed on `tag.label[locale]` with "Cannot read properties of
+ * undefined (reading 'fa')".
+ *
+ * It had always been wrong and could not show until now: the crash needs a
+ * recognition that CARRIES a tag, and until the first one was sent in
+ * production `tags.map` never ran over a non-empty array.
+ */
+function unwrapTags<T>(tags: { tag: T }[]): T[] {
+  return tags.map((row) => row.tag);
+}
+
 @ApiTags('recognitions')
 @Controller('recognitions')
 export class RecognitionsController {
@@ -93,7 +110,7 @@ export class RecognitionsController {
         if (reaction.userId === principal.user.id) entry.mine = true;
         byEmoji.set(reaction.emoji, entry);
       }
-      return { ...row, reactions: [...byEmoji.values()] };
+      return { ...row, tags: unwrapTags(row.tags), reactions: [...byEmoji.values()] };
     });
     return { items, nextCursor: rows.length > take ? (items.at(-1)?.id ?? null) : null };
   }
@@ -177,7 +194,7 @@ export class RecognitionsController {
       if (reaction.userId === principal.user.id) entry.mine = true;
       byEmoji.set(reaction.emoji, entry);
     }
-    return { ...rest, reactions: [...byEmoji.values()] };
+    return { ...rest, tags: unwrapTags(rest.tags), reactions: [...byEmoji.values()] };
   }
 
   @Post(':id/reactions')
