@@ -147,6 +147,8 @@ export interface KudoraApi {
   /* ── Personnel (HR + super admin) ────────────────────────────────────── */
   listPersonnel(params: { q?: string; cursor?: string }): Promise<Page<PersonnelRow>>;
   setPersonDepartment(id: string, departmentId: string | null): Promise<PersonnelRow>;
+  setPersonTeam(id: string, team: string | null): Promise<PersonnelRow>;
+  listTeams(): Promise<string[]>;
   setPersonRoles(id: string, roles: Role[], reason: string): Promise<PersonnelRow>;
   setPersonDates(
     id: string,

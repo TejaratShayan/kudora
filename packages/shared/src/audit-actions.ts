@@ -38,6 +38,8 @@ export const AUDIT_ACTIONS = {
    * to Finance" and "AD has said Finance all along" look identical otherwise.
    */
   personDepartmentChanged: 'admin.person.department_changed',
+  /** Local only — there is no directory value to record alongside. */
+  personTeamChanged: 'admin.person.team_changed',
   roleOverrideRevoked: 'admin.role_override.revoked',
   impersonationStarted: 'auth.impersonation.started',
   directorySyncStarted: 'directory.sync.started',

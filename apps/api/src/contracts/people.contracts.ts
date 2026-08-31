@@ -92,3 +92,17 @@ export const setPersonRolesSchema = z
   .strict();
 
 export class SetPersonRolesDto extends createZodDto('SetPersonRoles', setPersonRolesSchema) {}
+
+/**
+ * The team someone is on. Free text, and null clears it.
+ *
+ * Not a department id and not an override: the directory has no team attribute,
+ * so there is nothing to correct and nothing that overwrites this.
+ */
+export const setPersonTeamSchema = z
+  .object({
+    team: z.string().trim().max(120).nullable(),
+  })
+  .strict();
+
+export class SetPersonTeamDto extends createZodDto('SetPersonTeam', setPersonTeamSchema) {}

@@ -69,6 +69,7 @@ export const qk = {
   moderation: ['moderation'] as const,
   personnel: (q: string) => ['personnel', q] as const,
   personnelAll: ['personnel'] as const,
+  teams: ['personnel', 'teams'] as const,
   people: (q: string, department: string) => ['people', q, department] as const,
   suspendedUsers: ['admin', 'suspended'] as const,
   auditActions: ['admin', 'audit', 'actions'] as const,
@@ -1115,6 +1116,15 @@ export function usePersonnel(q: string) {
  * matters afterwards: the whole list has to be refetched, and the principal
  * cache on the server may now disagree with what this browser holds.
  */
+/** The team names already in use, offered as suggestions on the free-text field. */
+export function useTeams() {
+  return useQuery({
+    queryKey: qk.teams,
+    queryFn: () => api.listTeams(),
+    ...ADMIN_QUERY_OPTIONS,
+  });
+}
+
 export function useCorrectPerson() {
   const qc = useQueryClient();
 
@@ -1122,6 +1132,7 @@ export function useCorrectPerson() {
     mutationFn: (input: {
       id: string;
       departmentId?: string | null;
+      team?: string | null;
       roles?: { roles: Role[]; reason: string };
       birthday?: string | null;
       joinedAt?: string | null;
@@ -1129,6 +1140,9 @@ export function useCorrectPerson() {
       const calls: Promise<unknown>[] = [];
       if (input.departmentId !== undefined) {
         calls.push(api.setPersonDepartment(input.id, input.departmentId));
+      }
+      if (input.team !== undefined) {
+        calls.push(api.setPersonTeam(input.id, input.team));
       }
       if (input.roles !== undefined) {
         calls.push(api.setPersonRoles(input.id, input.roles.roles, input.roles.reason));

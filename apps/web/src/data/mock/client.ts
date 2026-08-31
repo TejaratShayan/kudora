@@ -2403,6 +2403,16 @@ export const mockClient: KudoraApi = {
     return delay(person);
   },
 
+  setPersonTeam: (id: string, team: string | null) => {
+    const person = mockPersonnel.find((p) => p.id === id);
+    if (!person) return Promise.reject(new Error(`mock: no person ${id}`));
+    person.team = team === null || team.trim() === '' ? null : team.trim();
+    return delay(person);
+  },
+
+  listTeams: () =>
+    delay([...new Set(mockPersonnel.flatMap((p) => (p.team === null ? [] : [p.team])))].sort()),
+
   setPersonRoles: (id: string, roles: Role[]) => {
     const person = mockPersonnel.find((p) => p.id === id);
     if (!person) return Promise.reject(new Error(`mock: no person ${id}`));
@@ -2448,6 +2458,7 @@ const mockPersonnel: PersonnelRow[] = fx.users.slice(0, 24).map((person, index) 
     department: directory,
     departmentDirectory: directory,
     departmentIsOverridden: false,
+    team: index % 4 === 0 ? 'B2B-Squad' : index % 4 === 1 ? 'Core-Squad' : null,
     birthday: index % 3 === 0 ? '1994-06-02' : null,
     birthdayDirectory: index % 3 === 0 ? '1994-06-02' : null,
     birthdayIsOverridden: false,

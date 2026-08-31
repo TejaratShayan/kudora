@@ -305,3 +305,65 @@ describe('the date round trip', () => {
     expect(row?.birthday?.toISOString().slice(0, 10)).toBe('1988-11-20');
   });
 });
+
+/**
+ * The team field.
+ *
+ * Local only, and the tests say so: there is no directory value beside it and
+ * nothing overwrites it, which is the whole difference from the department.
+ */
+describe('team', () => {
+  it('is set and read back', async () => {
+    const user = await makeUser();
+    const hr = await makeUser({ roles: ['HR_ADMIN'] });
+
+    const after = await controller().setTeam(
+      user.id,
+      { team: 'B2B-Squad' },
+      asPrincipal(hr.id, ['HR_ADMIN']),
+      request,
+    );
+    expect(after.team).toBe('B2B-Squad');
+  });
+
+  it('trims, and treats a blank as cleared rather than as an empty team', async () => {
+    const user = await makeUser();
+    const hr = await makeUser({ roles: ['HR_ADMIN'] });
+    const principal = asPrincipal(hr.id, ['HR_ADMIN']);
+
+    expect((await controller().setTeam(user.id, { team: '  Core-Squad  ' }, principal, request)).team)
+      .toBe('Core-Squad');
+    // A stored '' would sort before every real team and show as a blank
+    // suggestion on every form, forever.
+    expect((await controller().setTeam(user.id, { team: '   ' }, principal, request)).team).toBeNull();
+  });
+
+  it('SURVIVES a provisioning run, because nothing in the directory writes it', async () => {
+    const user = await makeUser();
+    const hr = await makeUser({ roles: ['HR_ADMIN'] });
+    await controller().setTeam(user.id, { team: 'SME-Squad' }, asPrincipal(hr.id, ['HR_ADMIN']), request);
+
+    // Everything provisioning touches on a repeat login, applied directly.
+    await prisma.user.update({
+      where: { id: user.id },
+      data: { displayName: 'Renamed By Sync', title: 'New Title', lastSyncedAt: new Date() },
+    });
+
+    const row = await prisma.user.findUniqueOrThrow({ where: { id: user.id } });
+    expect(row.team).toBe('SME-Squad');
+  });
+
+  it('offers the names already in use, once each', async () => {
+    const hr = await makeUser({ roles: ['HR_ADMIN'] });
+    const principal = asPrincipal(hr.id, ['HR_ADMIN']);
+    const tag = `Squad-${process.pid}`;
+
+    for (const _ of [1, 2]) {
+      const member = await makeUser();
+      await controller().setTeam(member.id, { team: tag }, principal, request);
+    }
+
+    const teams = await controller().teams();
+    expect(teams.filter((t) => t === tag)).toHaveLength(1);
+  });
+});

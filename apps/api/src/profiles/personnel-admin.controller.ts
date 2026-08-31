@@ -41,7 +41,11 @@ import { AppException } from '../common/errors.js';
 import { ApiZodBody } from '../common/openapi/zod-api.decorators.js';
 import { PrincipalService } from '../auth/principal.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
-import { SetPersonDepartmentDto, SetPersonRolesDto } from '../contracts/people.contracts.js';
+import {
+  SetPersonDepartmentDto,
+  SetPersonRolesDto,
+  SetPersonTeamDto,
+} from '../contracts/people.contracts.js';
 import type { Principal } from '../auth/principal.service.js';
 import type { Role } from '../generated/prisma/enums.js';
 
@@ -61,6 +65,7 @@ const PERSON_SELECT = {
   roles: true,
   departmentId: true,
   departmentIdOverride: true,
+  team: true,
   dept: { select: { id: true, slug: true, name: true } },
   deptOverride: { select: { id: true, slug: true, name: true } },
   birthday: true,
@@ -168,6 +173,59 @@ export class PersonnelAdminController {
     return shape(after);
   }
 
+  @Get('teams')
+  @ApiOperation({
+    summary: 'The team names already in use',
+    description:
+      'Suggestions for the team field, which is free text. Offering what exists is what keeps eleven teams from acquiring seventeen spellings.',
+  })
+  async teams(): Promise<string[]> {
+    const rows = await this.prisma.db.user.findMany({
+      where: { team: { not: null } },
+      select: { team: true },
+      distinct: ['team'],
+      orderBy: { team: 'asc' },
+    });
+    return rows.flatMap((row) => (row.team === null ? [] : [row.team]));
+  }
+
+  @Patch(':id/team')
+  @ApiOperation({
+    summary: "Set or clear somebody's team",
+    description:
+      'Free text, and purely local — the directory has no team attribute, so unlike the department this is not an override and nothing overwrites it. Null clears it.',
+  })
+  @ApiZodBody(SetPersonTeamDto)
+  async setTeam(
+    @Param('id') id: string,
+    @Body() body: SetPersonTeamDto,
+    @CurrentUser() principal: Principal,
+    @Req() request: Request,
+  ) {
+    const before = await this.prisma.db.user.findUnique({ where: { id }, select: PERSON_SELECT });
+    if (before === null) throw new AppException('NOT_FOUND', 'No such person.');
+
+    const after = await this.prisma.db.user.update({
+      where: { id },
+      // Trimmed, and an empty string is null rather than a row that sorts before
+      // every real team and shows as a blank suggestion forever.
+      data: { team: body.team === null || body.team.trim() === '' ? null : body.team.trim() },
+      select: PERSON_SELECT,
+    });
+
+    await this.audit.record({
+      action: AUDIT_ACTIONS.personTeamChanged,
+      entityType: 'User',
+      entityId: id,
+      actorId: principal.user.id,
+      before: { team: before.team },
+      after: { team: after.team },
+      fingerprint: fingerprintOf(request),
+    });
+
+    return shape(after);
+  }
+
   @Patch(':id/roles')
   @ApiOperation({
     summary: 'Grant or revoke roles for one person',
@@ -267,6 +325,7 @@ function shape(row: {
   roles: Role[];
   departmentId: string | null;
   departmentIdOverride: string | null;
+  team: string | null;
   dept: { id: string; slug: string; name: unknown } | null;
   deptOverride: { id: string; slug: string; name: unknown } | null;
   birthday: Date | null;
@@ -291,6 +350,7 @@ function shape(row: {
     department: row.deptOverride ?? row.dept,
     departmentDirectory: row.dept,
     departmentIsOverridden: row.departmentIdOverride !== null,
+    team: row.team,
     birthday: row.birthdayOverride ?? row.birthday,
     birthdayDirectory: row.birthday,
     birthdayIsOverridden: row.birthdayOverride !== null,

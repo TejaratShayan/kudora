@@ -437,6 +437,15 @@ export const httpClient: KudoraApi = {
       body: JSON.stringify({ departmentId }),
     }),
 
+  setPersonTeam: (id: string, team: string | null) =>
+    request<PersonnelRow>(`/admin/personnel/${id}/team`, {
+      method: 'PATCH',
+      body: JSON.stringify({ team }),
+    }),
+
+  /** Suggestions for the free-text team field. */
+  listTeams: () => request<string[]>('/admin/personnel/teams'),
+
   /** The WHOLE locally-granted set, not a delta — last save wins, visibly. */
   setPersonRoles: (id: string, roles: Role[], reason: string) =>
     request<PersonnelRow>(`/admin/personnel/${id}/roles`, {

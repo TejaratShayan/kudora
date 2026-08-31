@@ -11,7 +11,7 @@ import { Field, TextInput } from '@/components/primitives/form';
 import { cn } from '@/lib/cn';
 import { formatDate, numericFontClass } from '@/lib/format';
 import { toast } from '@/components/primitives/Toast';
-import { useCorrectPerson, useDepartments, usePersonnel } from '@/data/queries';
+import { useCorrectPerson, useDepartments, usePersonnel, useTeams } from '@/data/queries';
 import { useDebounced } from '@/lib/hooks';
 import { useLocale } from '@/stores/ui';
 import { useSessionStore } from '@/stores/session';
@@ -131,6 +131,12 @@ function PersonRow({
               <Bidi>{person.department.name[locale] ?? person.department.slug}</Bidi>
             </Pill>
           )}
+          {/* Always "overridden" styling: a team can only ever have been set here. */}
+          {person.team !== null && (
+            <Pill overridden>
+              <Bidi>{person.team}</Bidi>
+            </Pill>
+          )}
           {person.roles
             .filter((role) => role !== 'EMPLOYEE')
             .map((role) => (
@@ -177,7 +183,7 @@ function PersonRow({
          * came back — indistinguishable from a save that did nothing.
          */
         <CorrectionForm
-          key={`${person.id}:${person.birthday ?? ''}:${person.joinedAt}:${person.grantedRoles.join()}:${person.department?.id ?? ''}`}
+          key={`${person.id}:${person.birthday ?? ''}:${person.joinedAt}:${person.grantedRoles.join()}:${person.department?.id ?? ''}:${person.team ?? ''}`}
           person={person}
           grantable={grantable}
         />
@@ -229,12 +235,14 @@ function CorrectionForm({
   const correct = useCorrectPerson();
 
   const departments = useDepartments();
+  const teams = useTeams();
   const [roles, setRoles] = useState<Role[]>(person.grantedRoles);
   const [reason, setReason] = useState('');
   /** '' means "no correction" — the directory's value stands. */
   const [departmentId, setDepartmentId] = useState(
     person.departmentIsOverridden ? (person.department?.id ?? '') : '',
   );
+  const [team, setTeam] = useState(person.team ?? '');
   const [birthday, setBirthday] = useState((person.birthday ?? '').slice(0, 10));
   const [joinedAt, setJoinedAt] = useState(person.joinedAt.slice(0, 10));
 
@@ -252,6 +260,9 @@ function CorrectionForm({
         ...(departmentId === (person.departmentIsOverridden ? (person.department?.id ?? '') : '')
           ? {}
           : { departmentId: departmentId === '' ? null : departmentId }),
+        ...(team.trim() === (person.team ?? '')
+          ? {}
+          : { team: team.trim() === '' ? null : team.trim() }),
         // Compared on the DAY at both ends. `person.birthday` is a full instant
         // off the wire, so comparing it raw made every save look like a change
         // and every unchanged field get written.
@@ -338,6 +349,29 @@ function CorrectionForm({
                 </option>
               ))}
             </select>
+          </Field>
+
+          {/*
+            Free text with a datalist rather than a select, because the list of
+            teams is not curated anywhere — there is no Team table and no
+            directory attribute to build one from. A select could only offer what
+            already exists, which makes the first person on a new team
+            unrecordable. Suggestions get the reuse without the dead end.
+          */}
+          <Field label={t('personnel.team')} hint={t('personnel.teamHint')}>
+            <input
+              type="text"
+              className="field w-full px-2.5 py-2.5"
+              value={team}
+              list={`teams-${person.id}`}
+              placeholder={t('personnel.teamPlaceholder')}
+              onChange={(event) => setTeam(event.target.value)}
+            />
+            <datalist id={`teams-${person.id}`}>
+              {(teams.data ?? []).map((name) => (
+                <option key={name} value={name} />
+              ))}
+            </datalist>
           </Field>
 
           <Field label={t('personnel.birthday')}>

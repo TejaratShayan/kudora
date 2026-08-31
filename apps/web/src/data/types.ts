@@ -1116,6 +1116,13 @@ export interface PersonnelRow {
   departmentDirectory: DepartmentRef | null;
   departmentIsOverridden: boolean;
 
+  /**
+   * The squad inside the department. Free text and purely local — the directory
+   * has no team attribute, so there is no directory value beside it and nothing
+   * that overwrites it.
+   */
+  team: string | null;
+
   /** `YYYY-MM-DD`, company time. */
   birthday: string | null;
   birthdayDirectory: string | null;

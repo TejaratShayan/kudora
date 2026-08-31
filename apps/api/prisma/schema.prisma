@@ -324,13 +324,31 @@ model User {
   /// Effective department is `departmentIdOverride ?? departmentId`. Null is not
   /// "no department" — it means "no correction", and the directory value stands.
   departmentIdOverride String?    @db.Uuid
+
+  /// The squad or team inside a department — "B2B-Squad", "Product Design".
+  ///
+  /// LOCAL ONLY, and that is the whole contract. Nothing in the directory feeds
+  /// it: AD models these as groups (B2B-Squad, Core-Squad, SME-Squad) and Kudora
+  /// reads `memberOf` for ROLES, never for structure. So there is no directory
+  /// column to be overwritten and no override column to protect it — an
+  /// administrator sets it and it stays set.
+  ///
+  /// IF THIS EVER GAINS A DIRECTORY SOURCE it needs the same treatment
+  /// `departmentIdOverride` has: a separate column that provisioning never
+  /// touches. Writing a synced value into this one would have it rewritten on
+  /// every login, which is exactly the bug the department override exists for.
+  ///
+  /// Free text rather than a table because there is no second thing to hang off
+  /// a team id yet. The admin screen offers the values already in use, so the
+  /// usual drift into seventeen spellings of eleven teams is at least resisted.
+  team                String?   @db.VarChar(120)
   /// Feature 8 opt-out. Anniversaries stay visible (they are a work fact); a
   /// birthday is personal, so it is opt-outable and the grant still pays.
-  showBirthday         Boolean    @default(true)
-  locale               String     @default("en")
-  timezone             String     @default("Asia/Tehran")
+  showBirthday        Boolean   @default(true)
+  locale              String    @default("en")
+  timezone            String    @default("Asia/Tehran")
   /// §9 — opt out of public leaderboards where policy allows.
-  hideFromLeaderboard  Boolean    @default(false)
+  hideFromLeaderboard Boolean   @default(false)
   /// Not a person. The café counter login, the bootstrap administrator — logins
   /// that represent a capability rather than a colleague.
   ///
@@ -340,10 +358,10 @@ model User {
   /// wall. The directory sync never sets it: AD service accounts are filtered out
   /// before provisioning (ADR-0002), so the only rows carrying it are created
   /// locally.
-  isServiceAccount     Boolean    @default(false)
-  lastSyncedAt         DateTime?  @db.Timestamptz(3)
-  createdAt            DateTime   @default(now()) @db.Timestamptz(3)
-  updatedAt            DateTime   @updatedAt @db.Timestamptz(3)
+  isServiceAccount    Boolean   @default(false)
+  lastSyncedAt        DateTime? @db.Timestamptz(3)
+  createdAt           DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt           DateTime  @updatedAt @db.Timestamptz(3)
 
   manager      User?       @relation("Reports", fields: [managerId], references: [id], onDelete: SetNull)
   reports      User[]      @relation("Reports")
