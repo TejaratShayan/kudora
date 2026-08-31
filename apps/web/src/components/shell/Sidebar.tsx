@@ -1,7 +1,7 @@
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
 
-import { Bidi } from '@/components/primitives/Bidi';
+import { Bidi, BidiBlock } from '@/components/primitives/Bidi';
 import { Avatar } from '@/components/Avatar';
 import { Brand } from './Brand';
 import { NavRows } from './NavRows';
@@ -97,9 +97,10 @@ export function Sidebar({ panel, groups, me }: SidebarProps) {
           >
             <Avatar user={{ ...session.user, avatarUrl: session.user.avatarUrl }} size={28} decorative />
             <span className="min-w-0">
-              <span className="block truncate text-base font-semibold text-ink">
-                <Bidi>{session.user.displayName}</Bidi>
-              </span>
+              {/* dir="auto" so a Latin name aligns from the left even here. */}
+              <BidiBlock as="span" className="block truncate text-base font-semibold text-ink">
+                {session.user.displayName}
+              </BidiBlock>
               <span className="block truncate text-xs text-muted-2">
                 {session.user.title === null ? (
                   t(`panel.${panel}`)

@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { Avatar } from '@/components/Avatar';
-import { Bidi } from '@/components/primitives/Bidi';
+import { Bidi, BidiBlock } from '@/components/primitives/Bidi';
 import { Button } from '@/components/primitives/Button';
 import { DateField } from '@/components/primitives/DateField';
 import { EmptyState } from '@/components/primitives/EmptyState';
@@ -116,9 +116,9 @@ function PersonRow({
         <Avatar user={{ ...person, avatarUrl: person.avatarUrl }} size={38} decorative />
 
         <div className="min-w-0 flex-1">
-          <p className="truncate text-md font-semibold text-ink">
-            <Bidi>{person.displayName}</Bidi>
-          </p>
+          <BidiBlock className="truncate text-md font-semibold text-ink">
+            {person.displayName}
+          </BidiBlock>
           <p className="truncate text-sm text-muted-2">
             <bdi>{person.samAccountName}</bdi>
             {person.title !== null && <> · <Bidi>{person.title}</Bidi></>}

@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 
-import { Bidi } from '@/components/primitives/Bidi';
+import { Bidi, BidiBlock } from '@/components/primitives/Bidi';
 import { cn } from '@/lib/cn';
 import { useLocale } from '@/stores/ui';
 import { formatDate, formatKudos, formatNumber, formatRelativeTime, numericFontClass } from '@/lib/format';
@@ -113,12 +113,18 @@ function HeaderCard({ profile, isMe }: { profile: ProfileBundle; isMe: boolean }
             ring
           />
         )}
-        <h1 className="mt-3 text-4xl font-bold tracking-[-0.03em] text-ink">
-          <Bidi>{profile.user.displayName}</Bidi>
-        </h1>
-        <p className="mt-0.5 text-md text-muted">
-          {profile.user.title === null ? '—' : <Bidi>{profile.user.title}</Bidi>}
-        </p>
+        {/*
+          `dir="auto"` on the BLOCK, not just `<bdi>` inside it. The isolation
+          fixes ordering; alignment is a block property and was still inherited
+          from the Persian page, so a Latin name was pushed against the right
+          edge. Now the heading aligns from whichever side its own text starts.
+        */}
+        <BidiBlock as="h1" className="mt-3 text-4xl font-bold tracking-[-0.03em] text-ink">
+          {profile.user.displayName}
+        </BidiBlock>
+        <BidiBlock className="mt-0.5 text-md text-muted">
+          {profile.user.title ?? '—'}
+        </BidiBlock>
 
         <dl className="mt-5 grid gap-3.5 border-t border-line-soft pt-4 [grid-template-columns:repeat(auto-fit,minmax(130px,1fr))]">
           {stats.map((stat) => (

@@ -29,3 +29,39 @@ import type { ReactNode } from 'react';
 export function Bidi({ children, className }: { children: ReactNode; className?: string }) {
   return <bdi className={className}>{children}</bdi>;
 }
+
+/**
+ * A BLOCK whose alignment follows its own content, not the page's.
+ *
+ * ── Why `<bdi>` alone was not enough ─────────────────────────────────────────
+ *
+ * `Bidi` fixes ORDERING: the run gets its own direction and the surrounding
+ * paragraph cannot reorder it. It cannot fix ALIGNMENT, because alignment is a
+ * block-level property and `<bdi>` is inline — so on the Persian profile page a
+ * Latin name was ordered correctly and still sat flush against the right edge,
+ * reading as though it had been pushed there.
+ *
+ * `dir="auto"` on the block itself is what settles it: the browser infers the
+ * direction from the first strong character, and `text-align: start` then
+ * resolves against THAT rather than against the page. A Latin name aligns left,
+ * a Persian name aligns right, and neither needs to be detected in JavaScript.
+ *
+ * Use this where a piece of directory text IS the block — a profile heading, a
+ * name in a row. Where it sits inside a sentence, `Bidi` is still the right one:
+ * the sentence's alignment belongs to the sentence.
+ */
+export function BidiBlock({
+  children,
+  className,
+  as: Tag = 'p',
+}: {
+  children: ReactNode;
+  className?: string;
+  as?: 'p' | 'h1' | 'h2' | 'h3' | 'div' | 'span';
+}) {
+  return (
+    <Tag dir="auto" className={className}>
+      {children}
+    </Tag>
+  );
+}
