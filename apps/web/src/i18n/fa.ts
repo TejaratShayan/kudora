@@ -1019,6 +1019,28 @@ export const fa: Resources = {
       DEPENDENCY_UNAVAILABLE: 'سرویسی که کودورا به آن وابسته است پاسخ نمی‌دهد.',
       INTERNAL_ERROR: 'از سمت ما چیزی خراب شد. چیزی از دست نرفت.',
     },
+    zod: {
+      tagIds: {
+        too_big: 'حداکثر {{limit, number}} برچسب می‌توانید انتخاب کنید.',
+        too_small: 'دست‌کم یک برچسب انتخاب کنید.',
+      },
+      receiverIds: {
+        too_big: 'برای یک ارسال، تعداد افراد بیش از حد است.',
+        too_small: 'دست‌کم یک نفر را برای قدردانی انتخاب کنید.',
+      },
+      message: {
+        too_big: 'پیام باید کمتر از {{limit, number}} کاراکتر باشد.',
+        too_small: 'کمی بیشتر بنویسید — دست‌کم {{limit, number}} کاراکتر.',
+      },
+      amount: {
+        too_big: 'بیشترین مقداری که می‌توانید بفرستید {{limit, number}} است.',
+        too_small: 'کمترین مقداری که می‌توانید بفرستید {{limit, number}} است.',
+      },
+      too_big: 'از حد مجاز بلندتر یا بزرگ‌تر است.',
+      too_small: 'از حد مجاز کوتاه‌تر یا کوچک‌تر است.',
+      invalid_type: 'مقدار یکی از فیلدهای این فرم از نوع درست نیست.',
+      invalid_format: 'قالب یکی از فیلدهای این فرم درست نیست.',
+    },
     detail: {
       insufficient: 'این {{required}}ᵏ لازم دارد و شما {{available}}ᵏ دارید.',
       retryAfter: 'تلاش بیش از حد. {{seconds, number}} ثانیه دیگر دوباره امتحان کنید.',

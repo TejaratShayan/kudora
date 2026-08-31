@@ -75,5 +75,37 @@ function fromDetails(error: ApiError): string | null {
     return i18n.t('errors.detail.limitReached', { limit, used });
   }
 
-  return null;
+  return fromZodIssues(record.issues);
+}
+
+/**
+ * A schema rejection, said in the reader's language.
+ *
+ * The API sends `{ path, code, message, limit }` per issue. `message` is English
+ * prose from the schema — "Pick at most 3 labels" — which is exactly what a
+ * Persian reader could not be shown, and why this used to fall through to the
+ * generic "the server will not accept this" and drop the only useful fact in the
+ * response.
+ *
+ * The other three fields are data. `path` names the field, `code` is zod's own
+ * `too_big` / `too_small`, and `limit` is the bound, so the sentence can be
+ * rebuilt rather than translated. Only the first issue is shown: a form that
+ * reports five problems at once in a toast is a wall of text, and the first is
+ * the one somebody will fix.
+ */
+function fromZodIssues(issues: unknown): string | null {
+  if (!Array.isArray(issues) || issues.length === 0) return null;
+
+  const first = issues[0] as { path?: unknown; code?: unknown; limit?: unknown; message?: unknown };
+  const path = typeof first.path === 'string' ? first.path : '';
+  const code = typeof first.code === 'string' ? first.code : '';
+  const limit = typeof first.limit === 'number' ? first.limit : undefined;
+
+  // Most specific: this field, this rule. Then this rule anywhere. Then the
+  // schema's own sentence, which is at least true even when it is not Persian.
+  for (const key of [`errors.zod.${path}.${code}`, `errors.zod.${code}`]) {
+    if (i18n.exists(key)) return i18n.t(key, { limit: limit ?? 0 });
+  }
+
+  return typeof first.message === 'string' && first.message.trim() !== '' ? first.message : null;
 }

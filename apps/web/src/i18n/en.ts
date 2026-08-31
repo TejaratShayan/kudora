@@ -1040,6 +1040,28 @@ export const en = {
       DEPENDENCY_UNAVAILABLE: 'Something Kudora depends on is not answering.',
       INTERNAL_ERROR: 'Something broke on our side. Nothing was lost.',
     },
+    zod: {
+      tagIds: {
+        too_big: 'Pick at most {{limit, number}} labels.',
+        too_small: 'Pick at least one label.',
+      },
+      receiverIds: {
+        too_big: 'That is too many people for one send.',
+        too_small: 'Choose at least one person to thank.',
+      },
+      message: {
+        too_big: 'Keep it under {{limit, number}} characters.',
+        too_small: 'Say a little more — at least {{limit, number}} characters.',
+      },
+      amount: {
+        too_big: 'The most you can send is {{limit, number}}.',
+        too_small: 'The least you can send is {{limit, number}}.',
+      },
+      too_big: 'That is longer or larger than allowed.',
+      too_small: 'That is shorter or smaller than allowed.',
+      invalid_type: 'Something in that form is the wrong kind of value.',
+      invalid_format: 'Something in that form is not in the expected format.',
+    },
     detail: {
       insufficient: 'That needs {{required}}ᵏ and you have {{available}}ᵏ.',
       retryAfter: 'Too many attempts. Try again in {{seconds, number}} seconds.',

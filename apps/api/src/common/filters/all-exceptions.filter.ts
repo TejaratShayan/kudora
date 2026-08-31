@@ -46,12 +46,36 @@ function fromPrisma(error: PrismaLikeError): { code: ErrorCode; message: string;
   }
 }
 
+/**
+ * A validation failure as DATA, not only as a sentence.
+ *
+ * `message` is English prose written in the schema, so a Persian client cannot
+ * show it and previously fell back to the generic "the server will not accept
+ * this" — losing the one useful fact, which is that the limit is three labels.
+ *
+ * `code` is zod's own machine name (`too_big`, `too_small`, `invalid_type`) and
+ * the bound is on the issue too. Forwarded together, a client has the field, the
+ * rule and the number, and can write the sentence in whatever language it is
+ * speaking. The prose stays for anyone reading the API directly.
+ */
 function zodDetails(error: ZodError): unknown {
-  return error.issues.map((issue) => ({
-    path: issue.path.map((p) => String(p)).join('.'),
-    code: issue.code,
-    message: issue.message,
-  }));
+  return {
+    issues: error.issues.map((issue) => {
+      const bound =
+        'maximum' in issue && typeof issue.maximum === 'number'
+          ? issue.maximum
+          : 'minimum' in issue && typeof issue.minimum === 'number'
+            ? issue.minimum
+            : undefined;
+
+      return {
+        path: issue.path.map((p) => String(p)).join('.'),
+        code: issue.code,
+        message: issue.message,
+        ...(bound === undefined ? {} : { limit: bound }),
+      };
+    }),
+  };
 }
 
 @Catch()

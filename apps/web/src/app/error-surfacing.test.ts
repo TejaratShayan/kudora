@@ -141,3 +141,74 @@ describe('in Persian', () => {
     await initI18n('en').changeLanguage('en');
   });
 });
+
+/**
+ * The reported case, verbatim.
+ *
+ *   { code: 'VALIDATION_FAILED',
+ *     message: 'This recognition is not valid',
+ *     details: { issues: [{ path: 'tagIds', message: 'Pick at most 3 labels' }] } }
+ *
+ * showed "سرور این را نمی‌پذیرد" — technically true and useless. The one fact
+ * worth knowing, that the limit is three labels, was in the response and thrown
+ * away.
+ */
+describe('a schema rejection', () => {
+  const zodError = (issue: Record<string, unknown>): ApiError =>
+    new ApiError('This recognition is not valid', 422, 'VALIDATION_FAILED', {
+      issues: [issue],
+    });
+
+  it('names the field and the number, in English', async () => {
+    await initI18n('en').changeLanguage('en');
+    const toast = vi.fn();
+
+    await runFailing(
+      clientWithToast(toast),
+      zodError({ path: 'tagIds', code: 'too_big', limit: 3, message: 'Pick at most 3 labels' }),
+    );
+
+    expect(toast).toHaveBeenCalledWith('Pick at most 3 labels.');
+  });
+
+  it('and in Persian', async () => {
+    await initI18n('en').changeLanguage('fa');
+    const toast = vi.fn();
+
+    await runFailing(
+      clientWithToast(toast),
+      zodError({ path: 'tagIds', code: 'too_big', limit: 3, message: 'Pick at most 3 labels' }),
+    );
+
+    const said = toast.mock.calls[0]?.[0] as string;
+    expect(said).toContain('برچسب');
+    expect(said).toMatch(/3|۳/);
+    await initI18n('en').changeLanguage('en');
+  });
+
+  it('falls back to the rule when the field has no sentence of its own', async () => {
+    await initI18n('en').changeLanguage('fa');
+    const toast = vi.fn();
+
+    await runFailing(
+      clientWithToast(toast),
+      zodError({ path: 'slug', code: 'too_small', limit: 3, message: 'Too short' }),
+    );
+
+    // Generic for the rule, still Persian, still better than the code sentence.
+    expect(toast).toHaveBeenCalledWith('از حد مجاز کوتاه‌تر یا کوچک‌تر است.');
+    await initI18n('en').changeLanguage('en');
+  });
+
+  it("keeps the schema's own sentence when the rule is one we have no words for", async () => {
+    await initI18n('en').changeLanguage('en');
+    const toast = vi.fn();
+
+    await runFailing(
+      clientWithToast(toast),
+      zodError({ path: 'x', code: 'custom', message: 'The same label appears twice' }),
+    );
+
+    expect(toast).toHaveBeenCalledWith('The same label appears twice');
+  });
+});
