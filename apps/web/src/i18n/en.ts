@@ -870,6 +870,10 @@ export const en = {
     noneHint: 'People appear here once the directory sync has run or they have signed in.',
     more: 'More people match than are shown. Narrow the search.',
     correct: 'Correct',
+    department: 'Department',
+    departmentHint: 'A correction. The nightly sync keeps writing what AD says; this wins over it.',
+    departmentFromDirectory: 'Whatever the directory says ({{name}})',
+    departmentNone: 'Whatever the directory says (none)',
     inactive: 'Inactive',
     roles: 'Roles',
     rolesHint:

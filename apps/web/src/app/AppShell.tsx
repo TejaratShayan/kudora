@@ -141,8 +141,12 @@ export function AppShell({ panel }: { panel: Panel }) {
           which is exactly what happened when the height was unpinned and this
           class went with it. The row's height is auto, so nothing is clipped
           vertically and no scroller is created.
+
+          TOP corners only, since the footer moved in below this row and now
+          closes the bottom of the frame. Rounding all four would curve this
+          row's bottom edge away from the straight rule directly beneath it.
         */}
-        <div className="flex min-h-0 flex-1 md:overflow-hidden md:rounded-wall">
+        <div className="flex min-h-0 flex-1 md:overflow-hidden md:rounded-t-wall">
           <div className="hidden md:flex">
             <Sidebar panel={panel} groups={groups} me={me} />
           </div>
@@ -174,24 +178,25 @@ export function AppShell({ panel }: { panel: Panel }) {
             </ErrorBoundary>
           </main>
         </div>
-      </div>
 
-      {/*
-        OUTSIDE the frame, on the desk.
+        {/*
+          The LAST ROW OF THE FRAME, and a sibling of the sidebar/content row
+          rather than a child of `main`.
 
-        It used to sit inside `main`, after the routed screen, on the reasoning
-        that the footer belonged to the page content. It reads better below the
-        box: the lockup and the copyright are statements about the APPLICATION,
-        not about whichever screen happens to be open, and inside the frame they
-        arrived as the last row of every page.
+          Three placements have been tried and the distinction between them is
+          the point. Inside `main` it was part of the page content, so it
+          arrived under whatever the screen rendered and read as belonging to
+          that screen. Outside the frame entirely it floated on the desk and no
+          longer looked like part of the application at all. Here it is inside
+          the box, below everything, and owned by the shell — which is what it
+          describes: the app and its build, not the page.
 
-        `max-w-[1360px] mx-auto` mirrors the frame above so the two line up; the
-        horizontal padding replaces what `page-shell` used to supply. The top
-        border is gone — the frame's own edge is directly above it now, and two
-        rules a few pixels apart looked like a mistake.
-      */}
-      <div className="mx-auto w-full max-w-[1360px] px-4 md:px-1">
-        <SiteFooter className="border-t-0 pt-4 pb-24 md:pb-6" />
+          Full width of the frame, so it sits under the sidebar as well as the
+          content and the whole box is closed off by one rule.
+        */}
+        <div className="border-t border-line-2 px-5 md:rounded-b-wall">
+          <SiteFooter className="border-t-0 pt-4 pb-24 md:pb-4" />
+        </div>
       </div>
 
       <ToastViewport />

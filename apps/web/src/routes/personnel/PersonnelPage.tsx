@@ -11,7 +11,7 @@ import { Field, TextInput } from '@/components/primitives/form';
 import { cn } from '@/lib/cn';
 import { formatDate, numericFontClass } from '@/lib/format';
 import { toast } from '@/components/primitives/Toast';
-import { useCorrectPerson, usePersonnel } from '@/data/queries';
+import { useCorrectPerson, useDepartments, usePersonnel } from '@/data/queries';
 import { useDebounced } from '@/lib/hooks';
 import { useLocale } from '@/stores/ui';
 import { useSessionStore } from '@/stores/session';
@@ -177,7 +177,7 @@ function PersonRow({
          * came back — indistinguishable from a save that did nothing.
          */
         <CorrectionForm
-          key={`${person.id}:${person.birthday ?? ''}:${person.joinedAt}:${person.grantedRoles.join()}`}
+          key={`${person.id}:${person.birthday ?? ''}:${person.joinedAt}:${person.grantedRoles.join()}:${person.department?.id ?? ''}`}
           person={person}
           grantable={grantable}
         />
@@ -228,8 +228,13 @@ function CorrectionForm({
   const locale = useLocale();
   const correct = useCorrectPerson();
 
+  const departments = useDepartments();
   const [roles, setRoles] = useState<Role[]>(person.grantedRoles);
   const [reason, setReason] = useState('');
+  /** '' means "no correction" — the directory's value stands. */
+  const [departmentId, setDepartmentId] = useState(
+    person.departmentIsOverridden ? (person.department?.id ?? '') : '',
+  );
   const [birthday, setBirthday] = useState((person.birthday ?? '').slice(0, 10));
   const [joinedAt, setJoinedAt] = useState(person.joinedAt.slice(0, 10));
 
@@ -242,6 +247,11 @@ function CorrectionForm({
       {
         id: person.id,
         ...(rolesChanged ? { roles: { roles, reason: reason.trim() } } : {}),
+        // Sent only when it differs from what is stored, so opening the form and
+        // saving a date does not also rewrite a department nobody touched.
+        ...(departmentId === (person.departmentIsOverridden ? (person.department?.id ?? '') : '')
+          ? {}
+          : { departmentId: departmentId === '' ? null : departmentId }),
         // Compared on the DAY at both ends. `person.birthday` is a full instant
         // off the wire, so comparing it raw made every save look like a change
         // and every unchanged field get written.
@@ -300,6 +310,36 @@ function CorrectionForm({
         </div>
 
         <div className="flex flex-col gap-3">
+          {/*
+            A CORRECTION, and the control says so. The empty option is not "no
+            department" — it clears the override and lets AD's answer stand
+            again, which is a different request and the only one this field can
+            express. The directory's own value is named in the option text so
+            choosing it is an informed choice rather than a blank.
+          */}
+          <Field label={t('personnel.department')} hint={t('personnel.departmentHint')}>
+            <select
+              className="field w-full px-2 py-2.5"
+              value={departmentId}
+              onChange={(event) => setDepartmentId(event.target.value)}
+            >
+              <option value="">
+                {person.departmentDirectory === null
+                  ? t('personnel.departmentNone')
+                  : t('personnel.departmentFromDirectory', {
+                      name:
+                        person.departmentDirectory.name[locale] ??
+                        person.departmentDirectory.slug,
+                    })}
+              </option>
+              {(departments.data ?? []).map((department) => (
+                <option key={department.id} value={department.id}>
+                  {department.name[locale] ?? department.slug}
+                </option>
+              ))}
+            </select>
+          </Field>
+
           <Field label={t('personnel.birthday')}>
             <DateField value={birthday} onChange={setBirthday} maxYear={new Date().getFullYear()} />
           </Field>
