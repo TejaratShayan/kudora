@@ -234,6 +234,45 @@ html[lang='fa'] .label-caps {
  * The card. One border, one barely-there shadow, and that is the whole elevation
  * model — everything else in this design gets its depth from spacing.
  */
+/**
+ * The floating material: popovers and modals.
+ *
+ * ── This utility did not exist ───────────────────────────────────────────────
+ *
+ * `Popover` and `Modal` have both applied `glass` since they were written, and
+ * nothing anywhere defined it — zero occurrences in the built stylesheet. So
+ * both had no background, no border and no shadow: the page showed straight
+ * through them. It went unnoticed because the popovers are small and usually
+ * open over quiet areas; the emoji keyboard is 320px of dense grid over body
+ * text, and there it was unmissable.
+ *
+ * ── Why it is not actually transparent ───────────────────────────────────────
+ *
+ * `backdrop-filter` is an enhancement here, never the thing that makes the panel
+ * readable. The base colour is OPAQUE. A translucent tint plus a blur is the
+ * usual recipe and it fails in exactly the case that matters: a browser that
+ * does not support the filter, or has it disabled for power or accessibility
+ * reasons, renders the tint alone and the text underneath comes through. A panel
+ * whose legibility depends on a filter is a panel that is sometimes illegible.
+ *
+ * So: opaque surface first, then a slight saturation lift for anyone who gets
+ * the filter. Nothing is lost without it.
+ */
+@utility glass {
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-sheet);
+}
+
+@supports (backdrop-filter: blur(1px)) {
+  .glass {
+    /* Saturate only — no blur behind an opaque surface, which would cost a
+       compositor layer and paint nothing anybody can see. */
+    backdrop-filter: saturate(1.4);
+  }
+}
+
 @utility card {
   background-color: var(--color-surface);
   border: 1px solid var(--color-line);
