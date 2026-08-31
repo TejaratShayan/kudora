@@ -143,7 +143,18 @@
  * the last place in the product that should be typeset carelessly.
  */
 @utility message-body {
-  font-size: var(--text-xl);
+  /*
+   * 12px, asked for directly, and it is BELOW the type scale — `--text-sm` is
+   * 12.5 and is the smallest step the scale defines. Written as a literal rather
+   * than added to the scale, so it stays visibly an exception to it instead of
+   * quietly becoming a size other things start reaching for.
+   *
+   * Worth knowing what it trades: this was `--text-xl` (18px) because the
+   * message is the thing somebody actually wrote, and the card's job is to make
+   * it the first thing read. At 12 it is now smaller than the names above it, so
+   * the eye lands on who rather than on what.
+   */
+  font-size: 12px;
   line-height: 1.55;
   letter-spacing: -0.012em;
   text-wrap: pretty;

@@ -18,6 +18,7 @@ import {
   usePersonDates,
   useProfile,
   useSendEmoji,
+  useTags,
   useUpdatePersonDates,
 } from '@/data/queries';
 import { DateField } from '@/components/primitives/DateField';
@@ -359,6 +360,22 @@ function Details({ profile, className }: { profile: ProfileBundle; className?: s
 function TagMix({ mix, className }: { mix: Record<string, number>; className?: string }) {
   const { t } = useTranslation();
   const locale = useLocale();
+  /*
+   * `mix` is keyed by SLUG, because a slug is the stable identifier and the
+   * server has no business deciding which language to answer in. The screen
+   * rendered that key straight out, so the profile read "go-beyond-expectations"
+   * where every other surface says "تلاش فراتر از انتظار" — a label the admin
+   * wrote in two languages, shown in neither.
+   *
+   * The tags list is already fetched and cached app-wide, so this is a lookup
+   * rather than a request.
+   */
+  const tags = useTags();
+  const labelFor = (slug: string): string => {
+    const tag = (tags.data ?? []).find((candidate) => candidate.slug === slug);
+    if (tag === undefined) return slug;
+    return tag.label[locale] || tag.label.en || slug;
+  };
 
   const rows = Object.entries(mix)
     .sort(([, a], [, b]) => b - a)
@@ -372,7 +389,9 @@ function TagMix({ mix, className }: { mix: Record<string, number>; className?: s
       <div className="card flex flex-col gap-3 px-5 py-4">
         {rows.map(([slug, share]) => (
           <div key={slug} className="flex items-center gap-3">
-            <span className="w-[130px] shrink-0 truncate text-base text-ink">{slug}</span>
+            <BidiBlock as="span" className="w-[130px] shrink-0 truncate text-base text-ink">
+              {labelFor(slug)}
+            </BidiBlock>
             <span className="h-2 min-w-0 flex-1 overflow-hidden rounded-bar bg-line">
               <span
                 className="block h-full rounded-bar bg-accent transition-[width] duration-progress"

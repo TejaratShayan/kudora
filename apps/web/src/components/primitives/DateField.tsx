@@ -118,7 +118,14 @@ export function DateField({
 
   return (
     <div>
-      <div className="flex items-stretch gap-1.5">
+      {/*
+        WRAPS rather than overflows. Three controls with fixed-width day and year
+        need ~260px; dropped into a narrower column they used to spill sideways,
+        overlap each other and give the whole sheet a horizontal scrollbar. The
+        month select also gets `min-w-0`, without which a flex child refuses to
+        shrink below its content and pushes the row wide on its own.
+      */}
+      <div className="flex flex-wrap items-stretch gap-1.5">
         <select
           id={id}
           className={cn('field min-w-[4.5rem] px-2 py-2.5 text-lg', mono)}
@@ -135,7 +142,7 @@ export function DateField({
         </select>
 
         <select
-          className="field flex-1 px-2 py-2.5 text-lg"
+          className="field min-w-0 flex-1 basis-24 px-2 py-2.5 text-lg"
           value={parts.month}
           disabled={disabled}
           aria-label={t('date.month')}

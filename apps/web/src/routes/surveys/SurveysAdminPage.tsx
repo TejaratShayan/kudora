@@ -214,7 +214,15 @@ export default function SurveysAdminPage() {
               />
             </Field>
 
-            <div className="grid gap-4 sm:grid-cols-2">
+            {/*
+              `md`, not `sm`. A DateField is three controls — day, month, year —
+              and needs roughly 260px before they stop colliding. At the `sm`
+              breakpoint inside this sheet each column is far narrower than that,
+              so the two dates overlapped and the sheet grew a horizontal
+              scrollbar. Stacking until there is genuinely room is the fix; the
+              field itself also wraps now rather than overflowing.
+            */}
+            <div className="grid gap-4 md:grid-cols-2">
               <Field label={t('surveysAdmin.field.opens')}>
                 <DateField
                   value={draft.opensAt}
@@ -248,7 +256,11 @@ export default function SurveysAdminPage() {
                 onChange={(minResponsesToReveal) =>
                   setDraft({ ...draft, minResponsesToReveal: minResponsesToReveal ?? 2 })
                 }
-                suffix={t('surveysAdmin.replies')}
+                // `replies` is a PLURAL key (`replies_one` / `replies_other`).
+                // Asked for without a count, i18next has no form to choose and
+                // returns the key itself — which is why the field read
+                // "surveysAdmin.replies" on screen.
+                suffix={t('surveysAdmin.replies', { count: draft.minResponsesToReveal })}
               />
             </Field>
 

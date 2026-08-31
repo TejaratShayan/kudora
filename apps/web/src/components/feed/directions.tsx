@@ -17,6 +17,12 @@ import type { RecognitionDto } from '@/data/types';
  * They are not three themes. Each answers a different question, and which one a
  * person wants depends entirely on why they opened the wall:
  *
+ * Every message carries `dir="auto"`. The text is whatever a colleague typed —
+ * Persian in an English interface, Latin in a Persian one, or both in one
+ * sentence — and the block has to align from the side its OWN first strong
+ * character implies. Aligning it with the page put Persian messages flush left
+ * on the English wall, which reads as a layout fault rather than as language.
+ *
  *   Notes   — "what happened?"  One card per recognition, the message set for
  *             reading, everything else deliberately quiet.
  *   Ledger  — "what happened today?"  Dense rows, timestamps aligned, scannable
@@ -100,7 +106,7 @@ export function NotesDirection({ items, profileBase, onCheer }: DirectionProps) 
                 </span>
               </header>
 
-              <p className="message-body mt-3.5">{item.message}</p>
+              <p dir="auto" className="message-body mt-3.5">{item.message}</p>
 
               <footer className="mt-4 flex flex-wrap items-center gap-2">
                 {item.tags.map((tag) => (
@@ -184,7 +190,7 @@ export function LedgerDirection({ items, profileBase }: DirectionProps) {
                   </span>
                 )}
               </p>
-              <p className="mt-0.5 text-md text-ink">{item.message}</p>
+              <p dir="auto" className="mt-0.5 text-md text-ink">{item.message}</p>
             </div>
 
             <span
@@ -249,7 +255,7 @@ export function BoardDirection({ items, profileBase }: DirectionProps) {
             </p>
           )}
 
-          <p className="text-[16px] leading-[1.5] text-ink-strong">{item.message}</p>
+          <p dir="auto" className="text-[16px] leading-[1.5] text-ink-strong">{item.message}</p>
 
           <footer className="mt-3.5 flex items-center gap-2">
             <Avatar user={item.sender} size={22} decorative />

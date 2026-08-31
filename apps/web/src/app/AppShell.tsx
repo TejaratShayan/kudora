@@ -153,11 +153,10 @@ export function AppShell({ panel }: { panel: Panel }) {
 
           <main
             id="main"
-            // Ordinary spacing only. The tab-bar clearance moved to the footer
-            // below, which is now the lowest thing on the page — leaving it here
-            // would have put 96px of nothing above a footer that was itself
-            // still underneath the bar.
-            className="min-w-0 flex-1 pb-6 md:pb-0"
+            // The tab-bar clearance lives here again: the footer is hidden below
+            // `md`, so `main` is once more the lowest thing on a phone and the
+            // last row of every screen would otherwise sit under the bar.
+            className="min-w-0 flex-1 pb-24 md:pb-0"
           >
             <ErrorBoundary
               // Keyed on the path so navigating away from a broken screen clears
@@ -194,8 +193,19 @@ export function AppShell({ panel }: { panel: Panel }) {
           Full width of the frame, so it sits under the sidebar as well as the
           content and the whole box is closed off by one rule.
         */}
-        <div className="border-t border-line-2 px-5 md:rounded-b-wall">
-          <SiteFooter className="border-t-0 pt-4 pb-24 md:pb-4" />
+        {/*
+          DESKTOP ONLY. On a phone the tab bar is fixed to the bottom of the
+          viewport, so the footer sat in the few pixels above it — a lockup, a
+          copyright and a build hash crushed against a navigation bar, competing
+          with the one control that matters on that screen. None of it is
+          information anybody needs on a phone, and the version is still on the
+          desktop view for the bug reports that quote it.
+          
+          `hidden` rather than a conditional render: this is a layout decision
+          about a viewport, and it belongs where the rest of them are.
+        */}
+        <div className="hidden border-t border-line-2 px-5 md:block md:rounded-b-wall">
+          <SiteFooter className="border-t-0 pt-4 pb-4" />
         </div>
       </div>
 
