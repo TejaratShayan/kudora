@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 
@@ -8,6 +8,7 @@ import { useLocale } from '@/stores/ui';
 import { formatKudos, formatNumber, numericFontClass } from '@/lib/format';
 import { Avatar } from '@/components/Avatar';
 import { Button } from '@/components/primitives/Button';
+import { NavIcon } from '@/components/shell/NavIcon';
 import { PageHeader } from '@/components/primitives/PageHeader';
 import { TagChip } from '@/components/primitives/TagChip';
 import { toast } from '@/components/primitives/Toast';
@@ -102,6 +103,17 @@ export default function GivePage() {
     [preselect, roster],
   );
   const recipients = to.length > 0 ? to : resolved ? [resolved] : [];
+
+  const searchRef = useRef<HTMLInputElement>(null);
+
+  /**
+   * Seeded from `recipients` rather than from `to`, for the same reason adding
+   * is: somebody who arrived via `?to=` is a recipient without being in `to`
+   * yet, and filtering the empty array would leave them selected.
+   */
+  function remove(id: string): void {
+    setTo(recipients.filter((person) => person.id !== id));
+  }
 
   const activeTags = (tags.data ?? []).filter((tag) => tag.isActive);
   const trimmed = message.trim();
@@ -219,13 +231,64 @@ export default function GivePage() {
 
       <div className="mt-7 flex flex-col gap-6.5">
         <Step index={1} label={t('give.step1')}>
-          <input
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder={t('give.searchPlaceholder')}
-            aria-label={t('give.step1')}
-            className="field mb-3 w-full px-3.5 py-2.5 text-lg"
-          />
+          {/*
+            THE CHOSEN PEOPLE LIVE IN THE BOX, not only in the list below it.
+            
+            The input used to hold the search text and nothing else, so after
+            picking somebody the field still read "ka" and the only evidence of
+            the choice was a tinted chip further down. The box is where the
+            answer to "who" belongs.
+            
+            Chips rather than the name as text, because this form takes SEVERAL
+            recipients — writing one name into the value would make the second
+            one impossible to express. Backspace on an empty box removes the last
+            one, which is what every other token field does and what fingers
+            already expect.
+          */}
+          <div
+            className="field mb-3 flex w-full flex-wrap items-center gap-1.5 px-2 py-1.5"
+            onClick={() => searchRef.current?.focus()}
+          >
+            {recipients.map((person) => (
+              <span
+                key={person.id}
+                className={cn(
+                  'inline-flex items-center gap-1.5 rounded-pill border border-accent-line',
+                  'bg-accent-soft py-0.5 pe-1 ps-1 text-base font-medium text-accent-strong',
+                )}
+              >
+                <Avatar user={person} size={22} decorative />
+                <Bidi>{person.displayName}</Bidi>
+                <button
+                  type="button"
+                  aria-label={t('give.removeRecipient', { name: person.displayName })}
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    remove(person.id);
+                  }}
+                  className="pressable grid size-5 place-items-center rounded-full text-accent-strong hover:bg-accent/20"
+                >
+                  {/* The drawn glyph, not `×` — it matches the stroke beside it,
+                      and icons.test.ts fails the build for the typed one. */}
+                  <NavIcon name="close" size={13} />
+                </button>
+              </span>
+            ))}
+
+            <input
+              ref={searchRef}
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              onKeyDown={(event) => {
+                if (event.key !== 'Backspace' || query !== '') return;
+                const last = recipients.at(-1);
+                if (last !== undefined) remove(last.id);
+              }}
+              placeholder={recipients.length === 0 ? t('give.searchPlaceholder') : ''}
+              aria-label={t('give.step1')}
+              className="min-w-[8rem] flex-1 border-0 bg-transparent px-1.5 py-1 text-lg outline-none"
+            />
+          </div>
           <div className="flex flex-wrap gap-2">
             {roster.map((person) => {
               const selected = recipients.some((r) => r.id === person.id);
@@ -234,7 +297,7 @@ export default function GivePage() {
                   key={person.id}
                   type="button"
                   aria-pressed={selected}
-                  onClick={() =>
+                  onClick={() => {
                     setTo((current) => {
                       const already = current.some((r) => r.id === person.id);
                       if (already) return current.filter((r) => r.id !== person.id);
@@ -242,8 +305,13 @@ export default function GivePage() {
                       // click after arriving from `?to=` keeps the preselected
                       // person instead of silently dropping them.
                       return [...recipients, person];
-                    })
-                  }
+                    });
+                    // The search text has done its job. Leaving "ka" in the box
+                    // beside a chip that says "Mohammadreza Karami" is the field
+                    // showing the question and the answer at the same time.
+                    setQuery('');
+                    searchRef.current?.focus();
+                  }}
                   className={cn(
                     'pressable inline-flex items-center gap-2 rounded-pill border py-1 pe-3.5 ps-1',
                     'text-base font-medium',

@@ -139,6 +139,7 @@ export const en = {
     noTags: 'No labels have been set up yet, and a recognition needs at least one. An administrator adds them under Labels.',
     step3: 'What for',
     step4: 'Why',
+    removeRecipient: 'Remove {{name}}',
     searchPlaceholder: 'Search for a colleague',
     noPeople: 'Start typing a name.',
     remaining: 'Left to give this month',
