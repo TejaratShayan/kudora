@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
 
@@ -14,6 +14,7 @@ import { LoadFailed } from '@/app/ErrorBoundary';
 import { useFeed } from '@/data/queries';
 import { useLocale } from '@/stores/ui';
 import { formatDateTime, formatRelativeTime } from '@/lib/format';
+import type { RecognitionDto, UserSummary } from '@/data/types';
 
 type View = 'table' | 'timeline' | 'graph';
 
@@ -86,7 +87,7 @@ export default function ExplorerPage() {
                     </Link>
                   </td>
                   <td className="max-w-sm px-4 py-3">
-                    <span className="line-clamp-2 text-muted">{item.message}</span>
+                    <span dir="auto" className="line-clamp-2 block text-muted">{item.message}</span>
                   </td>
                   <td className="px-4 py-3">
                     <span className="flex flex-wrap gap-1">
@@ -133,23 +134,159 @@ export default function ExplorerPage() {
                     {formatRelativeTime(item.createdAt, locale)}
                   </time>
                 </p>
-                <p className="mt-2 text-sm text-muted">{item.message}</p>
+                <p dir="auto" className="mt-2 text-sm text-muted">{item.message}</p>
               </Card>
             </li>
           ))}
         </ol>
       )}
 
-      {view === 'graph' && (
-        <EmptyState
-          icon="alert"
-          tone="alert"
-          title={t('explorer.graph')}
-          body={t('errors.loadFailedBody')}
-          actionLabel={t('explorer.table')}
-          onAction={() => setView('table')}
-        />
-      )}
+      {view === 'graph' &&
+        (items.length === 0 ? (
+          <EmptyState
+            icon="explorer"
+            title={t('explorer.graph')}
+            body={t('explorer.graphEmpty')}
+          />
+        ) : (
+          <RelationshipGraph items={items} />
+        ))}
     </div>
+  );
+}
+
+/**
+ * Who thanks whom, as a circle.
+ *
+ * ── Why a circle and not a force layout ──────────────────────────────────────
+ *
+ * The comment this replaces said the graph needed "a force layout and the real
+ * dataset to be anything other than a decoration", and then rendered an empty
+ * state whose body was `errors.loadFailedBody` — "the connection dropped or the
+ * server said no". A deliberate not-yet was dressed as a failure, under an alert
+ * icon, which is why it was reported as broken rather than as missing.
+ *
+ * A radial layout answers the same question with none of that. It is
+ * deterministic — the same people land in the same places on every render, so
+ * the picture is comparable between visits, which a physics simulation settling
+ * differently each time is not. It needs no dependency, which matters on a
+ * bundle that just had 17 kB of unused zod taken out of it. And at this size —
+ * around seventy people and fifty recognitions — the crossings a force layout
+ * would untangle are legible anyway.
+ *
+ * ── What it encodes ──────────────────────────────────────────────────────────
+ *
+ * Node size is what somebody RECEIVED, because the question the screen exists
+ * for is who the appreciation flows toward. Edge width is the size of a single
+ * recognition. Hovering dims everything unconnected to 12%, which is the one
+ * interaction that turns a hairball into an answer.
+ *
+ * Not mirrored in RTL: a circle has no reading direction, so there is nothing
+ * to flip. The labels inside it are `dir="auto"` like every other name here.
+ */
+function RelationshipGraph({ items }: { items: RecognitionDto[] }) {
+  const { t } = useTranslation();
+  const [focused, setFocused] = useState<string | null>(null);
+
+  const { nodes, edges } = useMemo(() => {
+    const received = new Map<string, number>();
+    const people = new Map<string, UserSummary>();
+
+    for (const item of items) {
+      people.set(item.sender.id, item.sender);
+      people.set(item.receiver.id, item.receiver);
+      received.set(
+        item.receiver.id,
+        (received.get(item.receiver.id) ?? 0) + item.amount + item.bonusAmount,
+      );
+    }
+
+    // Sorted by id — uuidv7, so this is join order: stable across renders and
+    // across visits, which is the whole point of not using a simulation.
+    const ordered = [...people.values()].sort((a, b) => a.id.localeCompare(b.id));
+    const R = 190;
+    const most = Math.max(1, ...received.values());
+
+    const placed = ordered.map((person, index) => {
+      const angle = (index / ordered.length) * Math.PI * 2 - Math.PI / 2;
+      return {
+        person,
+        x: 250 + R * Math.cos(angle),
+        y: 250 + R * Math.sin(angle),
+        // Square-rooted: area reads as the quantity, and a linear radius makes
+        // the largest node forty times the area of the smallest.
+        r: 4 + 10 * Math.sqrt((received.get(person.id) ?? 0) / most),
+      };
+    });
+
+    const byId = new Map(placed.map((node) => [node.person.id, node]));
+    const drawn = items.flatMap((item) => {
+      const from = byId.get(item.sender.id);
+      const to = byId.get(item.receiver.id);
+      if (from === undefined || to === undefined || from === to) return [];
+      return [{ id: item.id, from, to, amount: item.amount + item.bonusAmount }];
+    });
+
+    return { nodes: placed, edges: drawn };
+  }, [items]);
+
+  const biggest = Math.max(1, ...edges.map((edge) => edge.amount));
+  const connected = (id: string): boolean =>
+    focused === null ||
+    focused === id ||
+    edges.some(
+      (edge) =>
+        (edge.from.person.id === focused && edge.to.person.id === id) ||
+        (edge.to.person.id === focused && edge.from.person.id === id),
+    );
+
+  return (
+    <figure className="card overflow-hidden px-2 py-2">
+      <figcaption className="sr-only">{t('explorer.graphCaption')}</figcaption>
+      <svg viewBox="0 0 500 500" className="h-auto w-full" role="img">
+        {edges.map((edge) => {
+          const lit =
+            focused === null ||
+            edge.from.person.id === focused ||
+            edge.to.person.id === focused;
+          return (
+            <path
+              key={edge.id}
+              // Curved through the middle, so two people who thanked each other
+              // do not draw one line on top of another.
+              d={`M ${edge.from.x} ${edge.from.y} Q 250 250 ${edge.to.x} ${edge.to.y}`}
+              fill="none"
+              stroke="var(--color-accent)"
+              strokeWidth={0.6 + 2.2 * (edge.amount / biggest)}
+              opacity={lit ? 0.42 : 0.06}
+            />
+          );
+        })}
+
+        {nodes.map((node) => (
+          <g
+            key={node.person.id}
+            opacity={connected(node.person.id) ? 1 : 0.12}
+            onMouseEnter={() => setFocused(node.person.id)}
+            onMouseLeave={() => setFocused(null)}
+            className="cursor-pointer"
+          >
+            <circle cx={node.x} cy={node.y} r={node.r} fill="var(--color-accent-strong)" />
+            {(focused === node.person.id || node.r > 8) && (
+              <text
+                x={node.x}
+                y={node.y - node.r - 5}
+                textAnchor="middle"
+                // `<text>` takes no `dir`; the label is centred on its node, so
+                // there is no edge for a direction to align against anyway.
+                className="fill-ink text-[9px]"
+              >
+                {node.person.displayName}
+              </text>
+            )}
+          </g>
+        ))}
+      </svg>
+    </figure>
   );
 }

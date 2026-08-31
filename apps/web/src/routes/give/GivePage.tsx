@@ -428,6 +428,10 @@ export default function GivePage() {
             value={message}
             onChange={(e) => setMessage(e.target.value)}
             rows={4}
+            // The box follows what is being typed into it, so somebody writing
+            // Persian in the English interface is not composing right-to-left
+            // text pinned to the left margin.
+            dir="auto"
             placeholder={t('give.messagePlaceholder')}
             aria-label={t('give.step4')}
             // 16px, and not for looks: anything smaller makes iOS zoom the

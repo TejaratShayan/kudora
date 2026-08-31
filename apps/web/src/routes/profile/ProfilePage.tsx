@@ -535,7 +535,7 @@ function History({ profile, className }: { profile: ProfileBundle; className?: s
                       {formatRelativeTime(item.createdAt, locale)}
                     </time>
                   </p>
-                  <p className="mt-0.5 text-md text-ink">{item.message}</p>
+                  <p dir="auto" className="mt-0.5 text-md text-ink">{item.message}</p>
                 </div>
                 <span className={cn('shrink-0 text-md font-semibold text-accent-strong', mono)}>
                   <bdi>{formatKudos(item.amount, locale)}</bdi>

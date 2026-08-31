@@ -157,6 +157,14 @@ export class RecognitionsService {
 
       await this.assertWithinRateLimits(tx, senderId, input, maxPerDay, maxPerRecipient);
 
+      // Read once for however many receivers this send has: the sender is the
+      // same person for all of them, and each notification stores their name.
+      const sender = await tx.user.findUniqueOrThrow({
+        where: { id: senderId },
+        select: { displayName: true },
+      });
+      const senderName = sender.displayName;
+
       const senderWallet = await tx.wallet.upsert({
         where: { userId_periodId: { userId: senderId, periodId: period.id } },
         update: {},
@@ -356,6 +364,20 @@ export class RecognitionsService {
             payload: {
               recognitionId: recognition.id,
               senderId,
+              /*
+               * The NAME, not only the id. The client renders "{{name}} thanked
+               * you" and falls back to "Somebody thanked you" when the payload
+               * carries no name — which was every notification ever written,
+               * because this object had the id and nothing else. A recognition
+               * is from a person; the notification for it said it was from
+               * nobody in particular.
+               *
+               * Snapshotted rather than joined on read, deliberately. The
+               * notification records what was true when it was sent, and a
+               * rename six months later should not rewrite the sentence
+               * somebody already read.
+               */
+              senderName,
               amount: input.amount,
               spendable,
               forfeited,

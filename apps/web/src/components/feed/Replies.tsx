@@ -94,7 +94,12 @@ export function Replies({
                         {formatRelativeTime(comment.createdAt, locale)}
                       </span>
                     </p>
-                    <p className="text-md text-ink">{comment.body}</p>
+                    {/* A reply is a colleague's own words, like the message
+                        above it, so it aligns from its own first strong
+                        character rather than from the page. */}
+                    <p dir="auto" className="text-md text-ink">
+                      {comment.body}
+                    </p>
                   </div>
                   {comment.user.id === session?.user.id && (
                     <button

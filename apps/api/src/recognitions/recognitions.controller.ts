@@ -85,6 +85,15 @@ export class RecognitionsController {
       select: {
         id: true,
         amount: true,
+        /*
+         * The tag multiplier's top-up, funded by the company pool. The client's
+         * type has always declared `bonusAmount` and the select never asked for
+         * it, so `item.amount + item.bonusAmount` was `number + undefined` and
+         * the explorer's amount column read NaN. TypeScript cannot catch that:
+         * the response is typed by the DTO the client believes in, not by the
+         * columns the query selected.
+         */
+        bonusAmount: true,
         message: true,
         createdAt: true,
         reactionCount: true,
@@ -174,6 +183,15 @@ export class RecognitionsController {
       select: {
         id: true,
         amount: true,
+        /*
+         * The tag multiplier's top-up, funded by the company pool. The client's
+         * type has always declared `bonusAmount` and the select never asked for
+         * it, so `item.amount + item.bonusAmount` was `number + undefined` and
+         * the explorer's amount column read NaN. TypeScript cannot catch that:
+         * the response is typed by the DTO the client believes in, not by the
+         * columns the query selected.
+         */
+        bonusAmount: true,
         message: true,
         createdAt: true,
         reactionCount: true,
