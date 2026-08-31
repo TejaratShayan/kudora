@@ -3,6 +3,12 @@ kind: Deployment
 metadata:
   name: kudora-api
   namespace: kudora
+  annotations:
+    # Wave 0, after the migration's -1. See the note on kudora-migrate: a pod
+    # whose Prisma client expects a column the database does not have yet fails
+    # every write, and the directory sync used to read those failures as people
+    # who had left.
+    argocd.argoproj.io/sync-wave: "0"
 spec:
   replicas: 2
   revisionHistoryLimit: 3
@@ -95,6 +101,11 @@ kind: Deployment
 metadata:
   name: kudora-worker
   namespace: kudora
+  annotations:
+    # The worker matters MOST here. It is the process that runs the directory
+    # sync, so it is the one that turned a missing column into 69 deactivated
+    # accounts. Same wave as the API, both after the migration.
+    argocd.argoproj.io/sync-wave: "0"
 spec:
   replicas: 1
   # Recreate, not RollingUpdate: two workers briefly overlapping is harmless

@@ -10,6 +10,24 @@ kind: Job
 metadata:
   name: kudora-migrate
   namespace: kudora
+  annotations:
+    # ── THIS ORDERING IS NOT AN OPTIMISATION ─────────────────────────────────
+    #
+    # Argo applies every manifest in a release together unless told otherwise,
+    # so the Deployment and this Job go out at the same moment and the pods can
+    # win. On 2026-08-30 they did: the new image carried a Prisma client that
+    # expected `User.departmentIdOverride`, the column did not exist yet, every
+    # provisioning write threw, and the directory sync then read 69 present
+    # employees as 69 leavers and deactivated the entire company.
+    #
+    # A negative wave puts the migration in its own phase, before anything that
+    # depends on it. Waves run in ascending order and Argo waits for each to go
+    # healthy, so the Deployment does not start until the schema is there.
+    argocd.argoproj.io/sync-wave: "-1"
+    # Delete the previous Job before creating this one — a Job's `spec` is
+    # immutable, so a second release with a new image tag fails to apply and
+    # silently leaves the OLD migration as the last one that ran.
+    argocd.argoproj.io/sync-options: Force=true,Replace=true
 spec:
   backoffLimit: 2
   # Keep the pod around long enough to read its logs after a failed release.
