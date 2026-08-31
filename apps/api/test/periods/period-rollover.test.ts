@@ -254,3 +254,57 @@ describe('correcting an allowance after the rollover has run', () => {
     expect(second.overGranted).toBeGreaterThan(0);
   });
 });
+
+/**
+ * Reported: "my roles are {EMPLOYEE, SUPER_ADMIN}, I set 1000 for
+ * مدیر سامانه, and the rollover still gave me the company default."
+ *
+ * Reproduced exactly rather than reasoned about, because the resolution order
+ * has four tiers and any of them could have been the one that matched.
+ */
+describe('a role rule reaches somebody who holds that role among others', () => {
+  it('grants the ROLE amount, not the company default', async () => {
+    const admin = await makeUser({ roles: ['EMPLOYEE', 'SUPER_ADMIN'] });
+    await prisma.allowanceRule.create({
+      data: { departmentId: null, role: 'SUPER_ADMIN', amount: 1000, updatedBy: admin.id },
+    });
+
+    const summary = await execute(service());
+
+    const wallet = await prisma.wallet.findUniqueOrThrow({
+      where: { userId_periodId: { userId: admin.id, periodId: summary.periodId } },
+    });
+    expect(wallet.givingBalance).toBe(1000);
+  });
+
+  it('and an ordinary employee is untouched by it', async () => {
+    const admin = await makeUser({ roles: ['EMPLOYEE', 'SUPER_ADMIN'] });
+    const employee = await makeUser();
+    await prisma.allowanceRule.create({
+      data: { departmentId: null, role: 'SUPER_ADMIN', amount: 1000, updatedBy: admin.id },
+    });
+
+    const summary = await execute(service());
+
+    const wallet = await prisma.wallet.findUniqueOrThrow({
+      where: { userId_periodId: { userId: employee.id, periodId: summary.periodId } },
+    });
+    expect(wallet.givingBalance).not.toBe(1000);
+  });
+
+  /** The reported remedy: the rule was written after the grant had already run. */
+  it('TOPS UP an existing grant when the rule is added afterwards', async () => {
+    const admin = await makeUser({ roles: ['EMPLOYEE', 'SUPER_ADMIN'] });
+    const first = await execute(service());
+
+    await prisma.allowanceRule.create({
+      data: { departmentId: null, role: 'SUPER_ADMIN', amount: 1000, updatedBy: admin.id },
+    });
+    await execute(service());
+
+    const wallet = await prisma.wallet.findUniqueOrThrow({
+      where: { userId_periodId: { userId: admin.id, periodId: first.periodId } },
+    });
+    expect(wallet.givingBalance).toBe(1000);
+  });
+});
