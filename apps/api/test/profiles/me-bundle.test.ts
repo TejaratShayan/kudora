@@ -125,3 +125,71 @@ describe('the /me bundle', () => {
     expect(bundle.user.birthday?.toISOString().slice(0, 10)).toBe('1994-06-02');
   });
 });
+
+/**
+ * "Given this month" read zero for anybody on a role or department rule.
+ *
+ * BalanceCard derived it as `max(period.defaultAmount, givingBalance) -
+ * givingBalance`, using the period's default as a stand-in for the personal
+ * allowance. Where the allowance is HIGHER than the default — every
+ * administrator, every team lead — the max picks the current balance and the
+ * subtraction is zero, forever, however much they had sent.
+ *
+ * The ledger has always known the real figure. `/me` now sends it.
+ */
+describe('the granted amount', () => {
+  it('is the sum of what was actually granted, not the period default', async () => {
+    const user = await makeUser();
+    const period = await makePeriod({ status: 'OPEN' });
+    await prisma.wallet.create({
+      data: { userId: user.id, periodId: period.id, givingBalance: 800 },
+    });
+    await prisma.ledgerEntry.create({
+      data: {
+        userId: user.id,
+        wallet: 'GIVING',
+        type: 'MONTHLY_GRANT',
+        delta: 1000,
+        balanceAfter: 1000,
+        refType: 'AllowancePeriod',
+        refId: period.id,
+        periodId: period.id,
+        reason: 'Monthly allowance',
+      },
+    });
+
+    const bundle = await controller().me(asPrincipal(user.id));
+
+    // 1000 granted, 800 left — "given this month" is 200, not 0.
+    expect(bundle.wallet?.granted).toBe(1000);
+  });
+
+  it('includes a correction, because a corrected allowance is still granted', async () => {
+    const user = await makeUser();
+    const period = await makePeriod({ status: 'OPEN' });
+    await prisma.wallet.create({
+      data: { userId: user.id, periodId: period.id, givingBalance: 1000 },
+    });
+    for (const [type, delta] of [
+      ['MONTHLY_GRANT', 500],
+      ['ADMIN_ADJUST', 500],
+    ] as const) {
+      await prisma.ledgerEntry.create({
+        data: {
+          userId: user.id,
+          wallet: 'GIVING',
+          type,
+          delta,
+          balanceAfter: delta,
+          refType: 'AllowancePeriod',
+          refId: period.id,
+          periodId: period.id,
+          reason: 'Monthly allowance',
+        },
+      });
+    }
+
+    const bundle = await controller().me(asPrincipal(user.id));
+    expect(bundle.wallet?.granted).toBe(1000);
+  });
+});

@@ -95,6 +95,21 @@ export class MeController {
       this.effectiveSettings(),
     ]);
 
+    const grantedThisPeriod =
+      period === null || wallet === null
+        ? 0
+        : ((
+            await this.prisma.db.ledgerEntry.aggregate({
+              where: {
+                userId: principal.user.id,
+                type: { in: ['MONTHLY_GRANT', 'ADMIN_ADJUST'] },
+                refType: 'AllowancePeriod',
+                refId: period.id,
+              },
+              _sum: { delta: true },
+            })
+          )._sum.delta ?? 0);
+
     return {
       user: {
         id: user.id,
@@ -118,7 +133,29 @@ export class MeController {
         hideFromLeaderboard: user.hideFromLeaderboard,
         isActive: user.isActive,
       },
-      wallet,
+      wallet:
+        wallet === null
+          ? null
+          : {
+              ...wallet,
+              /*
+               * What this person was GRANTED for the period, which the card
+               * needs and could not previously get.
+               *
+               * BalanceCard derived "given this month" as
+               * `max(period.defaultAmount, givingBalance) - givingBalance`,
+               * using the period default as a stand-in for the personal
+               * allowance. For anybody on a role or department rule the
+               * allowance is higher than the default, the max picks the current
+               * balance, and the subtraction is zero — so the figure read 0 for
+               * every administrator and every team lead, always.
+               *
+               * The ledger already knows the real number. ADMIN_ADJUST is summed
+               * with it because a corrected allowance is part of what was
+               * granted, not a separate event.
+               */
+              granted: grantedThisPeriod,
+            },
       period,
       unreadNotifications,
       settings,

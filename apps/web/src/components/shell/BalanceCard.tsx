@@ -41,13 +41,18 @@ export function BalanceCard({ me, wallet }: { me: MeBundle; wallet: WalletDto | 
   if (wallet === null) return <EmptyBalances />;
 
   /**
-   * The allowance GRANTED this period is not on the bundle, so the period's
-   * default stands in for it. That is right for most people and wrong for anyone
-   * on a departmental override, where the bar would read slightly full or
-   * slightly short. The figure beside it — what is left — is always exact, which
-   * is why the bar is the decoration here and the number is the information.
+   * The allowance actually granted, summed from the ledger by `/me`.
+   *
+   * This used to be `max(period.defaultAmount, givingBalance)` — the period's
+   * default standing in for the personal allowance. For anybody on a role or
+   * department rule the allowance is HIGHER than the default, so the max picked
+   * the current balance and `given` came out zero. Every administrator and every
+   * team lead saw "0 given this month" no matter how much they had sent.
+   *
+   * The fallback stays for a bundle served by an older API, where the same
+   * approximation is still better than nothing.
    */
-  const granted = Math.max(period?.defaultAmount ?? 0, wallet.givingBalance);
+  const granted = wallet.granted ?? Math.max(period?.defaultAmount ?? 0, wallet.givingBalance);
   const given = Math.max(0, granted - wallet.givingBalance);
   const progress = granted > 0 ? Math.min(1, given / granted) : 0;
   /*

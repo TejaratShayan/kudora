@@ -129,6 +129,16 @@ export interface WalletDto {
   heldBalance: number;
   lifetimeGiven: number;
   lifetimeEarned: number;
+  /**
+   * What this person was granted for the CURRENT period, summed from the ledger.
+   *
+   * Present only on the `/me` bundle, which is the one place that needs it: the
+   * balances card shows "given this month" as `granted - givingBalance`, and it
+   * used to derive `granted` from the period's DEFAULT amount. Anybody on a role
+   * or department rule has a higher allowance than the default, so the figure
+   * read zero for them permanently.
+   */
+  granted?: number;
   updatedAt: string;
 }
 

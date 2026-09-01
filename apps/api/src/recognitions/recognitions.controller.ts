@@ -73,12 +73,62 @@ export class RecognitionsController {
     @CurrentUser() principal: Principal,
     @Query('cursor') cursor?: string,
     @Query('limit') limit?: string,
+    /**
+     * WHICH WALL. The client has always sent this and the route never had the
+     * parameter, so "My team" and "Mentions of me" both quietly served the
+     * company feed — the buttons changed which one looked pressed and nothing
+     * else.
+     */
+    @Query('scope') scope?: string,
+    /** Same story: `tag` was sent on every request and read by nothing. */
+    @Query('tag') tag?: string | string[],
   ) {
     const take = Math.min(Number(limit ?? 20) || 20, 50);
+    const tags = tag === undefined ? [] : Array.isArray(tag) ? tag : [tag];
+
+    /*
+     * `team` is the viewer's department, and the OVERRIDE wins — somebody HR
+     * moved to Finance belongs to Finance's wall, not to the one AD's stale
+     * value implies.
+     */
+    const viewer = await this.prisma.db.user.findUniqueOrThrow({
+      where: { id: principal.user.id },
+      select: { departmentId: true, departmentIdOverride: true },
+    });
+    const departmentId = viewer.departmentIdOverride ?? viewer.departmentId;
+
+    const scoped =
+      scope === 'mentions'
+        ? [{ OR: [{ senderId: principal.user.id }, { receiverId: principal.user.id }] }]
+        : scope === 'team' || scope === 'department'
+          ? departmentId === null
+            // No department means no team wall. Returning the company feed here
+            // would be the same silent substitution this parameter exists to end.
+            ? [{ id: { equals: '00000000-0000-0000-0000-000000000000' } }]
+            : [
+                {
+                  OR: [
+                    { sender: { departmentId } },
+                    { receiver: { departmentId } },
+                  ],
+                },
+              ]
+          : [];
+
+    const tagFilter =
+      tags.length === 0 ? [] : [{ tags: { some: { tag: { slug: { in: tags } } } } }];
+
     const rows = await this.prisma.db.recognition.findMany({
-      // publicOnly(), not visibleToViewer(): the company wall shows nothing private,
-      // not even your own.
-      where: publicOnly(),
+      /*
+       * publicOnly() stays the floor on EVERY scope, including "mentions".
+       *
+       * It is tempting to let people see their own private recognitions on their
+       * own filter, and it is wrong here: this is the WALL, a shared surface, and
+       * a private recognition is private from the third party looking over a
+       * shoulder as much as from the feed. The profile timeline is where somebody
+       * sees their own private ones, and it uses visibleToViewer().
+       */
+      where: { AND: [publicOnly(), ...scoped, ...tagFilter] },
       orderBy: { createdAt: 'desc' },
       take: take + 1,
       ...(cursor === undefined ? {} : { cursor: { id: cursor }, skip: 1 }),
