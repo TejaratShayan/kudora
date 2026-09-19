@@ -206,16 +206,58 @@ export class PeopleController {
 
     const ids = users.map((u) => u.id);
 
+    /*
+     * THE SEASON, which this query claimed and never applied.
+     *
+     * The heading says "this season" and the `where` had no date bound at all,
+     * so the board has been every recognition ever sent since the first day —
+     * a ranking that can only ossify, since nothing ever leaves it.
+     *
+     * No active season means no bound rather than a guess: a deployment that has
+     * not created one yet gets the all-time board it already had, and says so
+     * nowhere new.
+     */
+    const season = await this.prisma.db.season.findFirst({
+      where: { isActive: true },
+      select: { startsAt: true, endsAt: true },
+    });
+
     // One pass over the season's recognitions rather than a query per person.
     const recognitions = await this.prisma.db.recognition.findMany({
       where: {
         OR: [{ senderId: { in: ids } }, { receiverId: { in: ids } }],
+        /*
+         * PUBLIC only, and that is deliberate rather than an oversight: a
+         * private recognition still pays, because "private" is about who can
+         * read the story and not about whether the coins are real — but a
+         * leaderboard is a public surface, and a rank that moved on a private
+         * message tells the room the message exists.
+         *
+         * It is also why this figure cannot equal the wallet, and should not be
+         * made to.
+         */
         visibility: 'PUBLIC',
+        ...(season === null
+          ? {}
+          : { createdAt: { gte: season.startsAt, lt: season.endsAt } }),
       },
       select: {
         senderId: true,
         receiverId: true,
         amount: true,
+        /*
+         * The tag multiplier's top-up, which this board was leaving out.
+         *
+         * The wallet is credited `amount + bonusAmount` (capped), and the board
+         * summed `amount` alone — so somebody thanked with a ×1.25 label counted
+         * the same as somebody thanked without one, and their leaderboard total
+         * read lower than their own balance. That is the reported gap: 730 in
+         * the card, 620 on the board.
+         *
+         * Counting the bonus is the point of having multipliers. A board that
+         * ignores them says the label made no difference.
+         */
+        bonusAmount: true,
         tags: { select: { tag: { select: { slug: true } } } },
       },
     });
@@ -225,7 +267,16 @@ export class PeopleController {
     const tagCounts = new Map<string, Map<string, number>>();
 
     for (const r of recognitions) {
-      earned.set(r.receiverId, (earned.get(r.receiverId) ?? 0) + r.amount);
+      /*
+       * Received counts the bonus; GIVEN does not.
+       *
+       * Not an inconsistency — the two measure different sides of the same
+       * transaction. The receiver was appreciated to the tune of the full
+       * credited value, multiplier included. The sender paid the face value and
+       * the company pool paid the rest, so crediting them with the top-up would
+       * rank them for generosity they did not fund.
+       */
+      earned.set(r.receiverId, (earned.get(r.receiverId) ?? 0) + r.amount + r.bonusAmount);
       given.set(r.senderId, (given.get(r.senderId) ?? 0) + r.amount);
       const mix = tagCounts.get(r.receiverId) ?? new Map<string, number>();
       for (const t of r.tags) mix.set(t.tag.slug, (mix.get(t.tag.slug) ?? 0) + 1);
