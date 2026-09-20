@@ -132,7 +132,13 @@ describe('private recognitions never leak to a third party', () => {
   });
 
   // ── leaderboards and public aggregates ────────────────────────────────────
-  it('excludes it from a public "most appreciated" aggregate', async () => {
+  /**
+   * About `publicOnly()`, not about the leaderboard — which as of 2026-09-20
+   * deliberately counts private recognitions, because they pay. The filter still
+   * behaves exactly as it always did; the board simply no longer composes with
+   * it. Retitled so this stops reading as a guarantee the board makes.
+   */
+  it('publicOnly() excludes it from an aggregate composed with it', async () => {
     const rows = await prisma.recognition.groupBy({
       by: ['receiverId'],
       where: publicOnly(),
