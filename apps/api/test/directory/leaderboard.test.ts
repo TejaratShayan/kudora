@@ -108,19 +108,33 @@ describe('most appreciated', () => {
   });
 
   /**
-   * NOT A BUG, and pinned so it does not get "fixed" into one.
+   * INCLUDES private recognitions, which reverses what this query did for its
+   * whole life and is a deliberate product decision rather than a fix.
    *
    * A private recognition pays — "private" is about who can read the story, not
-   * about whether the coins are real — but the board is a public surface, and a
-   * rank that moved on a private message tells the room the message exists. So
-   * the wallet and the board are different quantities by design.
+   * about whether the coins are real. Leaving them out ranked people by how
+   * public their colleagues chose to be and understated anyone whose team
+   * writes quietly. The board shows totals and never messages or senders, so
+   * what it can reveal is that somebody was appreciated, which is the thing it
+   * exists to say.
    */
-  it('excludes a private recognition even though the wallet counts it', async () => {
+  it('counts a private recognition, because a private recognition still pays', async () => {
     const sender = await makeUser();
     const receiver = await makeUser();
     await thank({ sender: sender.id, receiver: receiver.id, amount: 40 });
     await thank({ sender: sender.id, receiver: receiver.id, amount: 200, visibility: 'PRIVATE' });
 
-    expect((await rowFor(receiver.id))?.earned).toBe(40);
+    expect((await rowFor(receiver.id))?.earned).toBe(240);
+  });
+
+  it('and credits the sender of one, on the generous side too', async () => {
+    const sender = await makeUser();
+    const receiver = await makeUser();
+    await thank({ sender: sender.id, receiver: receiver.id, amount: 75, visibility: 'PRIVATE' });
+
+    // Both sides or neither: a sender whose kindness is quiet is still generous,
+    // and counting one direction and not the other would make the two boards
+    // disagree about the same transaction.
+    expect((await rowFor(sender.id))?.given).toBe(75);
   });
 });

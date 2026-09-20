@@ -227,16 +227,25 @@ export class PeopleController {
       where: {
         OR: [{ senderId: { in: ids } }, { receiverId: { in: ids } }],
         /*
-         * PUBLIC only, and that is deliberate rather than an oversight: a
-         * private recognition still pays, because "private" is about who can
-         * read the story and not about whether the coins are real — but a
-         * leaderboard is a public surface, and a rank that moved on a private
-         * message tells the room the message exists.
+         * EVERY recognition, private ones included. Asked for directly, and it
+         * reverses what this query did for its whole life.
          *
-         * It is also why this figure cannot equal the wallet, and should not be
-         * made to.
+         * The case for excluding them was that a rank moving on a private
+         * message tells the room the message exists. The case against — and the
+         * one that won — is that a private recognition PAYS: "private" is about
+         * who can read the story, not about whether the coins are real. A board
+         * that leaves them out ranks people by how public their colleagues chose
+         * to be, and understates anyone whose team writes quietly.
+         *
+         * What it costs is real and small: the board shows TOTALS, never
+         * messages or senders, so what an observer can infer is that somebody
+         * was appreciated — which is the thing the board exists to say. Somebody
+         * watching one person's number across two page loads could deduce that a
+         * recognition happened, and nothing about it.
+         *
+         * This is also what makes the figure comparable to the wallet again,
+         * which is where the question started.
          */
-        visibility: 'PUBLIC',
         ...(season === null
           ? {}
           : { createdAt: { gte: season.startsAt, lt: season.endsAt } }),

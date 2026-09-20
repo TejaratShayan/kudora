@@ -236,7 +236,25 @@ describe('GET /leaderboard', () => {
     expect((await controller().leaderboard()).every((r) => r.delta === 0)).toBe(true);
   });
 
-  it('EXCLUDES PRIVATE RECOGNITIONS FROM THE PUBLIC BOARD', async () => {
+  /**
+   * REVERSED on 2026-09-20, by decision rather than by fix.
+   *
+   * This asserted that a private recognition never moved a rank, on the
+   * reasoning that a board is a public surface. The reasoning that replaced it:
+   * a private recognition PAYS — "private" is about who can read the story, not
+   * about whether the coins are real — so leaving them out ranked people by how
+   * public their colleagues chose to be, and understated anyone whose team
+   * writes quietly. It was also why the board and the wallet disagreed, which
+   * is the question this started as.
+   *
+   * What is given up is small and worth naming: somebody watching one person's
+   * total across two page loads can deduce that a recognition happened. The
+   * board shows totals and never a message or a sender, so that is all they
+   * learn. Every other surface — the wall, search, a third party's profile —
+   * still hides private recognitions completely, and the tests above still say
+   * so.
+   */
+  it('COUNTS PRIVATE RECOGNITIONS, BECAUSE THEY PAY', async () => {
     const giver = await makePerson({ displayName: 'Quiet Giver' });
     const receiver = await makePerson({ displayName: 'Quiet Receiver' });
     const tag = await prisma.tag.create({
@@ -247,13 +265,13 @@ describe('GET /leaderboard', () => {
         senderId: giver.id,
         receiverId: receiver.id,
         amount: 90,
-        message: 'A private thank you that the whole company should not be ranked on.',
+        message: 'A private thank you that still pays, and still counts toward a rank.',
         visibility: 'PRIVATE',
         tags: { create: [{ tagId: tag.id }] },
       },
     });
 
     const rows = await controller().leaderboard();
-    expect(rows.find((r) => r.user.id === receiver.id)?.earned).toBe(0);
+    expect(rows.find((r) => r.user.id === receiver.id)?.earned).toBe(90);
   });
 });
