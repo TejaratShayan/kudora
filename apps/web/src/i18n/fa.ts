@@ -110,6 +110,7 @@ export const fa: Resources = {
     nudge: 'هنوز کودوی نبخشیده دارید. سهمیهٔ استفاده‌نشده در پایان ماه منقضی می‌شود و قابل نگه‌داشتن نیست.',
     and: ' و ',
     thanked: 'قدردانی کرد از',
+    privateOnly: 'فقط بین شما دو نفر',
     cheer: 'تشویق',
     direction: 'سبک',
     directionName: {

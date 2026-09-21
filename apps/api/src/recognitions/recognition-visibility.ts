@@ -75,3 +75,34 @@ export function timelineFor(subjectId: string, viewer: Viewer): Prisma.Recogniti
     AND: [involvesSubject, visibleToViewer(viewer)],
   };
 }
+
+/**
+ * Rows that belong on the WALL for one viewer.
+ *
+ * Public recognitions, plus the private ones this person is party to — and
+ * nobody else's private ones, whatever role they hold. That last clause is why
+ * this is not `visibleToViewer`: that filter opens everything to an admin for
+ * moderation, which is right on a moderation screen and wrong on a feed. An
+ * administrator scrolling the wall is a colleague scrolling the wall.
+ *
+ * ── It used to be publicOnly(), and the reasoning that replaced it ───────────
+ *
+ * The old rule kept private recognitions off the wall entirely, including from
+ * the two people in them, on the grounds that their presence leaks to anyone
+ * looking over a shoulder. The rule now: a private recognition is between two
+ * people and belongs on the wall of exactly those two, rendered quietly and
+ * without the affordances a public one gets.
+ *
+ * The asymmetry a BATCH needs falls out of this for free and is worth naming,
+ * because it looks like it would need code. A private send to three colleagues
+ * writes three rows; the sender matches all three and sees one card naming all
+ * three, while each receiver matches only their own and sees a card naming just
+ * themselves. Nobody learns who else was thanked, and no grouping logic had to
+ * know about privacy.
+ */
+export function wallVisibleTo(userId: string): Prisma.RecognitionWhereInput {
+  return {
+    deletedAt: null,
+    OR: [{ visibility: 'PUBLIC' }, { senderId: userId }, { receiverId: userId }],
+  };
+}

@@ -72,9 +72,23 @@ export function NotesDirection({ items, profileBase, onCheer }: DirectionProps) 
     <ul className="flex flex-col gap-3">
       {groupBatches(items).map(({ lead: item, receivers, totalAmount }) => {
         const cheered = item.reactions.some((r) => r.mine);
+        /*
+         * A private recognition is on the wall of exactly the two people in it,
+         * and it says so by looking different rather than by being explained.
+         * The server decides who sees it — see wallVisibleTo — so reaching this
+         * line at all means the viewer is party to it.
+         */
+        const isPrivate = item.visibility === 'PRIVATE';
         return (
           <li key={item.id}>
-            <article className="wall-card px-6 py-5.5">
+            <article
+              className={cn(
+                'wall-card px-6 py-5.5',
+                // Quiet, not hidden: the card belongs here and should not
+                // compete with the public ones around it for attention.
+                isPrivate && 'bg-surface-head/60 text-muted',
+              )}
+            >
               <header className="flex items-start gap-2.75">
                 <Avatar user={item.sender} size={34} decorative />
                 <div className="min-w-0 flex-1">
@@ -126,13 +140,26 @@ export function NotesDirection({ items, profileBase, onCheer }: DirectionProps) 
                 </span>
               </header>
 
+              {isPrivate && (
+                <p className="mt-2 text-xs font-semibold text-muted-3">
+                  {t('wall.privateOnly')}
+                </p>
+              )}
+
               <p dir="auto" className="message-body mt-3.5">{item.message}</p>
 
               <footer className="mt-4 flex flex-wrap items-center gap-2">
                 {item.tags.map((tag) => (
                   <TagChip key={tag.id} tag={tag} />
                 ))}
-                {onCheer && (
+                {/*
+                  A cheer is a PUBLIC gesture — a count on a card, one more name
+                  attached to a message meant for two — and there is no way to
+                  express it privately. So the affordance does not exist on these
+                  at all, and the API refuses one even if this button is
+                  conjured back.
+                */}
+                {onCheer && !isPrivate && (
                   <button
                     type="button"
                     onClick={() => onCheer(item)}

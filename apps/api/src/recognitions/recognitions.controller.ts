@@ -10,7 +10,7 @@ import { AppException } from '../common/errors.js';
 import { ApiZodBody } from '../common/openapi/zod-api.decorators.js';
 import { createZodDto } from '../common/validation/zod-dto.js';
 import { Prisma } from '../generated/prisma/client.js';
-import { publicOnly, visibleToViewer } from './recognition-visibility.js';
+import { visibleToViewer, wallVisibleTo } from './recognition-visibility.js';
 import type { Principal } from '../auth/principal.service.js';
 
 /**
@@ -120,15 +120,11 @@ export class RecognitionsController {
 
     const rows = await this.prisma.db.recognition.findMany({
       /*
-       * publicOnly() stays the floor on EVERY scope, including "mentions".
-       *
-       * It is tempting to let people see their own private recognitions on their
-       * own filter, and it is wrong here: this is the WALL, a shared surface, and
-       * a private recognition is private from the third party looking over a
-       * shoulder as much as from the feed. The profile timeline is where somebody
-       * sees their own private ones, and it uses visibleToViewer().
+       * The wall shows public recognitions and the private ones THIS VIEWER is
+       * party to — see wallVisibleTo, which also explains why an administrator
+       * gets no more than anybody else here.
        */
-      where: { AND: [publicOnly(), ...scoped, ...tagFilter] },
+      where: { AND: [wallVisibleTo(principal.user.id), ...scoped, ...tagFilter] },
       orderBy: { createdAt: 'desc' },
       take: take + 1,
       ...(cursor === undefined ? {} : { cursor: { id: cursor }, skip: 1 }),
@@ -144,6 +140,11 @@ export class RecognitionsController {
          * columns the query selected.
          */
         bonusAmount: true,
+        /*
+         * The card renders a private recognition quietly and without a cheer
+         * button, so it has to know which it is.
+         */
+        visibility: true,
         /*
          * Which send this recognition was part of.
          *
@@ -303,9 +304,22 @@ export class RecognitionsController {
 
     const visible = await this.prisma.db.recognition.findFirst({
       where: { id, AND: [visibleToViewer({ userId: principal.user.id, isAdmin: false })] },
-      select: { id: true },
+      select: { id: true, visibility: true },
     });
     if (visible === null) throw new AppException('NOT_FOUND', 'No such recognition.');
+
+    /*
+     * A private recognition cannot be cheered, and the refusal lives here rather
+     * than only in the hidden button.
+     *
+     * A cheer is a public gesture: it appears as a count on a card and it is one
+     * more person's name attached to a message meant for two. There is no way to
+     * express "I cheered this privately", so the honest answer is that the
+     * affordance does not exist on these at all.
+     */
+    if (visible.visibility === 'PRIVATE') {
+      throw new AppException('FORBIDDEN', 'A private recognition cannot be cheered.');
+    }
 
     await this.prisma.db.$transaction(async (tx) => {
       try {

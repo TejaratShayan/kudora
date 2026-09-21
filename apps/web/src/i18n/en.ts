@@ -114,6 +114,7 @@ export const en = {
       'You still have kudos to give this month. Unspent allowance expires — it cannot be kept.',
     and: ' and ',
     thanked: 'thanked',
+    privateOnly: 'Just between the two of you',
     cheer: 'Cheer',
     direction: 'Direction',
     directionName: {
