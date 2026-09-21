@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { avatarHueIndex, avatarSrc, initialsFor } from './avatar';
-import { toLatinDigits } from './format';
+import { autoDir, toLatinDigits } from './format';
 
 /**
  * Initials avatars are the normal case for ~89% of the directory, so these are
@@ -134,5 +134,39 @@ describe('toLatinDigits', () => {
   it('leaves Latin digits and everything else alone', () => {
     expect(toLatinDigits('1405')).toBe('1405');
     expect(toLatinDigits('۱۲ kudos')).toBe('12 kudos');
+  });
+});
+
+/**
+ * A Persian placeholder rendered left-aligned inside a Persian form.
+ *
+ * `dir="auto"` resolves from the element's VALUE, and a placeholder is not a
+ * value — so an empty box had no strong character to read, fell back to LTR,
+ * and put the prompt on the wrong side. It corrected itself the instant
+ * somebody typed, which made it look like a flicker rather than a rule.
+ */
+describe('autoDir', () => {
+  it('INHERITS while empty, so the placeholder follows the page', () => {
+    // `undefined` means "no dir attribute" — the box takes the document's.
+    expect(autoDir('')).toBeUndefined();
+  });
+
+  it('follows the content once there is any', () => {
+    expect(autoDir('سلام')).toBe('auto');
+    expect(autoDir('hello')).toBe('auto');
+  });
+
+  it('lets an explicit direction win, empty or not', () => {
+    // The bilingual editor puts an ltr box beside an rtl one on purpose;
+    // neither should ever follow what is typed into it.
+    expect(autoDir('', 'rtl')).toBe('rtl');
+    expect(autoDir('hello', 'rtl')).toBe('rtl');
+    expect(autoDir('سلام', 'ltr')).toBe('ltr');
+  });
+
+  it('treats a space as content, because the reader can see the caret move', () => {
+    // Not trimmed: `auto` will fall back to the page direction for a string with
+    // no strong character anyway, so trimming would only add a rule to explain.
+    expect(autoDir(' ')).toBe('auto');
   });
 });

@@ -6,7 +6,7 @@ import { Avatar } from '@/components/Avatar';
 import { Button } from '@/components/primitives/Button';
 import { cn } from '@/lib/cn';
 import { findForbidden } from '@kudora/shared';
-import { formatNumber, formatRelativeTime, numericFontClass } from '@/lib/format';
+import { autoDir, formatNumber, formatRelativeTime, numericFontClass } from '@/lib/format';
 import { toast } from '@/components/primitives/Toast';
 import { useAddComment, useComments, useModeration, useRemoveComment } from '@/data/queries';
 import { useLocale } from '@/stores/ui';
@@ -124,6 +124,7 @@ export function Replies({
           */}
           <div className="mt-3 flex items-stretch gap-2">
             <textarea
+              dir={autoDir(draft)}
               aria-label={t('replies.placeholder')}
               /*
                * `field-sizing: content` grows the box with what is typed, so a

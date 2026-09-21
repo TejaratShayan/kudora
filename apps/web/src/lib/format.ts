@@ -164,3 +164,27 @@ export function toLatinDigits(text: string): string {
     return String(code - base);
   });
 }
+
+/**
+ * The `dir` a text box should carry, given what is currently in it.
+ *
+ * ── Why `dir="auto"` alone is wrong on an input ──────────────────────────────
+ *
+ * `auto` resolves from the element's VALUE, and a placeholder is not a value. So
+ * an empty box has no strong character to read, falls back to LTR, and renders a
+ * Persian placeholder left-aligned inside a Persian form — which is the reported
+ * bug, and it corrects itself the instant somebody types, making it look like a
+ * flicker rather than a rule.
+ *
+ * Inheriting while empty is what fixes it: the box takes the page's direction,
+ * so the placeholder sits where the rest of the form does. Once there is
+ * content, `auto` takes over and the box follows what is actually being typed —
+ * English in a Persian form aligns left, as it should.
+ *
+ * An explicit direction always wins. The bilingual editor puts an `ltr` box
+ * beside an `rtl` one on purpose, and neither should ever follow its content.
+ */
+export function autoDir(value: string, explicit?: 'ltr' | 'rtl'): 'ltr' | 'rtl' | 'auto' | undefined {
+  if (explicit !== undefined) return explicit;
+  return value === '' ? undefined : 'auto';
+}

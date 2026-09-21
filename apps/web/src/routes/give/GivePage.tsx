@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { Bidi } from '@/components/primitives/Bidi';
 import { cn } from '@/lib/cn';
 import { useLocale } from '@/stores/ui';
-import { formatKudos, formatNumber, numericFontClass } from '@/lib/format';
+import { autoDir, formatKudos, formatNumber, numericFontClass } from '@/lib/format';
 import { Avatar } from '@/components/Avatar';
 import { Button } from '@/components/primitives/Button';
 import { NavIcon } from '@/components/shell/NavIcon';
@@ -278,6 +278,7 @@ export default function GivePage() {
             <input
               ref={searchRef}
               value={query}
+              dir={autoDir(query)}
               onChange={(e) => setQuery(e.target.value)}
               onKeyDown={(event) => {
                 if (event.key !== 'Backspace' || query !== '') return;
@@ -428,10 +429,11 @@ export default function GivePage() {
             value={message}
             onChange={(e) => setMessage(e.target.value)}
             rows={4}
-            // The box follows what is being typed into it, so somebody writing
-            // Persian in the English interface is not composing right-to-left
-            // text pinned to the left margin.
-            dir="auto"
+            // Follows what is being typed, and the PAGE while empty. Plain
+            // `dir="auto"` reads the value and a placeholder is not a value, so
+            // an empty box fell back to LTR and rendered the Persian prompt
+            // left-aligned inside a Persian form.
+            dir={autoDir(message)}
             placeholder={t('give.messagePlaceholder')}
             aria-label={t('give.step4')}
             // 16px, and not for looks: anything smaller makes iOS zoom the

@@ -7,7 +7,7 @@ import { Avatar } from '@/components/Avatar';
 import { EmptyState } from '@/components/primitives/EmptyState';
 import { Skeleton } from '@/components/primitives/Skeleton';
 import { cn } from '@/lib/cn';
-import { formatNumber } from '@/lib/format';
+import { autoDir, formatNumber } from '@/lib/format';
 import { usePeople } from '@/data/queries';
 import { useLocale } from '@/stores/ui';
 import type { UserSummary } from '@/data/types';
@@ -68,6 +68,7 @@ export default function PeoplePage() {
         <input
           className="field min-w-[16rem] flex-1"
           value={query}
+          dir={autoDir(query)}
           onChange={(event) => setQuery(event.target.value)}
           placeholder={t('people.searchPlaceholder')}
           aria-label={t('people.searchPlaceholder')}

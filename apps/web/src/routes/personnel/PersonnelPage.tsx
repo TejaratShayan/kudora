@@ -9,7 +9,7 @@ import { EmptyState } from '@/components/primitives/EmptyState';
 import { PageHeader } from '@/components/primitives/PageHeader';
 import { Field, TextInput } from '@/components/primitives/form';
 import { cn } from '@/lib/cn';
-import { formatDate, numericFontClass } from '@/lib/format';
+import { autoDir, formatDate, numericFontClass } from '@/lib/format';
 import { toast } from '@/components/primitives/Toast';
 import { useCorrectPerson, useDepartments, usePersonnel, useTeams } from '@/data/queries';
 import { useDebounced } from '@/lib/hooks';
@@ -376,6 +376,7 @@ function CorrectionForm({
               type="text"
               className="field w-full px-2.5 py-2.5"
               value={team}
+              dir={autoDir(team)}
               list={`teams-${person.id}`}
               placeholder={t('personnel.teamPlaceholder')}
               onChange={(event) => setTeam(event.target.value)}

@@ -4,7 +4,7 @@ import type { ReactNode } from 'react';
 
 import { cn } from '@/lib/cn';
 import { useLocale } from '@/stores/ui';
-import { numericFontClass } from '@/lib/format';
+import { autoDir, numericFontClass } from '@/lib/format';
 import { useEscape, useFocusTrap, useScrollLock } from '@/lib/hooks';
 import { Button } from './Button';
 
@@ -78,7 +78,8 @@ export function TextInput({
   return (
     <input
       value={value}
-      dir={dir}
+      // Follows what is typed, and the page while empty — see autoDir.
+      dir={autoDir(value, dir)}
       disabled={disabled}
       onChange={(e) => onChange(e.target.value)}
       placeholder={placeholder}
@@ -105,7 +106,7 @@ export function TextArea({
   return (
     <textarea
       value={value}
-      dir={dir}
+      dir={autoDir(value, dir)}
       rows={rows}
       onChange={(e) => onChange(e.target.value)}
       placeholder={placeholder}

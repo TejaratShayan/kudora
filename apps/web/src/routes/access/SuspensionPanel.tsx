@@ -5,7 +5,7 @@ import { Avatar } from '@/components/Avatar';
 import { Bidi } from '@/components/primitives/Bidi';
 import { Button } from '@/components/primitives/Button';
 import { cn } from '@/lib/cn';
-import { formatDateTime } from '@/lib/format';
+import { autoDir, formatDateTime } from '@/lib/format';
 import { toast } from '@/components/primitives/Toast';
 import {
   useRestoreUser,
@@ -79,6 +79,7 @@ export function SuspensionPanel() {
               id="suspend-search"
               className="field mt-1.5"
               value={query}
+              dir={autoDir(query)}
               onChange={(event) => setQuery(event.target.value)}
               placeholder={t('people.searchPlaceholder')}
               type="search"
@@ -118,6 +119,7 @@ export function SuspensionPanel() {
               id="suspend-reason"
               className="field mt-1.5"
               value={reason}
+              dir={autoDir(reason)}
               onChange={(event) => setReason(event.target.value)}
               placeholder={t('suspension.reasonPlaceholder')}
             />
