@@ -1153,6 +1153,15 @@ export interface PersonnelRow {
   grantedRoles: Role[];
 }
 
+/** What the personnel screen asks for. `status` defaults to active server-side. */
+export interface PersonnelQuery {
+  q?: string;
+  cursor?: string;
+  status?: 'active' | 'inactive' | 'all';
+  /** A department id, or `none` for people the directory places nowhere. */
+  department?: string;
+}
+
 export interface DepartmentRef {
   id: string;
   slug: string;

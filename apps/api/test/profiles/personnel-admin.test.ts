@@ -50,13 +50,20 @@ async function makeDepartment(): Promise<{ id: string }> {
 }
 
 describe('personnel list', () => {
-  it('includes people who are inactive or suspended', async () => {
-    // A leaver whose joining date needs correcting still has to be findable.
+  it('can REACH someone inactive or suspended, though not by default', async () => {
+    // A leaver whose joining date needs correcting still has to be findable —
+    // that has not changed. What changed on 2026-09-21 is that they are behind a
+    // filter rather than mixed into every list, because correcting a current
+    // colleague's record is the common case and used to mean scrolling past
+    // people who had left.
     const user = await makeUser();
     await prisma.user.update({ where: { id: user.id }, data: { isActive: false } });
 
-    const page = await controller().list(user.displayName);
-    expect(page.items.map((p) => p.id)).toContain(user.id);
+    const byDefault = await controller().list(user.displayName);
+    expect(byDefault.items.map((p) => p.id)).not.toContain(user.id);
+
+    const everyone = await controller().list(user.displayName, undefined, '200', 'all');
+    expect(everyone.items.map((p) => p.id)).toContain(user.id);
   });
 
   it('excludes service accounts — they are not colleagues', async () => {
@@ -365,5 +372,86 @@ describe('team', () => {
 
     const teams = await controller().teams();
     expect(teams.filter((t) => t === tag)).toHaveLength(1);
+  });
+});
+
+/**
+ * The list used to return everybody — leavers, suspended accounts and current
+ * staff in one column — with no way to say otherwise. Correcting a colleague's
+ * record meant scrolling past people who had left.
+ */
+describe('filtering the staff list', () => {
+  async function departed(): Promise<{ id: string }> {
+    const user = await makeUser();
+    await prisma.user.update({ where: { id: user.id }, data: { isActive: false } });
+    return user;
+  }
+
+  it('defaults to ACTIVE, which is the common case', async () => {
+    const here = await makeUser();
+    const gone = await departed();
+
+    const page = await controller().list(here.displayName);
+    expect(page.items.map((p) => p.id)).toContain(here.id);
+
+    const all = await controller().list(undefined, undefined, '200');
+    expect(all.items.map((p) => p.id)).not.toContain(gone.id);
+  });
+
+  it('treats SUSPENDED as not active, whatever the column says', async () => {
+    const user = await makeUser();
+    await prisma.user.update({
+      where: { id: user.id },
+      data: { suspendedAt: new Date(), suspendedReason: 'Under review by HR' },
+    });
+
+    // `isActive` is what the sync writes and `suspendedAt` is a local decision;
+    // effective access is both, so the filter has to be both.
+    const active = await controller().list(undefined, undefined, '200', 'active');
+    expect(active.items.map((p) => p.id)).not.toContain(user.id);
+
+    const inactive = await controller().list(undefined, undefined, '200', 'inactive');
+    expect(inactive.items.map((p) => p.id)).toContain(user.id);
+  });
+
+  it('still finds a leaver on request, which is why they were included at all', async () => {
+    const gone = await departed();
+
+    // An administrator fixing a departed colleague's joining date has to be able
+    // to reach them.
+    const page = await controller().list(gone.displayName, undefined, '200', 'all');
+    expect(page.items.map((p) => p.id)).toContain(gone.id);
+  });
+
+  it('filters by department, and the CORRECTION wins over the directory', async () => {
+    const directory = await makeDepartment();
+    const corrected = await makeDepartment();
+    const user = await makeUser();
+    await prisma.user.update({
+      where: { id: user.id },
+      data: { departmentId: directory.id, departmentIdOverride: corrected.id },
+    });
+
+    const inCorrected = await controller().list(undefined, undefined, '200', 'all', corrected.id);
+    expect(inCorrected.items.map((p) => p.id)).toContain(user.id);
+
+    // And they are OUT of the directory's department, which is what an override
+    // means — listing them under both would make the filter a lie.
+    const inDirectory = await controller().list(undefined, undefined, '200', 'all', directory.id);
+    expect(inDirectory.items.map((p) => p.id)).not.toContain(user.id);
+  });
+
+  it('finds the people the directory places nowhere', async () => {
+    const user = await makeUser();
+    const withDept = await makeUser();
+    await prisma.user.update({
+      where: { id: withDept.id },
+      data: { departmentId: (await makeDepartment()).id },
+    });
+
+    const page = await controller().list(undefined, undefined, '200', 'all', 'none');
+    const ids = page.items.map((p) => p.id);
+    expect(ids).toContain(user.id);
+    expect(ids).not.toContain(withDept.id);
   });
 });

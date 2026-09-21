@@ -27,6 +27,7 @@ import type {
   EmojiBurstDto,
   Role,
   PersonnelRow,
+  PersonnelQuery,
   RoleMappingDto,
   RoleOverrideDto,
   UnmappedDepartmentDto,
@@ -435,11 +436,15 @@ export const httpClient: KudoraApi = {
 
   /* ── Personnel (HR + super admin) ────────────────────────────────────── */
 
-  listPersonnel: (params: { q?: string; cursor?: string }) =>
+  listPersonnel: (params: PersonnelQuery) =>
     request<Page<PersonnelRow>>(
       `/admin/personnel${qs({
         ...(params.q === undefined || params.q === '' ? {} : { q: params.q }),
         ...(params.cursor === undefined ? {} : { cursor: params.cursor }),
+        ...(params.status === undefined ? {} : { status: params.status }),
+        ...(params.department === undefined || params.department === ''
+          ? {}
+          : { department: params.department }),
       })}`,
     ),
 

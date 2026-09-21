@@ -58,6 +58,7 @@ import type {
   RewardDto,
   Role,
   PersonnelRow,
+  PersonnelQuery,
   DepartmentRef,
   RoleMappingDto,
   RoleOverrideDto,
@@ -2383,14 +2384,31 @@ export const mockClient: KudoraApi = {
    * change, only the overrides beside them. Demoing "HR corrects a department
    * and the nightly sync does not undo it" is the whole point of the screen.
    */
-  listPersonnel: ({ q }: { q?: string; cursor?: string }) => {
+  listPersonnel: ({ q, status, department }: PersonnelQuery) => {
     const term = (q ?? '').trim().toLowerCase();
-    const items = mockPersonnel.filter(
-      (p) =>
+    const items = mockPersonnel.filter((p) => {
+      const matchesTerm =
         term === '' ||
         p.displayName.toLowerCase().includes(term) ||
-        p.samAccountName.toLowerCase().includes(term),
-    );
+        p.samAccountName.toLowerCase().includes(term);
+
+      // Mirrors the server: active is the default, and suspended is not active.
+      const matchesStatus =
+        status === 'all'
+          ? true
+          : status === 'inactive'
+            ? !p.isActive || p.suspendedAt !== null
+            : p.isActive && p.suspendedAt === null;
+
+      const matchesDepartment =
+        department === undefined || department === ''
+          ? true
+          : department === 'none'
+            ? p.department === null
+            : p.department?.id === department;
+
+      return matchesTerm && matchesStatus && matchesDepartment;
+    });
     return delay({ items, nextCursor: null });
   },
 

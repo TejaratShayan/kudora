@@ -6,6 +6,7 @@ import { Bidi, BidiBlock } from '@/components/primitives/Bidi';
 import { Button } from '@/components/primitives/Button';
 import { DateField } from '@/components/primitives/DateField';
 import { EmptyState } from '@/components/primitives/EmptyState';
+import { NavIcon } from '@/components/shell/NavIcon';
 import { PageHeader } from '@/components/primitives/PageHeader';
 import { Field, TextInput } from '@/components/primitives/form';
 import { cn } from '@/lib/cn';
@@ -15,7 +16,7 @@ import { useCorrectPerson, useDepartments, usePersonnel, useTeams } from '@/data
 import { useDebounced } from '@/lib/hooks';
 import { useLocale } from '@/stores/ui';
 import { useSessionStore } from '@/stores/session';
-import type { PersonnelRow, Role } from '@/data/types';
+import type { PersonnelQuery, PersonnelRow, Role } from '@/data/types';
 
 /**
  * Everyone the directory has given us, and the four things HR may correct.
@@ -45,11 +46,20 @@ const ADMIN_GRANTABLE: readonly Role[] = ['TEAM_LEAD', 'CAFE_OPERATOR', 'HR_ADMI
 
 export default function PersonnelPage() {
   const { t } = useTranslation();
+  const locale = useLocale();
   const [query, setQuery] = useState('');
   // 300ms: long enough that a typed name is one request, short enough that the
   // list does not feel detached from the keyboard.
   const debounced = useDebounced(query, 300);
-  const personnel = usePersonnel(debounced);
+  /**
+   * ACTIVE by default, matching the server. The list used to mix leavers in with
+   * everybody else and had no way to say otherwise, so correcting a colleague's
+   * record meant scrolling past people who had left.
+   */
+  const [status, setStatus] = useState<NonNullable<PersonnelQuery['status']>>('active');
+  const [department, setDepartment] = useState('');
+  const personnel = usePersonnel({ q: debounced, status, department });
+  const departments = useDepartments();
   const [editing, setEditing] = useState<string | null>(null);
 
   const session = useSessionStore((s) => s.session);
@@ -62,9 +72,45 @@ export default function PersonnelPage() {
     <div className="page-shell screen-enter max-w-[980px]">
       <PageHeader title={t('personnel.title')} subtitle={t('personnel.subtitle')} />
 
-      <div className="mt-5 max-w-[380px]">
-        <Field label={t('personnel.search')}>
+      <div className="mt-5 flex flex-wrap items-end gap-3">
+        <Field label={t('personnel.search')} className="min-w-[240px] flex-1">
           <TextInput value={query} onChange={setQuery} placeholder={t('personnel.searchHint')} />
+        </Field>
+
+        <Field label={t('personnel.status')} className="w-[160px]">
+          <select
+            className="field w-full px-2 py-2.5"
+            value={status}
+            onChange={(event) =>
+              setStatus(event.target.value as NonNullable<PersonnelQuery['status']>)
+            }
+          >
+            <option value="active">{t('personnel.statusActive')}</option>
+            <option value="inactive">{t('personnel.statusInactive')}</option>
+            <option value="all">{t('personnel.statusAll')}</option>
+          </select>
+        </Field>
+
+        <Field label={t('personnel.department')} className="w-[200px]">
+          <select
+            className="field w-full px-2 py-2.5"
+            value={department}
+            onChange={(event) => setDepartment(event.target.value)}
+          >
+            <option value="">{t('personnel.departmentAny')}</option>
+            {(departments.data ?? []).map((entry) => (
+              <option key={entry.id} value={entry.id}>
+                {entry.name[locale] ?? entry.slug}
+              </option>
+            ))}
+            {/*
+              Its own option, because "no department" is the answer for anybody
+              AD places nowhere — 42% of this directory at last count — and they
+              are exactly the people an administrator is looking for when they
+              come here to fix one.
+            */}
+            <option value="none">{t('personnel.departmentNone2')}</option>
+          </select>
         </Field>
       </div>
 
@@ -181,9 +227,29 @@ function PersonRow({
           </div>
         </dl>
 
-        <Button variant="ghost" onClick={onToggle} aria-expanded={open}>
-          {open ? t('common.close') : t('personnel.correct')}
-        </Button>
+        {/*
+          A drawn × while open, not the word "close".
+          
+          The form has unsaved fields in it, and the way out of an edit should
+          look like abandoning it rather than like another action of the same
+          weight as "Correct". The label is on aria-label so a screen reader gets
+          the whole sentence instead of a glyph.
+        */}
+        {open ? (
+          <button
+            type="button"
+            aria-label={t('personnel.cancel')}
+            aria-expanded
+            onClick={onToggle}
+            className="pressable grid size-9 shrink-0 place-items-center rounded-control border border-line-input text-muted hover:border-danger hover:text-danger"
+          >
+            <NavIcon name="close" size={14} />
+          </button>
+        ) : (
+          <Button variant="ghost" onClick={onToggle} aria-expanded={false}>
+            {t('personnel.correct')}
+          </Button>
+        )}
       </div>
 
       {open && (

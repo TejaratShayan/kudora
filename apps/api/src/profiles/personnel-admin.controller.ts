@@ -97,13 +97,56 @@ export class PersonnelAdminController {
     @Query('q') q?: string,
     @Query('cursor') cursor?: string,
     @Query('limit') limit?: string,
+    /**
+     * `active` by default, which is a change: this route used to return leavers
+     * mixed in with everybody else and the screen had no way to say otherwise.
+     *
+     * The default is the common case — correcting somebody's record almost
+     * always means correcting somebody who works here — and `all` is one click
+     * away because the original reason for including leavers is real: an
+     * administrator fixing a departed colleague's joining date has to be able to
+     * find them.
+     */
+    @Query('status') status?: string,
+    /** A department id, or `none` for the people the directory places nowhere. */
+    @Query('department') department?: string,
   ) {
     const take = Math.min(Math.max(Number(limit) || 50, 1), 200);
     const term = q?.trim() ?? '';
 
+    const byStatus =
+      status === 'all'
+        ? {}
+        : status === 'inactive'
+          ? { OR: [{ isActive: false }, { suspendedAt: { not: null } }] }
+          // Suspended is not active, whatever the column says: `isActive` is
+          // what the directory sync writes and `suspendedAt` is a local
+          // decision, and effective access is both.
+          : { isActive: true, suspendedAt: null };
+
+    const byDepartment =
+      department === undefined || department === ''
+        ? {}
+        : department === 'none'
+          ? { departmentId: null, departmentIdOverride: null }
+          : /*
+             * The CORRECTION counts, and counts first. Somebody HR moved to
+             * Finance belongs in the Finance filter, not in the one AD's stale
+             * value implies — and a correction pointing elsewhere takes them OUT
+             * of their directory department, which is what an override means.
+             */
+            {
+              OR: [
+                { departmentIdOverride: department },
+                { departmentIdOverride: null, departmentId: department },
+              ],
+            };
+
     const items = await this.prisma.db.user.findMany({
       where: {
         isServiceAccount: false,
+        ...byStatus,
+        ...byDepartment,
         ...(term.length === 0
           ? {}
           : {

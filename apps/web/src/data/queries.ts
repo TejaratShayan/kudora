@@ -14,6 +14,7 @@ import type {
   FeedQuery,
   MeBundle,
   Role,
+  PersonnelQuery,
   Page,
   RecognitionDto,
   AdjustStockInput,
@@ -67,7 +68,7 @@ export const qk = {
   surveys: ['surveys'] as const,
   departments: ['departments'] as const,
   moderation: ['moderation'] as const,
-  personnel: (q: string) => ['personnel', q] as const,
+  personnel: (key: string) => ['personnel', key] as const,
   personnelAll: ['personnel'] as const,
   teams: ['personnel', 'teams'] as const,
   people: (q: string, department: string) => ['people', q, department] as const,
@@ -1112,10 +1113,14 @@ export function useEntityAudit(entityType: string, entityId: string, enabled = t
  * The staff list. Debounced by the caller, not here — a query key that changes
  * on every keystroke is a request on every keystroke.
  */
-export function usePersonnel(q: string) {
+export function usePersonnel(params: PersonnelQuery) {
   return useQuery({
-    queryKey: qk.personnel(q),
-    queryFn: () => api.listPersonnel({ q }),
+    // Every filter is part of the key, or switching one would show the previous
+    // one's rows until the refetch landed.
+    queryKey: qk.personnel(
+      `${params.q ?? ''}|${params.status ?? ''}|${params.department ?? ''}`,
+    ),
+    queryFn: () => api.listPersonnel(params),
     ...ADMIN_QUERY_OPTIONS,
     // The previous page stays on screen while a new search resolves, so typing
     // does not blank the table under the cursor.

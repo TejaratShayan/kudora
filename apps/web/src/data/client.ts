@@ -33,6 +33,7 @@ import type {
   LoginInput,
   MeBundle,
   PersonnelRow,
+  PersonnelQuery,
   MyRedemptionDto,
   NotificationDto,
   Page,
@@ -145,7 +146,7 @@ export interface KudoraApi {
    * a button that always 403s.
    */
   /* ── Personnel (HR + super admin) ────────────────────────────────────── */
-  listPersonnel(params: { q?: string; cursor?: string }): Promise<Page<PersonnelRow>>;
+  listPersonnel(params: PersonnelQuery): Promise<Page<PersonnelRow>>;
   setPersonDepartment(id: string, departmentId: string | null): Promise<PersonnelRow>;
   setPersonTeam(id: string, team: string | null): Promise<PersonnelRow>;
   listTeams(): Promise<string[]>;
