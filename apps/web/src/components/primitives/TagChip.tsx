@@ -10,6 +10,12 @@ interface TagChipProps {
   onToggle?: (tag: TagDto) => void;
   /** Show the multiplier when it is not ×1 — it changes what the send is worth. */
   showMultiplier?: boolean;
+  /**
+   * Out of reach because the picker is full. NOT the same as absent: the chip
+   * stays where it was, so the row does not reflow under the pointer and the
+   * person can see what they would have to drop to take it.
+   */
+  disabled?: boolean;
   className?: string;
 }
 
@@ -29,6 +35,7 @@ export function TagChip({
   selected = false,
   onToggle,
   showMultiplier = false,
+  disabled = false,
   className,
 }: TagChipProps) {
   const locale = useLocale();
@@ -40,6 +47,9 @@ export function TagChip({
     'inline-flex items-center gap-1.5 rounded-pill px-3 py-1 text-xs font-semibold',
     onToggle && 'pressable cursor-pointer border',
     onToggle && (selected ? 'border-transparent' : 'border-line-input'),
+    // Dimmed and not clickable, but still legible: somebody at the cap needs to
+    // read what they are choosing between.
+    disabled && 'cursor-not-allowed opacity-40',
     className,
   );
 
@@ -82,6 +92,7 @@ export function TagChip({
       type="button"
       role="switch"
       aria-checked={selected}
+      disabled={disabled}
       onClick={() => onToggle(tag)}
       className={classes}
       style={style}

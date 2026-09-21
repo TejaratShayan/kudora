@@ -137,6 +137,8 @@ export const en = {
     step1: 'Who',
     step2: 'How much',
     hintNoTagsExist: 'Nothing can be sent until an administrator adds a label.',
+    tagCap_one: 'One label at a time. Remove it to choose a different one.',
+    tagCap_other: '{{count, number}} labels at most. Remove one to choose another.',
     noTags: 'No labels have been set up yet, and a recognition needs at least one. An administrator adds them under Labels.',
     step3: 'What for',
     step4: 'Why',

@@ -20,7 +20,7 @@ import {
   useTags,
   useUserSearch,
 } from '@/data/queries';
-import { findForbidden } from '@kudora/shared';
+import { RECOGNITION_RULES, findForbidden } from '@kudora/shared';
 import type { TagDto, UserSummary } from '@/data/types';
 
 /** The amounts offered, before the admin's per-recognition maximum filters them. */
@@ -79,6 +79,13 @@ export default function GivePage() {
   const search = useUserSearch(query, query.trim().length >= 2);
 
   const maxAmount = me.data?.settings.maxAmount ?? 100;
+  /*
+   * The admin's setting, with the shared constant as the fallback for a bundle
+   * that has not arrived yet. The SERVER enforces it either way — `tagIds` is
+   * `.max(limits.maxTags)` in the send schema — so this is the form agreeing
+   * with the rule rather than being the rule.
+   */
+  const maxTags = me.data?.settings.maxTags ?? RECOGNITION_RULES.maxTags;
   const offered = AMOUNTS.filter((value) => value <= maxAmount);
 
   /**
@@ -393,6 +400,17 @@ export default function GivePage() {
             <p className="max-w-[58ch] text-sm text-warn">{t('give.noTags')}</p>
           )}
 
+          {/*
+            Said only at the cap. A limit announced before it is reached is a
+            rule to remember; announced when it bites, it explains why the row
+            just stopped responding.
+          */}
+          {picked.length >= maxTags && (
+            <p className="mb-2 text-sm text-muted-2">
+              {t('give.tagCap', { count: maxTags })}
+            </p>
+          )}
+
           <div className="flex flex-wrap gap-2">
             {activeTags.map((tag) => (
               <TagChip
@@ -400,6 +418,20 @@ export default function GivePage() {
                 tag={tag}
                 showMultiplier
                 selected={picked.some((p) => p.id === tag.id)}
+                /*
+                 * At the cap, the unchosen chips go out of reach rather than
+                 * failing on send. `maxTags` is an admin setting, so the limit
+                 * is whatever the Settings screen says today — reading it from
+                 * the bundle is what keeps this honest when somebody changes it
+                 * from three to four.
+                 *
+                 * Disabled, not hidden: the row keeps its shape, nothing
+                 * reflows under the pointer, and somebody at the cap can see
+                 * what they would have to give up to take a different label.
+                 */
+                disabled={
+                  picked.length >= maxTags && !picked.some((p) => p.id === tag.id)
+                }
                 onToggle={(chosen) =>
                   setPicked((current) =>
                     current.some((p) => p.id === chosen.id)
