@@ -1110,6 +1110,13 @@ export interface PersonnelRow {
   id: string;
   samAccountName: string;
   displayName: string;
+  /** `ts-EmployeeID` — the payroll number HR quotes. */
+  employeeId: string | null;
+  /**
+   * `ts-EmploymentStatus` — Active, Inactive or Medical Leave, as the DIRECTORY
+   * says. Not what decides access: `isActive` does, and the two can disagree.
+   */
+  employmentStatus: string | null;
   email: string | null;
   title: string | null;
   avatarUrl: string | null;

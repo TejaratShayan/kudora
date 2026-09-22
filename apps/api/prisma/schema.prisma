@@ -301,7 +301,24 @@ model User {
   suspendedReason String?   @db.VarChar(500)
 
   /// Directory value. Sync writes THIS column only.
+  ///
+  /// Sourced from `ts-EmploymentStartDate` — the day somebody STARTED. It used
+  /// to come from `whenCreated`, the day IT made the account, which is a
+  /// different and usually later date; anniversaries and the prorated first
+  /// allowance were being computed from a provisioning record.
   joinedAt             DateTime   @db.Timestamptz(3)
+  /// `ts-EmployeeID`, the payroll number. Not an identity for anything in here —
+  /// `ldapUid` remains the join key — but the number HR quotes when they ask
+  /// about somebody, so a personnel screen that cannot show it cannot answer.
+  employeeId           String?    @db.VarChar(32)
+  /// `ts-EmploymentStatus`: Active, Inactive or Medical Leave on this directory.
+  ///
+  /// RECORDED AND NOT ACTED ON, deliberately. `isActive` comes from
+  /// `userAccountControl`, and 15 people carry Inactive here while their account
+  /// is enabled — wiring these together would deactivate all of them on the next
+  /// sync, and "Medical Leave" is somebody who is still staff. Making that a
+  /// rule is a decision about pay, not a mapping.
+  employmentStatus     String?    @db.VarChar(64)
   /// Directory value. Often missing or wrong — 42% of the live directory has no
   /// department, and dates are worse. Sync writes THIS column only.
   birthday             DateTime?  @db.Date

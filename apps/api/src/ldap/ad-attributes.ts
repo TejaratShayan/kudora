@@ -129,6 +129,28 @@ export const USER_ATTRIBUTES = [
   'userAccountControl',
   'whenCreated',
   'preferredLanguage',
+  /*
+   * ── The directory's own HR fields ──────────────────────────────────────────
+   *
+   * Custom schema extensions on this forest, plain strings, single-valued, and
+   * dates already in ISO `YYYY-MM-DD` — no generalizedTime parsing.
+   *
+   * The first two are the reason the override columns existed. Kudora had NO
+   * birthday source at all, and inferred a joining date from `whenCreated` —
+   * which is when the AD account was made, not when the person started. So
+   * anniversaries and prorated first allowances were computed from an
+   * IT provisioning date, and the only remedy was an administrator typing the
+   * real one in by hand.
+   *
+   * Two more the directory carries are deliberately NOT requested:
+   * `ts-NationalCode` and `ts-Gender`. Nothing in this product needs either, and
+   * a national identity number is the kind of data whose safest handling is not
+   * to hold it. Asking for an attribute is how it ends up in a log line.
+   */
+  'ts-BirthDate',
+  'ts-EmploymentStartDate',
+  'ts-EmployeeID',
+  'ts-EmploymentStatus',
 ] as const;
 
 /** Attributes that must come back as raw bytes rather than a decoded string. */

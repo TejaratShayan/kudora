@@ -2468,6 +2468,8 @@ const mockPersonnel: PersonnelRow[] = fx.users.slice(0, 24).map((person, index) 
     id: person.id,
     samAccountName: person.samAccountName,
     displayName: person.displayName,
+    employeeId: `2${String(1000 + index)}`,
+    employmentStatus: index % 7 === 0 ? 'Inactive' : 'Active',
     email: `${person.samAccountName}@example.invalid`,
     title: person.title,
     avatarUrl: person.avatarUrl,

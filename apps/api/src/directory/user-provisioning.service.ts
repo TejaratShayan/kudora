@@ -41,6 +41,23 @@ export interface ProvisionResult {
   readonly proratedGrant: number | null;
 }
 
+/**
+ * `YYYY-MM-DD` from the directory to a Date at midday UTC.
+ *
+ * Midday, not midnight, for the same reason the date-correction endpoint uses
+ * it: no timezone can shift a date-only value onto the previous day. A birthday
+ * that lands on the 1st in Tehran and the 30th in UTC is a celebration on the
+ * wrong day, once a year, for somebody.
+ *
+ * Anything that is not a clean calendar day is treated as absent rather than
+ * guessed at — a directory field filled in by hand can contain anything.
+ */
+function asDay(value: string | null): Date | null {
+  if (value === null || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
+  const parsed = new Date(`${value}T12:00:00.000Z`);
+  return Number.isNaN(parsed.getTime()) ? null : parsed;
+}
+
 @Injectable()
 export class UserProvisioningService {
   private readonly logger = new Logger(UserProvisioningService.name);
@@ -68,6 +85,18 @@ export class UserProvisioningService {
 
     const common = {
       ldapUid: directoryUser.objectGuid,
+      /*
+       * The directory's own HR fields. All three are written on every sync, so a
+       * correction made in AD reaches Kudora the same night.
+       *
+       * `birthday` had NO directory source before this — the column existed and
+       * only ever held what an administrator typed. `employmentStatus` is
+       * recorded and not acted on; see the schema comment for why connecting it
+       * to `isActive` is a decision about pay rather than a mapping.
+       */
+      birthday: asDay(directoryUser.birthDate),
+      employeeId: directoryUser.employeeId,
+      employmentStatus: directoryUser.employmentStatus,
       samAccountName: directoryUser.samAccountName,
       userPrincipalName: directoryUser.userPrincipalName,
       distinguishedName: directoryUser.distinguishedName,
@@ -95,10 +124,28 @@ export class UserProvisioningService {
 
     if (existing !== null) {
       const reactivated = !existing.isActive;
+      const startDate = asDay(directoryUser.employmentStartDate);
       await this.prisma.db.user.update({
         where: { id: existing.id },
         data: {
           ...common,
+          /*
+           * The joining date is REFRESHED, not just set at creation.
+           *
+           * Everybody already in the table has a `joinedAt` inferred from
+           * `whenCreated`, because that is all there was to read. Writing it only
+           * on create would leave all of them on the provisioning date forever
+           * and make the correct source apply to new joiners alone.
+           *
+           * Only when the directory actually supplies one. An entry with no
+           * `ts-EmploymentStartDate` must not overwrite a good stored date with
+           * today's — the create path's fallback to `now` is right for somebody
+           * with no history and catastrophic for somebody with five years of it.
+           *
+           * `joinedAtOverride` is untouched either way, so an administrator's
+           * correction still wins over whatever this writes.
+           */
+          ...(startDate === null ? {} : { joinedAt: startDate }),
           // A directory entry we can see is, by definition, not a leaver.
           isActive: true,
         },
@@ -118,10 +165,19 @@ export class UserProvisioningService {
       };
     }
 
-    // `whenCreated` is the AD account creation date, which is the closest thing the
-    // directory has to a start date. Falling back to "now" for an entry without one
-    // makes them a joiner today, which is the conservative reading.
-    const joinedAt = directoryUser.createdAt ?? new Date();
+    /*
+     * THE REAL START DATE, with the old guess behind it.
+     *
+     * `ts-EmploymentStartDate` is what HR recorded. `whenCreated` is when IT made
+     * the account — a different and usually later day — and it was standing in
+     * for this because nothing better was being read. Anniversaries and the
+     * prorated first allowance were computed from a provisioning record, which
+     * is why the personnel screen needed somebody to type the true one in.
+     *
+     * The fallback chain still ends at "now": an entry with neither is a joiner
+     * today, which is the conservative reading and pays the smallest grant.
+     */
+    const joinedAt = asDay(directoryUser.employmentStartDate) ?? directoryUser.createdAt ?? new Date();
 
     const created = await this.prisma.db.user.create({
       data: {

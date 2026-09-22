@@ -42,6 +42,25 @@ export interface DirectoryUser {
    * membership read must not be used to REVOKE anything.
    */
   readonly memberOfComplete: boolean;
+  /**
+   * `ts-BirthDate`, the directory's own. A calendar day, `YYYY-MM-DD`, or null
+   * where HR has not filled it in — 20 of 87 at last count.
+   */
+  readonly birthDate: string | null;
+  /**
+   * `ts-EmploymentStartDate`. The day somebody STARTED, which is not the day
+   * their account was created — `whenCreated` was standing in for this and is
+   * wrong by however long IT took.
+   */
+  readonly employmentStartDate: string | null;
+  /** `ts-EmployeeID`. The payroll number, useful for reconciling with HR. */
+  readonly employeeId: string | null;
+  /**
+   * `ts-EmploymentStatus`: Active, Inactive, or Medical Leave on this directory.
+   * Recorded, and deliberately NOT wired to account deactivation — see the note
+   * in user-provisioning.
+   */
+  readonly employmentStatus: string | null;
   readonly userAccountControl: number | null;
   readonly isDisabled: boolean;
   /** `whenCreated`. Drives the prorated joiner allowance. */

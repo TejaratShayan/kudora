@@ -56,6 +56,8 @@ const PERSON_SELECT = {
   id: true,
   samAccountName: true,
   displayName: true,
+  employeeId: true,
+  employmentStatus: true,
   email: true,
   title: true,
   avatarUrl: true,
@@ -360,6 +362,8 @@ function shape(row: {
   id: string;
   samAccountName: string;
   displayName: string;
+  employeeId: string | null;
+  employmentStatus: string | null;
   email: string | null;
   title: string | null;
   avatarUrl: string | null;
@@ -384,6 +388,13 @@ function shape(row: {
     id: row.id,
     samAccountName: row.samAccountName,
     displayName: row.displayName,
+    /*
+     * From the directory's own HR fields. `employmentStatus` is what AD says and
+     * NOT what decides access here — `isActive` does — so the screen shows both
+     * and lets an administrator see when they disagree.
+     */
+    employeeId: row.employeeId,
+    employmentStatus: row.employmentStatus,
     email: row.email,
     title: row.title,
     avatarUrl: row.avatarUrl,

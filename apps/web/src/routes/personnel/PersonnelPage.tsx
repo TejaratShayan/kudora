@@ -167,6 +167,12 @@ function PersonRow({
           </BidiBlock>
           <p className="truncate text-sm text-muted-2">
             <bdi>{person.samAccountName}</bdi>
+            {person.employeeId !== null && (
+              <>
+                {' · '}
+                <bdi className={mono}>{person.employeeId}</bdi>
+              </>
+            )}
             {person.title !== null && <> · <Bidi>{person.title}</Bidi></>}
           </p>
         </div>
@@ -202,6 +208,19 @@ function PersonRow({
               </Pill>
             ))}
           {!person.isActive && <Pill tone="danger">{t('personnel.inactive')}</Pill>}
+          {/*
+            What the DIRECTORY says about employment, which is not what decides
+            access here. Shown only when it disagrees with the account — an
+            enabled account marked Inactive in AD is the interesting case, and
+            fifteen people are in it. Agreement needs no pill.
+          */}
+          {person.employmentStatus !== null &&
+            person.employmentStatus !== 'Active' &&
+            person.isActive && (
+              <Pill tone="warn">
+                <Bidi>{person.employmentStatus}</Bidi>
+              </Pill>
+            )}
         </div>
 
         {/*
