@@ -21,6 +21,7 @@ import { timelineFor } from '../recognitions/recognition-visibility.js';
 import { effectiveDate, yearsOfServiceOn } from '@kudora/shared';
 import { AppConfigService } from '../config/config.service.js';
 import type { Viewer } from '../recognitions/recognition-visibility.js';
+import { seasonWindow } from '../recognitions/season-window.js';
 
 @Injectable()
 export class ProfilesService {
@@ -67,17 +68,33 @@ export class ProfilesService {
 
     const isSelf = viewer.userId === user.id;
 
+    /*
+     * THE SEASON these two figures are labelled with.
+     *
+     * The card under them reads "Received this season" / "Given this season" and
+     * the queries had no date bound at all, so both were all-time. Shared with
+     * the leaderboard rather than written again here: a person's profile number
+     * and their row on the board are the two figures somebody naturally compares,
+     * and they have to be measured the same way to survive that comparison.
+     */
+    const season = await seasonWindow(this.prisma);
+
     const [received, given, badges, streak, timeline, tagRows] = await Promise.all([
       // Totals count EVERYTHING, private included. A private thank-you is still
       // money and still appreciation; excluding it would make this page disagree
-      // with the wallet it describes.
+      // with the wallet it describes — and with the leaderboard, which counts
+      // private recognitions for the same reason.
       this.prisma.db.recognition.aggregate({
-        where: { receiverId: user.id, deletedAt: null },
+        where: { receiverId: user.id, deletedAt: null, ...season },
+        // Received counts the multiplier's top-up; GIVEN does not. The receiver
+        // was appreciated to the full credited value, and the company pool paid
+        // the difference — crediting the sender with it would rank them for
+        // generosity they did not fund. Same split as the leaderboard.
         _sum: { amount: true, bonusAmount: true },
         _count: true,
       }),
       this.prisma.db.recognition.aggregate({
-        where: { senderId: user.id, deletedAt: null },
+        where: { senderId: user.id, deletedAt: null, ...season },
         _sum: { amount: true },
         _count: true,
       }),
@@ -100,7 +117,9 @@ export class ProfilesService {
       }),
       this.prisma.db.recognitionTag.groupBy({
         by: ['tagId'],
-        where: { recognition: { receiverId: user.id, deletedAt: null } },
+        // Bounded too: "recognised for" describes the same season the figures
+        // above do, or the bars would be a lifetime shape beside seasonal totals.
+        where: { recognition: { receiverId: user.id, deletedAt: null, ...season } },
         _count: { tagId: true },
       }),
     ]);

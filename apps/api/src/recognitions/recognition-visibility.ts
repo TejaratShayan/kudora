@@ -51,6 +51,18 @@ export function visibleToViewer(viewer: Viewer): Prisma.RecognitionWhereInput {
  * your shoulder at a shared screen — and, more practically, the same query is reused
  * to build TV mode.
  */
+/**
+ * NOTHING CALLS THIS as of 2026-09-22, and the note matters more than the code.
+ *
+ * It was the wall's filter until a private recognition started appearing for the
+ * two people in it. Kept because it is the strict reading of "public" and a
+ * genuinely public surface — a TV mode, an export, anything shown on a screen in
+ * a corridor — should compose with it rather than reinvent it.
+ *
+ * Do NOT reach for it as "the safe default" on a feed: the wall uses
+ * `wallVisibleTo` and deliberately shows more. An unused export that looks like
+ * the default is a trap, so this is the sign on it.
+ */
 export function publicOnly(): Prisma.RecognitionWhereInput {
   return { deletedAt: null, visibility: 'PUBLIC' };
 }

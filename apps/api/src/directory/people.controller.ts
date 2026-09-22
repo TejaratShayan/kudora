@@ -21,6 +21,7 @@ import { CurrentUser } from '../auth/auth.decorators.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { Prisma } from '../generated/prisma/client.js';
 import type { Principal } from '../auth/principal.service.js';
+import { seasonWindow } from '../recognitions/season-window.js';
 
 /**
  * The public shape of a person. Deliberately narrow: a display name, a face, a
@@ -206,21 +207,9 @@ export class PeopleController {
 
     const ids = users.map((u) => u.id);
 
-    /*
-     * THE SEASON, which this query claimed and never applied.
-     *
-     * The heading says "this season" and the `where` had no date bound at all,
-     * so the board has been every recognition ever sent since the first day —
-     * a ranking that can only ossify, since nothing ever leaves it.
-     *
-     * No active season means no bound rather than a guess: a deployment that has
-     * not created one yet gets the all-time board it already had, and says so
-     * nowhere new.
-     */
-    const season = await this.prisma.db.season.findFirst({
-      where: { isActive: true },
-      select: { startsAt: true, endsAt: true },
-    });
+    // The same window the profile measures its "this season" figures over — see
+    // seasonWindow, which exists so the two cannot drift apart again.
+    const season = await seasonWindow(this.prisma);
 
     // One pass over the season's recognitions rather than a query per person.
     const recognitions = await this.prisma.db.recognition.findMany({
@@ -246,9 +235,7 @@ export class PeopleController {
          * This is also what makes the figure comparable to the wallet again,
          * which is where the question started.
          */
-        ...(season === null
-          ? {}
-          : { createdAt: { gte: season.startsAt, lt: season.endsAt } }),
+        ...season,
       },
       select: {
         senderId: true,

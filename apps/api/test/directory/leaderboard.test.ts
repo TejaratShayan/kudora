@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
 import { PeopleController } from '../../src/directory/people.controller.js';
+import { ProfilesService } from '../../src/profiles/profiles.service.js';
+import type { AppConfigService } from '../../src/config/config.service.js';
 import { makeUser, prisma } from '../setup/db.js';
 import type { PrismaService } from '../../src/prisma/prisma.service.js';
 
@@ -136,5 +138,86 @@ describe('most appreciated', () => {
     // and counting one direction and not the other would make the two boards
     // disagree about the same transaction.
     expect((await rowFor(sender.id))?.given).toBe(75);
+  });
+});
+
+/**
+ * The profile and the leaderboard measure the same thing the same way.
+ *
+ * They are the two numbers somebody naturally compares — "my profile says 730,
+ * the board says 620" is how this whole thread started — so a difference between
+ * them has to come from what they are FOR, not from how they were written.
+ */
+describe('the profile agrees with the board', () => {
+  it('counts the multiplier and private recognitions on both', async () => {
+    const sender = await makeUser();
+    const receiver = await makeUser();
+
+    await thank({ sender: sender.id, receiver: receiver.id, amount: 100, bonusAmount: 25 });
+    await thank({ sender: sender.id, receiver: receiver.id, amount: 40, visibility: 'PRIVATE' });
+
+    const profiles = new ProfilesService(
+      { db: prisma } as unknown as PrismaService,
+      { company: { timezone: 'Asia/Tehran' } } as unknown as AppConfigService,
+    );
+    const profile = await profiles.profileOf(receiver.id, { userId: receiver.id, isAdmin: false });
+    const row = await rowFor(receiver.id);
+
+    expect(profile.earned).toBe(165);
+    expect(row?.earned).toBe(165);
+  });
+
+  it('and neither credits the sender with the pool-funded top-up', async () => {
+    const sender = await makeUser();
+    const receiver = await makeUser();
+    await thank({ sender: sender.id, receiver: receiver.id, amount: 100, bonusAmount: 25 });
+
+    const profiles = new ProfilesService(
+      { db: prisma } as unknown as PrismaService,
+      { company: { timezone: 'Asia/Tehran' } } as unknown as AppConfigService,
+    );
+    const profile = await profiles.profileOf(sender.id, { userId: sender.id, isAdmin: false });
+
+    expect(profile.given).toBe(100);
+    expect((await rowFor(sender.id))?.given).toBe(100);
+  });
+});
+
+/**
+ * The season bound is shared, so it has to hold on BOTH surfaces or the two
+ * numbers somebody compares start disagreeing again.
+ */
+describe('the season bound applies to the profile too', () => {
+  it('leaves an older recognition out of both figures', async () => {
+    const sender = await makeUser();
+    const receiver = await makeUser();
+    const now = new Date();
+    await prisma.season.create({
+      data: {
+        name: `S-${process.pid}-${++counter}`,
+        startsAt: new Date(now.getTime() - 24 * 3600_000),
+        endsAt: new Date(now.getTime() + 24 * 3600_000),
+        isActive: true,
+      },
+    });
+
+    await thank({ sender: sender.id, receiver: receiver.id, amount: 60 });
+    await thank({
+      sender: sender.id,
+      receiver: receiver.id,
+      amount: 999,
+      createdAt: new Date(now.getTime() - 90 * 24 * 3600_000),
+    });
+
+    const profiles = new ProfilesService(
+      { db: prisma } as unknown as PrismaService,
+      { company: { timezone: 'Asia/Tehran' } } as unknown as AppConfigService,
+    );
+    const profile = await profiles.profileOf(receiver.id, { userId: receiver.id, isAdmin: false });
+
+    expect(profile.earned).toBe(60);
+    expect((await rowFor(receiver.id))?.earned).toBe(60);
+
+    await prisma.season.updateMany({ where: { isActive: true }, data: { isActive: false } });
   });
 });
