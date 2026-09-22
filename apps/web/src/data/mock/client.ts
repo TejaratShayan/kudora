@@ -1301,7 +1301,21 @@ export const mockClient: KudoraApi = {
   },
 
   getNotifications(): Promise<NotificationDto[]> {
-    return delay(notifications);
+    /*
+     * The same order the API serves: unread first, each group newest first.
+     *
+     * This returned the fixture array as declared, which is not sorted at all —
+     * so the page showed 9h ago above 7h ago and put a 20h-old item below both.
+     * The fixtures are LEFT out of order on purpose now: a mock whose data is
+     * pre-sorted proves nothing about the screen that renders it.
+     */
+    const newestFirst = (a: NotificationDto, b: NotificationDto): number =>
+      Date.parse(b.createdAt) - Date.parse(a.createdAt);
+
+    return delay([
+      ...notifications.filter((n) => n.readAt === null).sort(newestFirst),
+      ...notifications.filter((n) => n.readAt !== null).sort(newestFirst),
+    ]);
   },
 
   markNotificationsRead(): Promise<void> {

@@ -511,6 +511,11 @@ export const recognitions: RecognitionDto[] = RECOS.map((r) => {
 
 /* ── Notifications ───────────────────────────────────────────────────────── */
 
+/**
+ * DELIBERATELY NOT IN ORDER. The client sorts these — unread first, each group
+ * newest first — and a fixture already in the right order would let a broken
+ * sort look fine. Please leave 20h below 7h.
+ */
 export const notifications: NotificationDto[] = [
   {
     id: id(1, 'notf'),

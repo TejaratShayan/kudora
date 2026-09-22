@@ -13,6 +13,18 @@ import { CurrentUser } from '../auth/auth.decorators.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import type { Principal } from '../auth/principal.service.js';
 
+/** A doorbell, not an archive — older read rows age out rather than paginating. */
+const NOTIFICATION_LIMIT = 50;
+
+const NOTIFICATION_SELECT = {
+  id: true,
+  type: true,
+  payload: true,
+  groupKey: true,
+  readAt: true,
+  createdAt: true,
+} as const;
+
 @ApiTags('people')
 @Controller('notifications')
 export class NotificationsController {
@@ -24,24 +36,49 @@ export class NotificationsController {
     description: 'Capped at 50. Older read notifications age out of view rather than paginating — a notification feed is a doorbell, not an archive.',
   })
   async list(@CurrentUser() principal: Principal) {
-    return this.prisma.db.notification.findMany({
-      where: { userId: principal.user.id },
-      /**
-       * Unread first, then newest. A pure-recency sort buries the one unread
-       * item under this morning's already-read pile, which defeats the badge
-       * that brought the person here.
-       */
-      orderBy: [{ readAt: { sort: 'asc', nulls: 'first' } }, { createdAt: 'desc' }],
-      take: 50,
-      select: {
-        id: true,
-        type: true,
-        payload: true,
-        groupKey: true,
-        readAt: true,
-        createdAt: true,
-      },
+    const userId = principal.user.id;
+
+    /*
+     * ── TWO QUERIES, BECAUSE ONE `orderBy` CANNOT SAY THIS ──────────────────
+     *
+     * The order wanted is "unread first, each group newest first". That was
+     * written as `[{ readAt: { sort: 'asc', nulls: 'first' } }, { createdAt:
+     * 'desc' }]`, which gets the unread to the top and then sorts everything
+     * else BY WHEN IT WAS READ, ascending — oldest-read first. `createdAt` only
+     * ever broke ties between rows sharing an identical `readAt`.
+     *
+     * That is not a subtle drift, because reading is a bulk act: `POST
+     * /notifications/read` stamps one timestamp across everything outstanding,
+     * so each visit leaves a BATCH sharing a `readAt`. The batches then come
+     * back oldest-first while the rows inside each are newest-first, and the
+     * list reads as though it had not been sorted at all — last week's above
+     * this morning's, with today's on the bottom.
+     *
+     * Prisma cannot express `ORDER BY (readAt IS NULL) DESC, createdAt DESC`,
+     * because ordering on a nullable column always orders on its VALUE as well
+     * as its null-ness. Two queries say it exactly, and a `take` on each is the
+     * honest way to cap: sorting in memory would have to fetch everything first
+     * to know which 50 it was keeping.
+     *
+     * Both are served by `@@index([userId, readAt, createdAt(sort: Desc)])`.
+     */
+    const unread = await this.prisma.db.notification.findMany({
+      where: { userId, readAt: null },
+      orderBy: { createdAt: 'desc' },
+      take: NOTIFICATION_LIMIT,
+      select: NOTIFICATION_SELECT,
     });
+
+    if (unread.length >= NOTIFICATION_LIMIT) return unread;
+
+    const read = await this.prisma.db.notification.findMany({
+      where: { userId, readAt: { not: null } },
+      orderBy: { createdAt: 'desc' },
+      take: NOTIFICATION_LIMIT - unread.length,
+      select: NOTIFICATION_SELECT,
+    });
+
+    return [...unread, ...read];
   }
 
   /**
