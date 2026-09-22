@@ -130,6 +130,16 @@ export class AppConfigService {
     return this.env.PERIOD_ROLLOVER_CRON;
   }
 
+  /** The daily birthday and anniversary run. Read by CelebrationsJob. */
+  get celebrationCron(): string {
+    return this.env.CELEBRATION_CRON;
+  }
+
+  /** The expired-voucher refund sweep. Read by VoucherSweepJob. */
+  get voucherSweepCron(): string {
+    return this.env.VOUCHER_SWEEP_CRON;
+  }
+
   /**
    * BOOTSTRAP values only. Nothing in a request path may read these — the Setting
    * table is authoritative once seeded, or the admin panel silently does nothing.

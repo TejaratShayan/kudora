@@ -1,7 +1,9 @@
 import { Module } from '@nestjs/common';
 
 import { CelebrationsController } from './celebrations.controller.js';
+import { CelebrationsJob } from './celebrations.job.js';
 import { CelebrationsService } from './celebrations.service.js';
+import { JobsModule } from '../jobs/jobs.module.js';
 
 /**
  * Company-funded celebration grants (feature 7).
@@ -11,8 +13,9 @@ import { CelebrationsService } from './celebrations.service.js';
  * double-payment bug to live.
  */
 @Module({
+  imports: [JobsModule],
   controllers: [CelebrationsController],
-  providers: [CelebrationsService],
+  providers: [CelebrationsService, CelebrationsJob],
   exports: [CelebrationsService],
 })
 export class CelebrationsModule {}

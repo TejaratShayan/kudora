@@ -199,6 +199,18 @@ export const envSchema = z.object({
 
   // ── Scheduled jobs ─────────────────────────────────────────────────────────
   PERIOD_ROLLOVER_CRON: cron.default('0 0 1 * *'),
+  /**
+   * The daily celebration run. 01:00 is after midnight in COMPANY_TIMEZONE — a
+   * birthday is a local calendar date, so the run has to fall inside the day it
+   * pays for — and an hour clear of the directory sync that corrects those dates.
+   */
+  CELEBRATION_CRON: cron.default('0 1 * * *'),
+  /**
+   * The expired-voucher sweep. Frequent by design: a café voucher lives fifteen
+   * minutes, and coins held overnight over an uncollected coffee would be a worse
+   * outcome than the sweep costing an indexed query every five minutes.
+   */
+  VOUCHER_SWEEP_CRON: cron.default('*/5 * * * *'),
   RECONCILIATION_CRON: cron.default('0 3 * * *'),
   LEADERBOARD_REBUILD_CRON: cron.default('0 4 * * *'),
   DIGEST_CRON: cron.default('0 9 * * 1'),

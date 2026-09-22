@@ -5,8 +5,10 @@ import {
   RedemptionsController,
   VouchersController,
 } from './redemptions.controller.js';
+import { JobsModule } from '../jobs/jobs.module.js';
 import { SettlementModule } from '../settlement/settlement.module.js';
 import { RedemptionsService } from './redemptions.service.js';
+import { VoucherSweepJob } from './voucher-sweep.job.js';
 import { VouchersService } from './vouchers.service.js';
 
 /**
@@ -19,9 +21,9 @@ import { VouchersService } from './vouchers.service.js';
 @Module({
   // The burn credits the supplier in the same transaction, so settlement is a
   // dependency of the counter rather than something that observes it afterwards.
-  imports: [SettlementModule],
+  imports: [SettlementModule, JobsModule],
   controllers: [RedemptionsController, RedemptionsAdminController, VouchersController],
-  providers: [RedemptionsService, VouchersService],
+  providers: [RedemptionsService, VouchersService, VoucherSweepJob],
   exports: [RedemptionsService, VouchersService],
 })
 export class RedemptionsModule {}
