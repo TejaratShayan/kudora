@@ -70,6 +70,7 @@ export const qk = {
   moderation: ['moderation'] as const,
   personnel: (key: string) => ['personnel', key] as const,
   personnelAll: ['personnel'] as const,
+  recognition: (id: string) => ['recognition', id] as const,
   teams: ['personnel', 'teams'] as const,
   people: (q: string, department: string) => ['people', q, department] as const,
   suspendedUsers: ['admin', 'suspended'] as const,
@@ -300,6 +301,22 @@ type FeedPages = InfiniteData<Page<RecognitionDto>, string | null>;
  * A reaction that waits 300ms for a server round-trip feels broken; a reaction
  * that rolls back on failure feels honest.
  */
+/**
+ * One recognition, for the page a notification opens.
+ *
+ * Not served from the feed cache: the card somebody was told about may be
+ * private, older than the first page, or on a scope they are not looking at —
+ * all three of which are exactly when a notification is the way they got here.
+ */
+export function useRecognition(id: string) {
+  return useQuery({
+    queryKey: qk.recognition(id),
+    queryFn: () => api.getRecognition(id),
+    enabled: id !== '',
+    retry: false,
+  });
+}
+
 export function useToggleReaction() {
   const qc = useQueryClient();
 

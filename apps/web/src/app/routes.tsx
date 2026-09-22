@@ -51,6 +51,7 @@ const AllowancesPage = lazy(() => import('@/routes/allowances/AllowancesPage'));
 const ModerationPage = lazy(() => import('@/routes/moderation/ModerationPage'));
 const AccessPage = lazy(() => import('@/routes/access/AccessPage'));
 const PersonnelPage = lazy(() => import('@/routes/personnel/PersonnelPage'));
+const RecognitionPage = lazy(() => import('@/routes/recognition/RecognitionPage'));
 const ChangeLogPage = lazy(() => import('@/routes/changelog/ChangeLogPage'));
 const SurveysAdminPage = lazy(() => import('@/routes/surveys/SurveysAdminPage'));
 
@@ -78,6 +79,9 @@ export const router = createBrowserRouter([
       { path: 'people/:userId', element: <ProfilePage /> },
       { path: 'celebrations', element: <CelebrationsPage /> },
       { path: 'notifications', element: <NotificationsPage /> },
+      // Where a recognition notification lands. `r/` rather than `recognitions/`
+      // because it is a permalink people paste to each other.
+      { path: 'r/:id', element: <RecognitionPage /> },
       { path: 'leaderboard', element: <LeaderboardPage /> },
       { path: 'surveys', element: <SurveysPage /> },
       { path: 'explorer', element: <ExplorerPage /> },

@@ -755,6 +755,11 @@ export const fa: Resources = {
       allowance: 'سهمیهٔ ماهانهٔ شما رسید.',
       expiring: 'سهمیهٔ شما به‌زودی منقضی می‌شود — قابل نگه‌داشتن نیست.',
       anniversary: 'سالگرد کاری شما نزدیک است.',
+      birthday: 'تولدتان مبارک — کودوس در کیف پولتان است.',
+      commented: 'کسی به قدردانی شما پاسخ داد.',
+      achievement: 'یک دستاورد گرفتید.',
+      surveyOpen: 'یک نظرسنجی برای شما باز است.',
+      surveyClosing: 'یک نظرسنجی به‌زودی بسته می‌شود.',
       generic: 'اتفاقی افتاد.',
     },
   },
@@ -1009,6 +1014,11 @@ export const fa: Resources = {
     colMessage: 'پیام',
     colTags: 'برچسب‌ها',
     colAmount: 'مقدار',
+  },
+
+  recognition: {
+    title: 'یک قدردانی',
+    subtitle: 'همانی که خبرش را گرفتید.',
   },
 
   errors: {

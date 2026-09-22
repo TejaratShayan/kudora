@@ -764,6 +764,11 @@ export const en = {
       allowance: 'Your monthly allowance arrived.',
       expiring: 'Your allowance expires soon — it cannot be kept.',
       anniversary: 'A work anniversary of yours is coming up.',
+      birthday: 'Happy birthday — there are Kudos in your wallet.',
+      commented: 'Somebody replied to your recognition.',
+      achievement: 'You earned an achievement.',
+      surveyOpen: 'A survey is open for you.',
+      surveyClosing: 'A survey closes soon.',
       generic: 'Something happened.',
     },
   },
@@ -1030,6 +1035,11 @@ export const en = {
     colMessage: 'Message',
     colTags: 'Tags',
     colAmount: 'Amount',
+  },
+
+  recognition: {
+    title: 'A recognition',
+    subtitle: 'The one you were told about.',
   },
 
   errors: {

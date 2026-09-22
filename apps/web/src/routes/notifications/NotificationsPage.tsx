@@ -141,23 +141,62 @@ function describe(item: NotificationDto, t: Translate): string {
       return t('notifications.kind.expiring');
     case 'ANNIVERSARY':
       return t('notifications.kind.anniversary');
+    /*
+     * BIRTHDAY is raised for real by the celebrations service and had no branch
+     * here, because the client's type union did not know the type existed. It
+     * fell to `generic` — a birthday gift announced as "Something happened".
+     */
+    case 'BIRTHDAY':
+      return t('notifications.kind.birthday');
+    case 'RECOGNITION_COMMENTED':
+      return t('notifications.kind.commented');
+    case 'ACHIEVEMENT_AWARDED':
+      return t('notifications.kind.achievement');
+    case 'SURVEY_OPEN':
+      return t('notifications.kind.surveyOpen');
+    case 'SURVEY_CLOSING':
+      return t('notifications.kind.surveyClosing');
     default:
       return t('notifications.kind.generic');
   }
 }
 
 function linkFor(item: NotificationDto): string | null {
+  /*
+   * The payload has carried `recognitionId` since the day it was written and
+   * nothing used it: both recognition notifications linked to `/app`, the whole
+   * wall, leaving somebody to find the card that had just been described to them
+   * among fifty others — several of which might be from the same person.
+   */
+  const recognitionId =
+    typeof item.payload.recognitionId === 'string' ? item.payload.recognitionId : null;
+
   switch (item.type) {
     case 'RECOGNITION_RECEIVED':
     case 'RECOGNITION_REACTED':
-      return '/app';
+    case 'RECOGNITION_COMMENTED':
+      // The wall is the fallback for an older notification written before the
+      // payload carried an id, not the destination.
+      return recognitionId === null ? '/app' : `/app/r/${recognitionId}`;
     case 'REDEMPTION_STATUS':
       return '/app/rewards';
     case 'BADGE_AWARDED':
+    case 'ACHIEVEMENT_AWARDED':
       return '/app/me';
     case 'ALLOWANCE_GRANTED':
     case 'ALLOWANCE_EXPIRING':
       return '/app/give';
+    /*
+     * A celebration grant credits the EARNED wallet, so the place to go is where
+     * earned coins are spent. These two are among the three types anything
+     * actually raises, and neither was clickable.
+     */
+    case 'BIRTHDAY':
+    case 'ANNIVERSARY':
+      return '/app/rewards';
+    case 'SURVEY_OPEN':
+    case 'SURVEY_CLOSING':
+      return '/app/surveys';
     default:
       return null;
   }

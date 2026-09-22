@@ -1,4 +1,5 @@
 import type { I18nText } from '@kudora/shared';
+import type { NotificationTypeName } from '@kudora/shared';
 
 /**
  * Wire types.
@@ -53,18 +54,13 @@ export type FulfillmentType =
   | 'PAYROLL'
   | 'INSTANT_VOUCHER';
 
-export type NotificationType =
-  | 'RECOGNITION_RECEIVED'
-  | 'RECOGNITION_REACTED'
-  | 'RECOGNITION_COMMENTED'
-  | 'BADGE_AWARDED'
-  | 'REDEMPTION_STATUS'
-  | 'ALLOWANCE_GRANTED'
-  | 'ALLOWANCE_EXPIRING'
-  | 'WISHLIST_AFFORDABLE'
-  | 'NOMINATION_STATUS'
-  | 'ANNIVERSARY'
-  | 'DIGEST';
+/**
+ * From the shared list, not spelled out again here.
+ *
+ * It used to be spelled out, and it was missing four of the fifteen the database
+ * can produce — including BIRTHDAY, which celebrations raises for real.
+ */
+export type NotificationType = NotificationTypeName;
 
 /* ── Identity ────────────────────────────────────────────────────────────── */
 
