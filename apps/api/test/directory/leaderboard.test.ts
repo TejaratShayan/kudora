@@ -39,16 +39,19 @@ async function thank(opts: {
   receiver: string;
   amount: number;
   bonusAmount?: number;
+  forfeitedAmount?: number;
   createdAt?: Date;
   visibility?: 'PUBLIC' | 'PRIVATE';
 }): Promise<void> {
+  const forfeited = opts.forfeitedAmount ?? 0;
   await prisma.recognition.create({
     data: {
       senderId: opts.sender,
       receiverId: opts.receiver,
       amount: opts.amount,
       bonusAmount: opts.bonusAmount ?? 0,
-      spendableAmount: opts.amount + (opts.bonusAmount ?? 0),
+      forfeitedAmount: forfeited,
+      spendableAmount: opts.amount + (opts.bonusAmount ?? 0) - forfeited,
       message: 'Something specific and true about what they actually did here.',
       visibility: opts.visibility ?? 'PUBLIC',
       ...(opts.createdAt === undefined ? {} : { createdAt: opts.createdAt }),
@@ -79,6 +82,45 @@ describe('most appreciated', () => {
 
     // The company pool paid the 25. Ranking the sender for it would be ranking
     // them for generosity that was not theirs.
+    expect((await rowFor(sender.id))?.given).toBe(100);
+  });
+
+  /**
+   * The other half of the reported gap, and the one that came back.
+   *
+   * Adding the multiplier fixed a board reading LOWER than the wallet. Leaving the
+   * pair cap out of the same sum makes it read HIGHER: the cap forfeits the excess
+   * above what one colleague can make spendable in a season, `PAIR_CAP_FORFEIT`
+   * takes it straight back out of the earned balance, and a board that counts it is
+   * ranking coins nobody has.
+   */
+  it('SUBTRACTS what the pair cap forfeited, which the wallet never received', async () => {
+    const sender = await makeUser();
+    const receiver = await makeUser();
+    // 100 face value, 25 from the pool, 40 of the 125 above the cap.
+    await thank({
+      sender: sender.id,
+      receiver: receiver.id,
+      amount: 100,
+      bonusAmount: 25,
+      forfeitedAmount: 40,
+    });
+
+    expect((await rowFor(receiver.id))?.earned).toBe(85);
+  });
+
+  it('still credits the SENDER with the face value they funded', async () => {
+    const sender = await makeUser();
+    const receiver = await makeUser();
+    await thank({
+      sender: sender.id,
+      receiver: receiver.id,
+      amount: 100,
+      bonusAmount: 25,
+      forfeitedAmount: 40,
+    });
+
+    // The forfeit is the receiver's ceiling, not a refund — the sender gave 100.
     expect((await rowFor(sender.id))?.given).toBe(100);
   });
 

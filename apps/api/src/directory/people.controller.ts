@@ -254,6 +254,17 @@ export class PeopleController {
          * ignores them says the label made no difference.
          */
         bonusAmount: true,
+        /*
+         * And what the pair cap took back out again.
+         *
+         * `amount + bonusAmount` is what the recognition was WORTH; it is not what
+         * the receiver got once the per-colleague cap bit. Summing it put the board
+         * back out of step with the balances card, in the opposite direction from
+         * the gap above — the board now reading HIGHER than the wallet it is meant
+         * to rank. Subtracting the forfeit is exactly `spendableAmount`, computed
+         * from columns that are correct for rows written before that column existed.
+         */
+        forfeitedAmount: true,
         tags: { select: { tag: { select: { slug: true } } } },
       },
     });
@@ -272,7 +283,10 @@ export class PeopleController {
        * the company pool paid the rest, so crediting them with the top-up would
        * rank them for generosity they did not fund.
        */
-      earned.set(r.receiverId, (earned.get(r.receiverId) ?? 0) + r.amount + r.bonusAmount);
+      earned.set(
+        r.receiverId,
+        (earned.get(r.receiverId) ?? 0) + r.amount + r.bonusAmount - r.forfeitedAmount,
+      );
       given.set(r.senderId, (given.get(r.senderId) ?? 0) + r.amount);
       const mix = tagCounts.get(r.receiverId) ?? new Map<string, number>();
       for (const t of r.tags) mix.set(t.tag.slug, (mix.get(t.tag.slug) ?? 0) + 1);

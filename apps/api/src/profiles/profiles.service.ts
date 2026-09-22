@@ -86,11 +86,12 @@ export class ProfilesService {
       // private recognitions for the same reason.
       this.prisma.db.recognition.aggregate({
         where: { receiverId: user.id, deletedAt: null, ...season },
-        // Received counts the multiplier's top-up; GIVEN does not. The receiver
-        // was appreciated to the full credited value, and the company pool paid
-        // the difference — crediting the sender with it would rank them for
-        // generosity they did not fund. Same split as the leaderboard.
-        _sum: { amount: true, bonusAmount: true },
+        // Received counts the multiplier's top-up and subtracts what the pair cap
+        // forfeited; GIVEN does neither. The receiver keeps the credited value the
+        // cap let through, which is what their wallet says — and the sender is
+        // credited with the face value they funded, not with a company top-up they
+        // did not. Same split as the leaderboard.
+        _sum: { amount: true, bonusAmount: true, forfeitedAmount: true },
         _count: true,
       }),
       this.prisma.db.recognition.aggregate({
@@ -164,7 +165,10 @@ export class ProfilesService {
         recognitionsGiven: given._count,
         distinctColleagues: distinctSenders.length,
       },
-      earned: (received._sum.amount ?? 0) + (received._sum.bonusAmount ?? 0),
+      earned:
+        (received._sum.amount ?? 0) +
+        (received._sum.bonusAmount ?? 0) -
+        (received._sum.forfeitedAmount ?? 0),
       given: given._sum.amount ?? 0,
       streak: streak === null ? null : { current: streak.currentMonths, longest: streak.longestMonths },
       badges,
