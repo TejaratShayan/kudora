@@ -395,3 +395,143 @@ describe('several role rules, and a person holding several roles', () => {
     expect(wallet.givingBalance).toBe(100);
   });
 });
+
+/**
+ * WHAT CROSSES A PERIOD BOUNDARY AND WHAT DOES NOT.
+ *
+ * `Wallet` is keyed on (user, period), so a new period is a new row starting at
+ * zero. That is right for the giving allowance, which is monthly and expires —
+ * the countdown on the balances card exists to say so. It is wrong for earned
+ * coins, which the schema states never expire: on the first of the next month
+ * everybody's earned balance would silently have become zero, including any open
+ * redemption hold, leaving a voucher reserved against coins the wallet no longer
+ * admitted to having.
+ *
+ * ── Why these call `grant` directly ──────────────────────────────────────────
+ *
+ * `execute` always targets the CURRENT Jalali month, so it cannot be made to
+ * open a second period inside a test — creating one and running it again simply
+ * finds the same (year, month) row. The first version of these tests did exactly
+ * that and passed against the broken code, which is a worse outcome than no test
+ * at all. Reaching the private method is the only way to exercise the boundary.
+ */
+describe('crossing into the next period', () => {
+  const grantFor = (
+    svc: PeriodRolloverService,
+    userId: string,
+    periodId: string,
+    amount: number,
+  ): Promise<{ outcome: string; delta: number }> =>
+    (
+      svc as unknown as {
+        grant(u: string, p: string, a: number): Promise<{ outcome: string; delta: number }>;
+      }
+    ).grant(userId, periodId, amount);
+
+  let counter = 0;
+  async function period(year: number): Promise<string> {
+    const row = await prisma.allowancePeriod.create({
+      data: {
+        year,
+        month: (counter++ % 12) + 1,
+        defaultAmount: 500,
+        opensAt: new Date(`${year}-01-01T00:00:00Z`),
+        closesAt: new Date(`${year}-02-01T00:00:00Z`),
+        status: 'CLOSED',
+      },
+      select: { id: true },
+    });
+    return row.id;
+  }
+
+  it('CARRIES the earned balance, which never expires', async () => {
+    const user = await makeUser();
+    const before = await period(2901);
+    await prisma.wallet.create({
+      data: {
+        userId: user.id,
+        periodId: before,
+        earnedBalance: 730,
+        heldBalance: 60,
+        lifetimeEarned: 900,
+      },
+    });
+
+    const after = await period(2902);
+    await grantFor(service(), user.id, after, 500);
+
+    const wallet = await prisma.wallet.findUniqueOrThrow({
+      where: { userId_periodId: { userId: user.id, periodId: after } },
+    });
+    expect(wallet.earnedBalance).toBe(730);
+    // An open hold outlives the month it was taken in, or the voucher is
+    // reserved against coins the wallet no longer admits to having.
+    expect(wallet.heldBalance).toBe(60);
+    expect(wallet.lifetimeEarned).toBe(900);
+  });
+
+  it('does NOT carry the giving allowance, which is the point of it expiring', async () => {
+    const user = await makeUser();
+    const before = await period(2903);
+    await prisma.wallet.create({
+      data: { userId: user.id, periodId: before, givingBalance: 470 },
+    });
+
+    const after = await period(2904);
+    await grantFor(service(), user.id, after, 500);
+
+    const wallet = await prisma.wallet.findUniqueOrThrow({
+      where: { userId_periodId: { userId: user.id, periodId: after } },
+    });
+    // This month's grant alone — not last month's leftovers on top of it.
+    expect(wallet.givingBalance).toBe(500);
+  });
+
+  it('re-seeds nothing on a wallet that already exists', async () => {
+    const user = await makeUser();
+    const before = await period(2905);
+    await prisma.wallet.create({
+      data: { userId: user.id, periodId: before, earnedBalance: 500 },
+    });
+
+    const after = await period(2906);
+    await grantFor(service(), user.id, after, 500);
+    // They spend at the café.
+    await prisma.wallet.update({
+      where: { userId_periodId: { userId: user.id, periodId: after } },
+      data: { earnedBalance: 100 },
+    });
+    // A second run in the same period must not restore the pre-spend figure.
+    await grantFor(service(), user.id, after, 500);
+
+    const wallet = await prisma.wallet.findUniqueOrThrow({
+      where: { userId_periodId: { userId: user.id, periodId: after } },
+    });
+    expect(wallet.earnedBalance).toBe(100);
+  });
+
+  /**
+   * Carried from the most recent EXISTING wallet, not from "last month".
+   * Somebody suspended for a period, or a deployment that skipped a rollover,
+   * leaves a gap — and the balance belongs to the person rather than to an
+   * unbroken run of months.
+   */
+  it('carries across a gap', async () => {
+    const user = await makeUser();
+    const before = await period(2907);
+    await prisma.wallet.create({
+      data: { userId: user.id, periodId: before, earnedBalance: 250 },
+    });
+
+    // Two periods they were never granted in, so they have no wallet for either.
+    await period(2908);
+    await period(2909);
+    const later = await period(2910);
+    await grantFor(service(), user.id, later, 500);
+
+    const wallet = await prisma.wallet.findUniqueOrThrow({
+      where: { userId_periodId: { userId: user.id, periodId: later } },
+    });
+    expect(wallet.earnedBalance).toBe(250);
+  });
+});

@@ -223,10 +223,62 @@ export class PeriodRolloverService {
     delta: number;
   }> {
     return this.prisma.db.$transaction(async (tx) => {
+      /*
+       * ── EARNED COINS CROSS THE BOUNDARY, GIVING DOES NOT ────────────────────
+       *
+       * `Wallet` is keyed on (user, period), so a new period means a new row —
+       * and a new row starts at zero. Giving SHOULD start at zero: the allowance
+       * is monthly and expires, which is the whole point of the countdown on the
+       * balances card. Earned should not: the schema says in as many words that
+       * it never expires, and the café is where it is spent whenever somebody
+       * chooses to.
+       *
+       * Nothing carried it. On the first of the next Jalali month everybody's
+       * earned balance would have silently become zero — including any open
+       * redemption hold, which would have left a voucher reserved against coins
+       * the wallet no longer admitted to having.
+       *
+       * Carried from the most recent EXISTING wallet rather than from "last
+       * month": somebody suspended for a period, or a deployment that skipped a
+       * rollover, has a gap, and the balance belongs to the person rather than
+       * to an unbroken run of months.
+       *
+       * NO LEDGER ENTRY, deliberately. Nothing moved — the coins were credited
+       * once, when they were received, and this is the same balance in a new
+       * container. `balanceAfter` is an absolute running figure, so the next
+       * entry reads the carried balance and stays correct. A reconciliation that
+       * ever sums deltas WITHIN one period has to know this, which is why it is
+       * written here rather than left to be inferred.
+       */
+      const previous = await tx.wallet.findFirst({
+        where: { userId, periodId: { not: periodId } },
+        orderBy: { period: { opensAt: 'desc' } },
+        select: {
+          earnedBalance: true,
+          heldBalance: true,
+          lifetimeGiven: true,
+          lifetimeEarned: true,
+        },
+      });
+
       await tx.wallet.upsert({
         where: { userId_periodId: { userId, periodId } },
+        // Never on update: a wallet that already exists has been spent from, and
+        // re-seeding it would overwrite real movement with a stale figure.
         update: {},
-        create: { userId, periodId },
+        create: {
+          userId,
+          periodId,
+          ...(previous === null
+            ? {}
+            : {
+                earnedBalance: previous.earnedBalance,
+                // An open hold outlives the month it was taken in.
+                heldBalance: previous.heldBalance,
+                lifetimeGiven: previous.lifetimeGiven,
+                lifetimeEarned: previous.lifetimeEarned,
+              }),
+        },
       });
 
       // Locked before the balance is read: the entry records
