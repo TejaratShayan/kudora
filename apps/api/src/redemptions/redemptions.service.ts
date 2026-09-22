@@ -44,6 +44,7 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { SettingsService } from '../settings/settings.service.js';
 import { dayKey, quarterKey } from '../common/time/company-time.js';
 import type { RequestFingerprint } from '../audit/audit.service.js';
+import { ensureWallet, heldWalletOf } from '../wallets/ensure-wallet.js';
 import type { TransactionClient } from '../prisma/prisma.service.js';
 import type { RedemptionStatus } from '../generated/prisma/enums.js';
 
@@ -114,14 +115,10 @@ export class RedemptionsService {
     }
 
     const result = await this.prisma.db.$transaction(async (tx) => {
-      // The lock, taken before anything is read. Upsert first so a user with no
-      // wallet this period has a row to lock.
-      await tx.wallet.upsert({
-        where: { userId_periodId: { userId, periodId: period.id } },
-        update: {},
-        create: { userId, periodId: period.id },
-        select: { id: true },
-      });
+      // The lock, taken before anything is read. The wallet is ensured first so a
+      // user with none this period has a row to lock — and so it carries their
+      // earned balance forward rather than starting them at zero.
+      await ensureWallet(tx, userId, period.id);
       const [wallet] = await tx.$queryRaw<{ earnedBalance: number }[]>(Prisma.sql`
         SELECT "earnedBalance" FROM "Wallet"
         WHERE "userId" = ${userId}::uuid AND "periodId" = ${period.id}::uuid
@@ -248,22 +245,30 @@ export class RedemptionsService {
         voucher = row;
       }
 
-      return {
+      const requestResult = {
         redemptionId: redemption.id,
         status,
         cost: reward.cost,
         voucher,
         remainingBalance: balanceAfter,
       } satisfies RequestResult;
-    });
 
-    // Recorded AFTER the transaction commits, deliberately. A key written inside it
-    // would be rolled back with a failed request, which is correct; writing it after
-    // means a crash in this window costs a replay rather than a double charge — and
-    // the direction to fail in is the one that does not spend somebody's coins twice.
-    if (idempotencyKey !== undefined) {
-      await this.recordIdempotency(userId, idempotencyKey, result);
-    }
+      /*
+       * Recorded INSIDE the transaction, with the movement it describes.
+       *
+       * It used to be written afterwards, reasoning that a crash in the window cost
+       * a replay rather than a double charge. That is backwards: the hold had
+       * already committed, so a retry arriving with no key placed a second one and
+       * took the coins twice. A key written inside is rolled back with a failed
+       * request — which is correct, because there is then nothing to replay — and
+       * committed with a successful one, which is what makes the retry safe.
+       */
+      if (idempotencyKey !== undefined) {
+        await this.recordIdempotency(tx, userId, idempotencyKey, requestResult);
+      }
+
+      return requestResult;
+    });
 
     return result;
   }
@@ -330,13 +335,16 @@ export class RedemptionsService {
   }
 
   private async recordIdempotency(
+    tx: TransactionClient,
     userId: string,
     key: string,
     result: RequestResult,
   ): Promise<void> {
-    await this.prisma.db.idempotencyKey.upsert({
-      where: { userId_key: { userId, key } },
-      create: {
+    // `create`, not `upsert`: an upsert would update the row a concurrent retry
+    // already wrote and place a second hold anyway, which is the failure this is
+    // here to prevent. The insert makes `@@unique([userId, key])` the guard.
+    await tx.idempotencyKey.create({
+      data: {
         userId,
         key,
         endpoint: 'POST /redemptions',
@@ -345,7 +353,6 @@ export class RedemptionsService {
         responseBody: result as unknown as Prisma.InputJsonValue,
         completedAt: new Date(),
       },
-      update: {},
     });
   }
 
@@ -606,11 +613,16 @@ export class RedemptionsService {
       select: { id: true },
     });
 
-    const [wallet] = await tx.$queryRaw<{ earnedBalance: number }[]>(Prisma.sql`
-      SELECT "earnedBalance" FROM "Wallet"
-      WHERE "userId" = ${userId}::uuid AND "periodId" = ${period?.id ?? null}::uuid
-      FOR UPDATE
-    `);
+    // The wallet the hold is actually on, addressed by id. Never a filter that can
+    // widen to every wallet this person owns — see `heldWalletOf`.
+    const wallet = await heldWalletOf(tx, userId, period?.id ?? null);
+
+    const [locked] =
+      wallet === null
+        ? []
+        : await tx.$queryRaw<{ earnedBalance: number }[]>(Prisma.sql`
+            SELECT "earnedBalance" FROM "Wallet" WHERE "id" = ${wallet.id}::uuid FOR UPDATE
+          `);
 
     await tx.ledgerEntry.create({
       data: {
@@ -619,16 +631,18 @@ export class RedemptionsService {
         type: 'REDEEM',
         // ZERO. The debit happened at REDEEM_HOLD; this records the transition.
         delta: 0,
-        balanceAfter: wallet?.earnedBalance ?? 0,
+        balanceAfter: locked?.earnedBalance ?? 0,
         refType: 'Redemption',
         refId: redemptionId,
         ...(period === null ? {} : { periodId: period.id }),
       },
     });
 
-    await tx.wallet.updateMany({
-      where: { userId, ...(period === null ? {} : { periodId: period.id }) },
-      data: { heldBalance: { decrement: cost }, version: { increment: 1 } },
-    });
+    if (wallet !== null) {
+      await tx.wallet.update({
+        where: { id: wallet.id },
+        data: { heldBalance: { decrement: cost }, version: { increment: 1 } },
+      });
+    }
   }
 }

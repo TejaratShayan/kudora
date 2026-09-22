@@ -15,6 +15,7 @@ import {
 import { AppConfigService } from '../config/config.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { SettingsService } from '../settings/settings.service.js';
+import { ensureWallet } from '../wallets/ensure-wallet.js';
 import { Prisma } from '../generated/prisma/client.js';
 import type { SystemGrantKind } from '../generated/prisma/enums.js';
 
@@ -302,17 +303,20 @@ export class CelebrationsService {
         // is idempotent too, but there is nothing to post to the ledger.
         if (input.amount <= 0) return;
 
-        const wallet = await tx.wallet.upsert({
-          where: { userId_periodId: { userId: input.userId, periodId: period.id } },
-          update: {},
-          create: { userId: input.userId, periodId: period.id },
-          select: { earnedBalance: true },
-        });
+        await ensureWallet(tx, input.userId, period.id);
 
-        // Lock before computing balanceAfter: that arithmetic must be done against a
-        // balance nobody else can move underneath it.
-        await tx.$queryRaw(Prisma.sql`
-          SELECT "id" FROM "Wallet"
+        /*
+         * The balance is READ BY the locking statement, not before it.
+         *
+         * This used to read `earnedBalance` through the upsert and take the lock
+         * afterwards, which is a read-then-lock: a recognition landing in between
+         * moved the balance and `balanceAfter` recorded the figure from before it.
+         * The wallet itself stayed correct — the update below is an increment — but
+         * the ledger is the audit trail, and an audit trail that disagrees with the
+         * balance it claims to explain is worse than none.
+         */
+        const [wallet] = await tx.$queryRaw<{ earnedBalance: number }[]>(Prisma.sql`
+          SELECT "earnedBalance" FROM "Wallet"
           WHERE "userId" = ${input.userId}::uuid AND "periodId" = ${period.id}::uuid
           FOR UPDATE
         `);
@@ -323,7 +327,7 @@ export class CelebrationsService {
             wallet: 'EARNED',
             type: input.kind === 'BIRTHDAY' ? 'BIRTHDAY_GRANT' : 'ANNIVERSARY_GRANT',
             delta: input.amount,
-            balanceAfter: wallet.earnedBalance + input.amount,
+            balanceAfter: (wallet?.earnedBalance ?? 0) + input.amount,
             refType: 'SystemGrant',
             refId: grant.id,
             periodId: period.id,

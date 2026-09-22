@@ -43,6 +43,7 @@ import { AuditService } from '../audit/audit.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { SettingsService } from '../settings/settings.service.js';
 import { currentPeriodKey, jalaliMonthBounds } from '../common/time/company-time.js';
+import { ensureWallet } from '../wallets/ensure-wallet.js';
 import { Prisma } from '../generated/prisma/client.js';
 
 export interface RolloverSummary {
@@ -53,6 +54,11 @@ export interface RolloverSummary {
   readonly closedPrevious: number;
   readonly granted: number;
   readonly alreadyGranted: number;
+  /**
+   * People whose effective allowance is zero. They are still given a wallet — it
+   * carries their earned balance forward — they are simply not paid into it.
+   */
+  readonly noAllowance: number;
   /** People whose effective allowance rose after they were already granted. */
   readonly toppedUp: number;
   /** People granted MORE than they are now entitled to. Never clawed back. */
@@ -140,6 +146,7 @@ export class PeriodRolloverService {
 
     let granted = 0;
     let alreadyGranted = 0;
+    let noAllowance = 0;
     let toppedUp = 0;
     let overGranted = 0;
     let totalKudos = 0;
@@ -152,10 +159,10 @@ export class PeriodRolloverService {
         departmentId: person.departmentIdOverride ?? person.departmentId,
         roles: person.roles,
       });
-      if (amount <= 0) continue;
-
-      const result = await this.grant(person.id, period.id, amount);
-      if (result.outcome === 'granted') {
+      const result = await this.grant(person.id, period.id, Math.max(0, amount));
+      if (result.outcome === 'no-allowance') {
+        noAllowance += 1;
+      } else if (result.outcome === 'granted') {
         granted += 1;
         totalKudos += result.delta;
       } else if (result.outcome === 'topped-up') {
@@ -177,6 +184,7 @@ export class PeriodRolloverService {
       closedPrevious: closed.count,
       granted,
       alreadyGranted,
+      noAllowance,
       toppedUp,
       overGranted,
       totalKudos,
@@ -219,67 +227,20 @@ export class PeriodRolloverService {
     periodId: string,
     amount: number,
   ): Promise<{
-    outcome: 'granted' | 'topped-up' | 'unchanged' | 'over-granted' | 'needs-attention';
+    outcome:
+      | 'granted'
+      | 'topped-up'
+      | 'unchanged'
+      | 'over-granted'
+      | 'needs-attention'
+      | 'no-allowance';
     delta: number;
   }> {
     return this.prisma.db.$transaction(async (tx) => {
-      /*
-       * ── EARNED COINS CROSS THE BOUNDARY, GIVING DOES NOT ────────────────────
-       *
-       * `Wallet` is keyed on (user, period), so a new period means a new row —
-       * and a new row starts at zero. Giving SHOULD start at zero: the allowance
-       * is monthly and expires, which is the whole point of the countdown on the
-       * balances card. Earned should not: the schema says in as many words that
-       * it never expires, and the café is where it is spent whenever somebody
-       * chooses to.
-       *
-       * Nothing carried it. On the first of the next Jalali month everybody's
-       * earned balance would have silently become zero — including any open
-       * redemption hold, which would have left a voucher reserved against coins
-       * the wallet no longer admitted to having.
-       *
-       * Carried from the most recent EXISTING wallet rather than from "last
-       * month": somebody suspended for a period, or a deployment that skipped a
-       * rollover, has a gap, and the balance belongs to the person rather than
-       * to an unbroken run of months.
-       *
-       * NO LEDGER ENTRY, deliberately. Nothing moved — the coins were credited
-       * once, when they were received, and this is the same balance in a new
-       * container. `balanceAfter` is an absolute running figure, so the next
-       * entry reads the carried balance and stays correct. A reconciliation that
-       * ever sums deltas WITHIN one period has to know this, which is why it is
-       * written here rather than left to be inferred.
-       */
-      const previous = await tx.wallet.findFirst({
-        where: { userId, periodId: { not: periodId } },
-        orderBy: { period: { opensAt: 'desc' } },
-        select: {
-          earnedBalance: true,
-          heldBalance: true,
-          lifetimeGiven: true,
-          lifetimeEarned: true,
-        },
-      });
-
-      await tx.wallet.upsert({
-        where: { userId_periodId: { userId, periodId } },
-        // Never on update: a wallet that already exists has been spent from, and
-        // re-seeding it would overwrite real movement with a stale figure.
-        update: {},
-        create: {
-          userId,
-          periodId,
-          ...(previous === null
-            ? {}
-            : {
-                earnedBalance: previous.earnedBalance,
-                // An open hold outlives the month it was taken in.
-                heldBalance: previous.heldBalance,
-                lifetimeGiven: previous.lifetimeGiven,
-                lifetimeEarned: previous.lifetimeEarned,
-              }),
-        },
-      });
+      // Created carrying the previous balance forward. The carry lives in
+      // `ensureWallet` rather than here because this is not the only path that
+      // creates a wallet, and it is not always the first one to run.
+      await ensureWallet(tx, userId, periodId);
 
       // Locked before the balance is read: the entry records
       // `balanceAfter = current + amount`, and that arithmetic must be done
@@ -300,6 +261,10 @@ export class PeriodRolloverService {
        * this file. That constraint also means at most ONE correction per period,
        * which is why a second one is reported rather than attempted.
        */
+      // A zero entitlement is a real configuration, not a reason to skip somebody:
+      // the wallet above still had to be created so the carry happened.
+      if (amount <= 0) return { outcome: 'no-allowance', delta: 0 };
+
       const posted = await tx.ledgerEntry.findMany({
         where: {
           userId,

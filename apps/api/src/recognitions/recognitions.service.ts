@@ -14,6 +14,7 @@ import { findForbidden } from '@kudora/shared';
 import { ModerationService } from '../moderation/moderation.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { SettingsService } from '../settings/settings.service.js';
+import { ensureWallet } from '../wallets/ensure-wallet.js';
 import { Prisma } from '../generated/prisma/client.js';
 import type { TransactionClient } from '../prisma/prisma.service.js';
 
@@ -88,7 +89,8 @@ export class RecognitionsService {
     }
 
     // Replay of a completed request returns the original result rather than sending
-    // again. The ledger's unique index is the backstop if this is ever bypassed.
+    // again. The key is written inside the sending transaction, so a request that
+    // committed always has one — see `recordIdempotency`.
     if (idempotencyKey !== undefined) {
       const replay = await this.replayOf(senderId, idempotencyKey);
       if (replay !== null) return replay;
@@ -165,12 +167,7 @@ export class RecognitionsService {
       });
       const senderName = sender.displayName;
 
-      const senderWallet = await tx.wallet.upsert({
-        where: { userId_periodId: { userId: senderId, periodId: period.id } },
-        update: {},
-        create: { userId: senderId, periodId: period.id },
-        select: { givingBalance: true },
-      });
+      const senderWallet = await ensureWallet(tx, senderId, period.id);
 
       if (senderWallet.givingBalance < totalCost) {
         throw new AppException(
@@ -252,12 +249,9 @@ export class RecognitionsService {
         });
         recognitionIds.push(recognition.id);
 
-        const receiverWallet = await tx.wallet.upsert({
-          where: { userId_periodId: { userId: receiverId, periodId: period.id } },
-          update: {},
-          create: { userId: receiverId, periodId: period.id },
-          select: { earnedBalance: true },
-        });
+        // Carries the receiver's earned balance forward if this is the first thing
+        // to touch them in a new period — a send must never be what zeroes somebody.
+        const receiverWallet = await ensureWallet(tx, receiverId, period.id);
 
         givingBalance -= input.amount;
         await tx.ledgerEntry.create({
@@ -398,7 +392,7 @@ export class RecognitionsService {
         },
       });
 
-      return {
+      const sendResult = {
         batchId: batch?.id ?? null,
         recognitionIds,
         totalCharged: totalCost,
@@ -406,11 +400,13 @@ export class RecognitionsService {
         totalForfeited,
         remainingAllowance: givingBalance,
       } satisfies SendResult;
-    });
 
-    if (idempotencyKey !== undefined) {
-      await this.recordIdempotency(senderId, idempotencyKey, result);
-    }
+      if (idempotencyKey !== undefined) {
+        await this.recordIdempotency(tx, senderId, idempotencyKey, sendResult);
+      }
+
+      return sendResult;
+    });
 
     this.logger.log(
       { senderId, recipients: input.receiverIds.length, totalCost: result.totalCharged },
@@ -497,19 +493,49 @@ export class RecognitionsService {
     return existing.responseBody as unknown as SendResult;
   }
 
-  private async recordIdempotency(userId: string, key: string, result: SendResult): Promise<void> {
-    await this.prisma.db.idempotencyKey.upsert({
-      where: { userId_key: { userId, key } },
-      create: {
+  /**
+   * Written INSIDE the sending transaction, which is the only place it is safe.
+   *
+   * It used to be written afterwards, in a transaction of its own, with a comment
+   * arguing that a crash in the window between the two costs a replay rather than a
+   * double charge. It is the other way round: the coins had already committed, so a
+   * retry that found no key sent them again. The ledger was named as the backstop,
+   * but `@@unique([userId, type, refType, refId])` keys on the ID of the Recognition
+   * the retry is about to CREATE, which is a new one every time — it can never
+   * collide, and so it never caught this.
+   *
+   * Committing the key with the movement makes the two atomic: a rolled-back send
+   * leaves no key and is retried correctly, and a committed send leaves one that a
+   * retry replays. Two genuinely concurrent requests carrying the same key collide on
+   * `@@unique([userId, key])` and one of them fails, which is the right failure — it
+   * is refusing to spend the same allowance twice.
+   */
+  private async recordIdempotency(
+    tx: TransactionClient,
+    userId: string,
+    key: string,
+    result: SendResult,
+  ): Promise<void> {
+    /*
+     * `create`, not `upsert`.
+     *
+     * An upsert here would quietly UPDATE the row a concurrent retry had already
+     * written and carry on sending, which is the whole failure wearing a different
+     * hat — the constraint that exists to stop the second charge would never be
+     * reached. A plain insert makes `@@unique([userId, key])` the guard it was
+     * declared to be: the loser of the race rolls back, having spent nothing.
+     *
+     * Nothing else in the codebase writes this table, so there is no in-progress row
+     * to reconcile with; `lockedAt` and the nullable `completedAt` are from a
+     * reserve-then-complete design that was never built, and committing the finished
+     * row with the money gives the same guarantee without the second write.
+     */
+    await tx.idempotencyKey.create({
+      data: {
         userId,
         key,
         endpoint: 'POST /recognitions',
         requestHash: '',
-        statusCode: 201,
-        responseBody: result as unknown as Prisma.InputJsonValue,
-        completedAt: new Date(),
-      },
-      update: {
         statusCode: 201,
         responseBody: result as unknown as Prisma.InputJsonValue,
         completedAt: new Date(),

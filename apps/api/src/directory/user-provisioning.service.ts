@@ -26,6 +26,7 @@ import { proratedAllowance } from '../common/time/company-time.js';
 import { AppConfigService } from '../config/config.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { SettingsService } from '../settings/settings.service.js';
+import { ensureWallet } from '../wallets/ensure-wallet.js';
 import { DepartmentResolverService } from './department-resolver.service.js';
 import { Prisma } from '../generated/prisma/client.js';
 import type { Role } from '../generated/prisma/enums.js';
@@ -293,11 +294,7 @@ export class UserProvisioningService {
     if (amount <= 0) return 0;
 
     await this.prisma.db.$transaction(async (tx) => {
-      await tx.wallet.upsert({
-        where: { userId_periodId: { userId: input.userId, periodId: period.id } },
-        update: {},
-        create: { userId: input.userId, periodId: period.id },
-      });
+      await ensureWallet(tx, input.userId, period.id);
 
       // Lock before reading the balance: the grant is written as
       // `balanceAfter = current + amount`, and that arithmetic has to be done

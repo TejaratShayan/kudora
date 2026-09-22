@@ -24,6 +24,7 @@ import { Prisma } from '../generated/prisma/client.js';
 import { AUDIT_ACTIONS, AuditService } from '../audit/audit.service.js';
 import { AppException } from '../common/errors.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { heldWalletOf } from '../wallets/ensure-wallet.js';
 import { SettlementService } from '../settlement/settlement.service.js';
 import type { RequestFingerprint } from '../audit/audit.service.js';
 
@@ -135,11 +136,23 @@ export class VouchersService {
         select: { id: true },
       });
 
-      const [wallet] = await tx.$queryRaw<{ earnedBalance: number }[]>(Prisma.sql`
-        SELECT "earnedBalance" FROM "Wallet"
-        WHERE "userId" = ${redemption.userId}::uuid AND "periodId" = ${period?.id ?? null}::uuid
-        FOR UPDATE
-      `);
+      /*
+       * The wallet holding these coins, addressed by id.
+       *
+       * The decrement used to be an `updateMany` filtered on the user plus the open
+       * period — and with no period open that filter is the user alone, so burning
+       * one coffee rewrote `heldBalance` on every wallet that person had ever had.
+       * A counter that keeps working when the rollover has not run is worth having;
+       * one that edits closed months to do it is not.
+       */
+      const wallet = await heldWalletOf(tx, redemption.userId, period?.id ?? null);
+
+      const [locked] =
+        wallet === null
+          ? []
+          : await tx.$queryRaw<{ earnedBalance: number }[]>(Prisma.sql`
+              SELECT "earnedBalance" FROM "Wallet" WHERE "id" = ${wallet.id}::uuid FOR UPDATE
+            `);
 
       // Zero delta: the coins left at hold. This records the transition.
       await tx.ledgerEntry.create({
@@ -148,17 +161,19 @@ export class VouchersService {
           wallet: 'EARNED',
           type: 'REDEEM',
           delta: 0,
-          balanceAfter: wallet?.earnedBalance ?? 0,
+          balanceAfter: locked?.earnedBalance ?? 0,
           refType: 'Redemption',
           refId: redemption.id,
           ...(period === null ? {} : { periodId: period.id }),
         },
       });
 
-      await tx.wallet.updateMany({
-        where: { userId: redemption.userId, ...(period === null ? {} : { periodId: period.id }) },
-        data: { heldBalance: { decrement: redemption.cost }, version: { increment: 1 } },
-      });
+      if (wallet !== null) {
+        await tx.wallet.update({
+          where: { id: wallet.id },
+          data: { heldBalance: { decrement: redemption.cost }, version: { increment: 1 } },
+        });
+      }
 
       /**
        * The supplier earns what the employee spent, in THIS transaction.
