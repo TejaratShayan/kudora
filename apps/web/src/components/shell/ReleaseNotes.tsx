@@ -3,6 +3,7 @@ import { CURRENT_RELEASE, RELEASE_HIGHLIGHTS } from '@kudora/shared';
 
 import { Button } from '@/components/primitives/Button';
 import { Modal } from '@/components/primitives/Modal';
+import { NavIcon } from '@/components/shell/NavIcon';
 import { useMarkReleaseNotesSeen, useMe } from '@/data/queries';
 
 /**
@@ -21,6 +22,16 @@ import { useMarkReleaseNotesSeen, useMe } from '@/data/queries';
  * after they cleared site data, and again for the next person at the shared café
  * machine — while somebody who read it on a laptop would never be told on their
  * phone that they already had. Once means once per person.
+ *
+ * ── The shape of it ──────────────────────────────────────────────────────────
+ *
+ * Each item is an icon tile beside a heading and a sentence. The tile is not
+ * decoration: three paragraphs of the same weight is a wall of text somebody
+ * dismisses without reading, and a mark they recognise from the navigation says
+ * WHERE the change is before they have read a word of WHAT it is.
+ *
+ * Padded, because the first version had none — the text sat flush against the
+ * panel edge and the whole dialog read as an unstyled list.
  *
  * ── What it does not do ──────────────────────────────────────────────────────
  *
@@ -50,15 +61,34 @@ export function ReleaseNotes() {
         </Button>
       }
     >
-      <ul className="flex flex-col gap-3.5">
-        {RELEASE_HIGHLIGHTS.map((key) => (
-          <li key={key}>
-            <p className="text-md font-semibold text-ink">
-              {t(`release.${CURRENT_RELEASE}.${key}.title`)}
-            </p>
-            <p className="mt-0.5 max-w-[58ch] text-sm text-muted-2">
-              {t(`release.${CURRENT_RELEASE}.${key}.body`)}
-            </p>
+      <ul className="flex flex-col">
+        {RELEASE_HIGHLIGHTS.map((highlight, index) => (
+          <li
+            key={highlight.key}
+            className={index === 0 ? 'px-5 py-4' : 'border-t border-line-soft px-5 py-4'}
+          >
+            <div className="flex items-start gap-3.5">
+              {/*
+                A tinted tile rather than a bare glyph. At 16px on paper-white an
+                icon reads as a smudge; on its own ground it reads as a mark, and
+                the eye finds the three of them before it starts reading.
+              */}
+              <span
+                aria-hidden="true"
+                className="grid size-9 shrink-0 place-items-center rounded-control bg-accent-soft text-accent-strong"
+              >
+                <NavIcon name={highlight.icon} size={17} />
+              </span>
+
+              <div className="min-w-0">
+                <p className="text-md font-semibold text-ink">
+                  {t(`release.${CURRENT_RELEASE}.${highlight.key}.title`)}
+                </p>
+                <p className="mt-1 max-w-[52ch] text-sm leading-[1.6] text-muted-2">
+                  {t(`release.${CURRENT_RELEASE}.${highlight.key}.body`)}
+                </p>
+              </div>
+            </div>
           </li>
         ))}
       </ul>

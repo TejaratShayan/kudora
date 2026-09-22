@@ -1049,15 +1049,15 @@ export const en = {
       summary: 'A few things changed since you were last here.',
       personnel: {
         title: 'A personnel screen',
-        body: 'HR and administrators can correct a colleague’s role, team, department, birthday and joining date — and the directory now supplies the last two itself.',
+        body: 'Correct a colleague’s role, team, department and dates — and the directory now supplies the dates itself.',
       },
       privateWall: {
         title: 'Private kudos on your wall',
-        body: 'A private recognition now appears for the two people in it, quietly and without a cheer. Nobody else sees it, and it still counts toward the leaderboard.',
+        body: 'It appears for the two people in it, quietly and without a cheer. Nobody else sees it, and it still counts toward the leaderboard.',
       },
       dates: {
         title: 'A calendar for every date',
-        body: 'Dates are picked from a Shamsi calendar rather than typed into three boxes, and the year is two clicks away rather than thirty-five.',
+        body: 'Pick from a Shamsi calendar instead of typing into three boxes. The year is two clicks away, not thirty-five.',
       },
     },
   },

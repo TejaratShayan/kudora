@@ -24,4 +24,15 @@ export const CURRENT_RELEASE = '2026.09' as const;
  * say what changed, then get out of the way — and a list of nine turns it into
  * something people dismiss without reading, which is worse than not showing it.
  */
-export const RELEASE_HIGHLIGHTS: readonly string[] = ['personnel', 'privateWall', 'dates'];
+export interface ReleaseHighlight {
+  /** Translation key under `release.<id>.<key>.{title,body}`. */
+  readonly key: string;
+  /** A NavIcon name, so each item is recognisable before it is read. */
+  readonly icon: string;
+}
+
+export const RELEASE_HIGHLIGHTS: readonly ReleaseHighlight[] = [
+  { key: 'personnel', icon: 'personnel' },
+  { key: 'privateWall', icon: 'wall' },
+  { key: 'dates', icon: 'celebrations' },
+];
