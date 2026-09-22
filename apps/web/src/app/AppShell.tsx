@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { Sidebar } from '@/components/shell/Sidebar';
 import { MobileBars } from '@/components/shell/MobileBars';
 import { InstallPrompt } from '@/components/shell/InstallPrompt';
+import { ReleaseNotes } from '@/components/shell/ReleaseNotes';
 import { SiteFooter } from '@/components/shell/SiteFooter';
 import { ToastViewport } from '@/components/primitives/Toast';
 import { FeedSkeleton } from '@/components/primitives/Skeleton';
@@ -208,6 +209,14 @@ export function AppShell({ panel }: { panel: Panel }) {
           <SiteFooter className="border-t-0 pt-4 pb-4" />
         </div>
       </div>
+
+      {/*
+        Rendered by the SHELL so it is offered once wherever somebody happens to
+        land, rather than on one screen they might never open. It is a Modal, so
+        it traps focus and closes on Escape like every other one — a dialog
+        nobody asked for has to be at least as easy to leave as one they did.
+      */}
+      <ReleaseNotes />
 
       <ToastViewport />
     </div>

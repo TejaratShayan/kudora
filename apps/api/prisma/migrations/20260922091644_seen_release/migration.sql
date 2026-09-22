@@ -1,0 +1,13 @@
+-- Which release notes this person has already been shown.
+--
+-- ON THE USER, not in browser storage, because "only once" has to mean once per
+-- PERSON. localStorage is per browser: the same dialog would open again on a
+-- phone, again after clearing site data, and again for whoever else uses a
+-- shared café machine — while somebody who reads it on one device would never be
+-- told on another.
+--
+-- Nullable, and null means "has not been told about anything". A brand-new user
+-- is stamped with the current release when their account is provisioned, so a
+-- person's FIRST sign-in is not greeted by a list of things that changed before
+-- they arrived.
+ALTER TABLE "User" ADD COLUMN "seenReleaseVersion" VARCHAR(32);

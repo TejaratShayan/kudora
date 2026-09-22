@@ -957,6 +957,8 @@ export const mockClient: KudoraApi = {
     });
   },
 
+  markReleaseNotesSeen: () => delay({ release: 'mock' }),
+
   getMe(): Promise<MeBundle> {
     return delay({
       ...fx.meBundle,

@@ -98,6 +98,7 @@ export interface KudoraApi {
 
   /** Everything the shell needs on first paint. */
   getMe(): Promise<MeBundle>;
+  markReleaseNotesSeen(): Promise<{ release: string }>;
 
   getFeed(query: FeedQuery): Promise<Page<RecognitionDto>>;
   getRecognition(id: string): Promise<RecognitionDto>;

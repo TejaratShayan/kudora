@@ -1,3 +1,4 @@
+import { CURRENT_RELEASE } from '@kudora/shared';
 import { describe, expect, it } from 'vitest';
 
 import { MeController } from '../../src/profiles/me.controller.js';
@@ -191,5 +192,57 @@ describe('the granted amount', () => {
 
     const bundle = await controller().me(asPrincipal(user.id));
     expect(bundle.wallet?.granted).toBe(1000);
+  });
+});
+
+/**
+ * The "what's new" dialog, and the three rules that keep it from being a
+ * nuisance.
+ */
+describe('release notes', () => {
+  it('are offered to somebody who has not seen this release', async () => {
+    const user = await makeUser();
+    // `seenReleaseVersion` is null for anybody who existed before the column.
+    const bundle = await controller().me(asPrincipal(user.id));
+
+    expect(bundle.showReleaseNotes).toBe(true);
+  });
+
+  it('are NOT offered again once dismissed', async () => {
+    const user = await makeUser();
+    await controller().seenRelease(asPrincipal(user.id));
+
+    expect((await controller().me(asPrincipal(user.id))).showReleaseNotes).toBe(false);
+  });
+
+  it('survive a new browser, because the record is on the person', async () => {
+    const user = await makeUser();
+    await controller().seenRelease(asPrincipal(user.id));
+
+    // Nothing here is browser state: a second device asks the same server and
+    // gets the same answer, which is the whole reason this is not localStorage.
+    const row = await prisma.user.findUniqueOrThrow({ where: { id: user.id } });
+    expect(row.seenReleaseVersion).toBe(CURRENT_RELEASE);
+  });
+
+  it('dismissing twice is a no-op rather than an error', async () => {
+    const user = await makeUser();
+    await controller().seenRelease(asPrincipal(user.id));
+
+    await expect(controller().seenRelease(asPrincipal(user.id))).resolves.toBeDefined();
+  });
+
+  /**
+   * A brand-new account is stamped at provisioning, so a first sign-in is not
+   * greeted by a list of things that changed before the person existed.
+   */
+  it('are not offered to an account created at this release', async () => {
+    const user = await makeUser();
+    await prisma.user.update({
+      where: { id: user.id },
+      data: { seenReleaseVersion: CURRENT_RELEASE },
+    });
+
+    expect((await controller().me(asPrincipal(user.id))).showReleaseNotes).toBe(false);
   });
 });

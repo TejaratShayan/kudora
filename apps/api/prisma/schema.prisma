@@ -319,6 +319,15 @@ model User {
   /// sync, and "Medical Leave" is somebody who is still staff. Making that a
   /// rule is a decision about pay, not a mapping.
   employmentStatus     String?    @db.VarChar(64)
+  /// Which release notes this person has already been shown.
+  ///
+  /// On the USER and not in browser storage, because "only once" has to mean
+  /// once per person: localStorage would re-open the dialog on their phone,
+  /// again after clearing site data, and again for the next person at a shared
+  /// café machine. Null means they have not been told about anything; a new
+  /// account is stamped with the current release at provisioning, so a first
+  /// sign-in is not greeted by a list of things that changed before they arrived.
+  seenReleaseVersion   String?    @db.VarChar(32)
   /// Directory value. Often missing or wrong — 42% of the live directory has no
   /// department, and dates are worse. Sync writes THIS column only.
   birthday             DateTime?  @db.Date

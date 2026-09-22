@@ -493,6 +493,14 @@ export interface MeBundle {
   /** Null when no period is OPEN — nobody can give until an admin opens one. */
   period: AllowancePeriodDto | null;
   unreadNotifications: number;
+  /**
+   * Whether to open the "what's new" dialog. Decided by the SERVER, which knows
+   * both the release it is serving and what this person has been shown — the
+   * client would have to be told both and then get the comparison right.
+   */
+  showReleaseNotes?: boolean;
+  /** The release those notes describe. */
+  release?: string;
   /** Effective, admin-editable; the UI must never read the constant instead. */
   settings: {
     minAmount: number;

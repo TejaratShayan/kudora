@@ -1042,6 +1042,26 @@ export const en = {
     subtitle: 'The one you were told about.',
   },
 
+  release: {
+    title: 'What’s new',
+    gotIt: 'Got it',
+    '2026.09': {
+      summary: 'A few things changed since you were last here.',
+      personnel: {
+        title: 'A personnel screen',
+        body: 'HR and administrators can correct a colleague’s role, team, department, birthday and joining date — and the directory now supplies the last two itself.',
+      },
+      privateWall: {
+        title: 'Private kudos on your wall',
+        body: 'A private recognition now appears for the two people in it, quietly and without a cheer. Nobody else sees it, and it still counts toward the leaderboard.',
+      },
+      dates: {
+        title: 'A calendar for every date',
+        body: 'Dates are picked from a Shamsi calendar rather than typed into three boxes, and the year is two clicks away rather than thirty-five.',
+      },
+    },
+  },
+
   errors: {
     code: {
       VALIDATION_FAILED: 'That is not something the server will accept.',

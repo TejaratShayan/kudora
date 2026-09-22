@@ -30,6 +30,7 @@ import { DepartmentResolverService } from './department-resolver.service.js';
 import { Prisma } from '../generated/prisma/client.js';
 import type { Role } from '../generated/prisma/enums.js';
 import type { DirectoryUser } from '../ldap/ldap.types.js';
+import { CURRENT_RELEASE } from '@kudora/shared';
 
 export interface ProvisionResult {
   readonly userId: string;
@@ -187,6 +188,12 @@ export class UserProvisioningService {
         locale: directoryUser.preferredLanguage === 'fa' ? 'fa' : this.config.company.defaultLocale,
         timezone: this.config.company.timezone,
         hasDirectoryPhoto: false,
+        /*
+         * Stamped at creation, so a FIRST sign-in is not greeted by a list of
+         * things that changed before this person existed. "What's new" is only
+         * meaningful to somebody who saw what came before.
+         */
+        seenReleaseVersion: CURRENT_RELEASE,
         ...(options.roles === undefined ? {} : { roles: [...options.roles] }),
       },
       select: { id: true, departmentId: true, roles: true },

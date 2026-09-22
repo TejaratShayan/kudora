@@ -1207,3 +1207,30 @@ export function useCorrectPerson() {
     },
   });
 }
+
+/**
+ * Dismissing the release-notes dialog.
+ *
+ * The bundle is patched locally as well as invalidated, so the dialog closes on
+ * the click rather than after a round trip — reopening for a moment because the
+ * refetch had not landed is exactly the kind of flicker that makes people
+ * distrust a dialog they did not ask for.
+ */
+export function useMarkReleaseNotesSeen() {
+  const qc = useQueryClient();
+
+  return useMutation({
+    mutationFn: () => api.markReleaseNotesSeen(),
+    // It is a dismissal; there is nothing useful to say if it fails, and the
+    // dialog will simply be offered again next time.
+    meta: { handledLocally: true },
+    onMutate: () => {
+      qc.setQueryData<MeBundle>(qk.me, (previous) =>
+        previous === undefined ? previous : { ...previous, showReleaseNotes: false },
+      );
+    },
+    onSettled: () => {
+      void qc.invalidateQueries({ queryKey: qk.me });
+    },
+  });
+}

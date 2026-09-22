@@ -23,9 +23,9 @@
  * changes a rule — a compose box validating against them would refuse a send
  * the server would have accepted, or accept one it refuses.
  */
-import { Controller, Get } from '@nestjs/common';
+import { Controller, Get, Patch } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
-import { RECOGNITION_RULES, ANTI_TRADING_DEFAULTS } from '@kudora/shared';
+import { RECOGNITION_RULES, ANTI_TRADING_DEFAULTS, CURRENT_RELEASE } from '@kudora/shared';
 
 import { CurrentUser } from '../auth/auth.decorators.js';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -37,6 +37,7 @@ const USER_SELECT = {
   samAccountName: true,
   displayName: true,
   avatarUrl: true,
+  seenReleaseVersion: true,
   hasDirectoryPhoto: true,
   title: true,
   email: true,
@@ -60,6 +61,26 @@ export class MeController {
     private readonly prisma: PrismaService,
     private readonly settings: SettingsService,
   ) {}
+
+  /**
+   * "I have read the release notes."
+   *
+   * A PATCH on the person rather than a dismissal stored in the browser: once
+   * has to mean once per person, across their phone, a cleared cache and the
+   * shared café machine.
+   *
+   * Idempotent and unconditional — writing the same release twice is a no-op,
+   * and there is nothing to guard against a second dismissal of the same dialog.
+   */
+  @Patch('me/release-notes')
+  @ApiOperation({ summary: 'Mark the current release notes as read' })
+  async seenRelease(@CurrentUser() principal: Principal) {
+    await this.prisma.db.user.update({
+      where: { id: principal.user.id },
+      data: { seenReleaseVersion: CURRENT_RELEASE },
+    });
+    return { release: CURRENT_RELEASE };
+  }
 
   @Get('me')
   @ApiOperation({
@@ -159,6 +180,17 @@ export class MeController {
       period,
       unreadNotifications,
       settings,
+      /*
+       * Whether to open the "what's new" dialog, decided HERE rather than by
+       * the client comparing strings.
+       *
+       * The server knows the release it is serving and what this person has been
+       * shown; the client would have to be told both and then get the comparison
+       * right. One boolean is also one thing to change when the rule changes —
+       * showing notes only to people who existed before the release, say.
+       */
+      showReleaseNotes: user.seenReleaseVersion !== CURRENT_RELEASE,
+      release: CURRENT_RELEASE,
     };
   }
 

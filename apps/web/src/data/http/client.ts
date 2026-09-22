@@ -272,6 +272,9 @@ export const httpClient: KudoraApi = {
 
   getMe: () => request<MeBundle>('/me'),
 
+  /** "I have read the release notes." Once per PERSON, not per browser. */
+  markReleaseNotesSeen: () => request<{ release: string }>('/me/release-notes', { method: 'PATCH' }),
+
   getOpenSurveys: () => request<SurveyDto[]>('/surveys'),
   submitSurvey: (surveyId: string, answers: SurveyAnswerInput[]) =>
     request<void>(`/surveys/${surveyId}/responses`, {
