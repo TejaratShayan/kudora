@@ -36,17 +36,23 @@ import {
 import type { AdminSurveyDto, SurveyCadence, SurveyStatus } from '@/data/types';
 
 /**
- * A question the editor writes is a colleague's-name question.
+ * Two kinds of survey, chosen once for the whole survey.
  *
- * There was an "answered with" picker offering a 1–5 scale or a name, and it did
- * not make sense on this screen: the surveys written here are about people —
- * "best employee of the year" — and a picker whose other option produces a
- * different kind of survey is a way to write the wrong one. It is gone.
+ *   NOMINATION  "Employee of the year". The survey IS the question: its title
+ *               asks it and the answer is a colleague's name, so there is no
+ *               question box to fill in — a title, a description and who can
+ *               be named are the whole survey. Stored as a single
+ *               PEER_NOMINATION question whose wording is the title.
+ *   SCALE       A pulse: one or more questions, each answered on the 1–5
+ *               frequency scale. Here the questions are the content, so the
+ *               boxes are back.
  *
- * SCALE stays in the type because surveys written before the change still have
- * scale questions, and editing one must not quietly turn it into something
- * else: an existing question keeps whatever kind it was created with.
+ * The choice used to be made per QUESTION, which let one survey mix the two
+ * and made a nomination survey look like it needed a question written for it.
+ * It is per survey now, and fixed once anybody has answered.
  */
+type SurveyType = 'NOMINATION' | 'SCALE';
+
 type QuestionKind = 'SCALE' | 'PEER_NOMINATION';
 
 interface QuestionDraft {
@@ -64,6 +70,12 @@ interface QuestionDraft {
 }
 
 interface Draft {
+  type: SurveyType;
+  /**
+   * NOMINATION only — who can be named. `null` is everyone (the default, every
+   * box ticked). See `nominationCandidates`.
+   */
+  candidates: string[] | null;
   /** Set when editing; absent for a new survey. */
   editing?: {
     id: string;
@@ -99,12 +111,27 @@ const STATUS_TONE: Record<SurveyStatus, 'neutral' | 'accent' | 'warn'> = {
 };
 
 function emptyQuestion(): QuestionDraft {
-  return { prompt: { en: '', fa: '' }, kind: 'PEER_NOMINATION', candidates: null };
+  return { prompt: { en: '', fa: '' }, kind: 'SCALE', candidates: null };
+}
+
+/**
+ * Which kind a stored survey is. Exactly one nomination question is a
+ * NOMINATION survey; anything else is shown as questions — which is also how a
+ * survey written while the kind was chosen per question (a mix, or several
+ * nominations) stays editable without being reshaped into something it is not.
+ */
+function surveyTypeOf(survey: AdminSurveyDto): SurveyType {
+  return survey.questions.length === 1 && survey.questions[0]?.kind === 'PEER_NOMINATION'
+    ? 'NOMINATION'
+    : 'SCALE';
 }
 
 /** An existing survey as the editor holds it. */
 function draftFrom(survey: AdminSurveyDto): Draft {
+  const type = surveyTypeOf(survey);
   return {
+    type,
+    candidates: type === 'NOMINATION' ? nominationCandidates(survey.questions[0]?.options) : null,
     editing: {
       id: survey.id,
       locked: survey.responseCount > 0,
@@ -122,11 +149,17 @@ function draftFrom(survey: AdminSurveyDto): Draft {
     questions: survey.questions.map((question) => ({
       id: question.id,
       prompt: question.prompt,
-      // Whatever it was created as — see the note on QuestionKind.
       kind: question.kind === 'SCALE' ? 'SCALE' : 'PEER_NOMINATION',
       candidates: nominationCandidates(question.options),
     })),
   };
+}
+
+/** What a question is sent as. */
+function questionOptions(q: QuestionDraft): Record<string, unknown> | null {
+  if (q.kind === 'SCALE') return { min: 1, max: 5 };
+  // Null for everyone, resolved when somebody answers; a list once narrowed.
+  return q.candidates === null ? null : { candidates: q.candidates };
 }
 
 function isoDay(offsetDays: number): string {
@@ -164,6 +197,8 @@ export default function SurveysAdminPage() {
 
   function openNew(): void {
     setDraft({
+      type: 'NOMINATION',
+      candidates: null,
       slug: '',
       title: { en: '', fa: '' },
       description: { en: '', fa: '' },
@@ -195,21 +230,31 @@ export default function SurveysAdminPage() {
           ? editing.closesAt
           : new Date(`${draft.closesAt}T23:59:59Z`).toISOString(),
       minResponsesToReveal: draft.minResponsesToReveal,
-      questions: draft.questions.map((q, i) => ({
-        ...(q.id === undefined ? {} : { id: q.id }),
-        kind: q.kind,
-        prompt: q.prompt,
-        // A nomination's options are its shortlist — or null for everyone,
-        // resolved when somebody answers rather than frozen into the question.
-        options:
-          q.kind === 'SCALE'
-            ? { min: 1, max: 5 }
-            : q.candidates === null
-              ? null
-              : { candidates: q.candidates },
-        required: true,
-        sortOrder: i,
-      })),
+      questions:
+        draft.type === 'NOMINATION'
+          ? [
+              {
+                // Kept when editing, so the votes already cast stay attached.
+                ...(draft.questions[0]?.kind === 'PEER_NOMINATION' && draft.questions[0].id
+                  ? { id: draft.questions[0].id }
+                  : {}),
+                kind: 'PEER_NOMINATION' as const,
+                // The survey's title IS its question. Stored as the wording so
+                // the results screen and the answer screen have one to show.
+                prompt: draft.title,
+                options: draft.candidates === null ? null : { candidates: draft.candidates },
+                required: true,
+                sortOrder: 0,
+              },
+            ]
+          : draft.questions.map((q, i) => ({
+              ...(q.id === undefined ? {} : { id: q.id }),
+              kind: q.kind,
+              prompt: q.prompt,
+              options: questionOptions(q),
+              required: true,
+              sortOrder: i,
+            })),
     };
     try {
       if (editing) {
@@ -232,14 +277,18 @@ export default function SurveysAdminPage() {
     /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(draft.slug.trim()) &&
     draft.title.en.trim().length > 0 &&
     draft.title.fa.trim().length > 0 &&
-    draft.questions.every((q) => q.prompt.en.trim().length > 0 && q.prompt.fa.trim().length > 0) &&
-    // One candidate is an announcement with a form attached, not a vote.
-    draft.questions.every(
-      (q) =>
-        q.kind !== 'PEER_NOMINATION' ||
-        q.candidates === null ||
-        q.candidates.length >= MIN_NOMINATION_CANDIDATES,
-    ) &&
+    (draft.type === 'NOMINATION'
+      ? // One candidate is an announcement with a form attached, not a vote.
+        draft.candidates === null || draft.candidates.length >= MIN_NOMINATION_CANDIDATES
+      : draft.questions.length > 0 &&
+        draft.questions.every(
+          (q) =>
+            q.prompt.en.trim().length > 0 &&
+            q.prompt.fa.trim().length > 0 &&
+            (q.kind !== 'PEER_NOMINATION' ||
+              q.candidates === null ||
+              q.candidates.length >= MIN_NOMINATION_CANDIDATES),
+        )) &&
     draft.closesAt > draft.opensAt &&
     draft.minResponsesToReveal >= 2;
 
@@ -306,6 +355,40 @@ export default function SurveysAdminPage() {
                 {t('surveysAdmin.lockedNote', { count: draft.editing?.responses ?? 0 })}
               </p>
             )}
+
+            {/*
+              The same segmented control the wall and the leaderboard use. Fixed
+              once anybody has answered: turning a nomination into a scale would
+              leave votes that no question can hold.
+            */}
+            <Field label={t('surveysAdmin.field.type')}>
+              <div className="seg-track self-start" role="radiogroup" aria-label={t('surveysAdmin.field.type')}>
+                {(['NOMINATION', 'SCALE'] as const).map((type) => (
+                  <button
+                    key={type}
+                    type="button"
+                    role="radio"
+                    aria-checked={draft.type === type}
+                    aria-pressed={draft.type === type}
+                    disabled={locked && draft.type !== type}
+                    onClick={() =>
+                      setDraft({
+                        ...draft,
+                        type,
+                        // A scale survey needs a question to start from.
+                        questions:
+                          type === 'SCALE' && !draft.questions.some((q) => q.kind === 'SCALE')
+                            ? [emptyQuestion()]
+                            : draft.questions,
+                      })
+                    }
+                    className="seg-item pressable disabled:opacity-40"
+                  >
+                    {t(`surveysAdmin.type.${type}`)}
+                  </button>
+                ))}
+              </div>
+            </Field>
 
             <Field label={t('catalogue.field.slug')} hint={t('labels.slugHint')}>
               <TextInput
@@ -388,80 +471,95 @@ export default function SurveysAdminPage() {
               )}
             </Field>
 
-            <div>
-              <p className="label-section mb-2">{t('surveysAdmin.questions')}</p>
-              <p className="mb-3 max-w-[54ch] text-sm text-muted-2">
-                {t('surveysAdmin.questionsHint')}
-              </p>
+            {draft.type === 'NOMINATION' ? (
+              /*
+                No question box: the title asks it. Only who can be named is
+                left to decide, and by default it is everybody.
+              */
+              <div>
+                <p className="max-w-[58ch] text-sm text-muted-2">{t('surveysAdmin.nominationHint')}</p>
+                <CandidatePicker
+                  disabled={locked}
+                  value={draft.candidates}
+                  onChange={(candidates) => setDraft({ ...draft, candidates })}
+                />
+              </div>
+            ) : (
+              <div>
+                <p className="label-section mb-2">{t('surveysAdmin.questions')}</p>
+                <p className="mb-3 max-w-[54ch] text-sm text-muted-2">
+                  {t('surveysAdmin.questionsHint')}
+                </p>
 
-              <div className="flex flex-col gap-4">
-                {draft.questions.map((question, index) => (
-                  <div key={index} className="rounded-card border border-line bg-surface p-4">
-                    <div className="mb-2 flex items-center justify-between gap-3">
-                      <span className="label-caps">
-                        {t('surveysAdmin.question', { n: formatNumber(index + 1, locale) })}
-                      </span>
-                      {!locked && draft.questions.length > 1 && (
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          onClick={() =>
-                            setDraft({
-                              ...draft,
-                              questions: draft.questions.filter((_, i) => i !== index),
-                            })
-                          }
-                        >
-                          {t('surveysAdmin.removeQuestion')}
-                        </Button>
-                      )}
-                    </div>
-                    <I18nInput
-                      multiline
-                      value={question.prompt}
-                      onChange={(prompt) =>
-                        setDraft({
-                          ...draft,
-                          questions: draft.questions.map((q, i) =>
-                            i === index ? { ...q, prompt } : q,
-                          ),
-                        })
-                      }
-                    />
-
-                    {question.kind === 'PEER_NOMINATION' && (
-                      <CandidatePicker
-                        disabled={locked}
-                        value={question.candidates}
-                        onChange={(candidates) =>
+                <div className="flex flex-col gap-4">
+                  {draft.questions.map((question, index) => (
+                    <div key={index} className="rounded-card border border-line bg-surface p-4">
+                      <div className="mb-2 flex items-center justify-between gap-3">
+                        <span className="label-caps">
+                          {t('surveysAdmin.question', { n: formatNumber(index + 1, locale) })}
+                        </span>
+                        {!locked && draft.questions.length > 1 && (
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            onClick={() =>
+                              setDraft({
+                                ...draft,
+                                questions: draft.questions.filter((_, i) => i !== index),
+                              })
+                            }
+                          >
+                            {t('surveysAdmin.removeQuestion')}
+                          </Button>
+                        )}
+                      </div>
+                      <I18nInput
+                        multiline
+                        value={question.prompt}
+                        onChange={(prompt) =>
                           setDraft({
                             ...draft,
                             questions: draft.questions.map((q, i) =>
-                              i === index ? { ...q, candidates } : q,
+                              i === index ? { ...q, prompt } : q,
                             ),
                           })
                         }
                       />
-                    )}
-                  </div>
-                ))}
-              </div>
 
-              {!locked && (
-                <Button
-                  className="mt-3"
-                  size="sm"
-                  onClick={() =>
-                    setDraft({
-                      ...draft,
-                      questions: [...draft.questions, emptyQuestion()],
-                    })
-                  }
-                >
-                  {t('surveysAdmin.addQuestion')}
-                </Button>
-              )}
-            </div>
+                      {question.kind === 'PEER_NOMINATION' && (
+                        <CandidatePicker
+                          disabled={locked}
+                          value={question.candidates}
+                          onChange={(candidates) =>
+                            setDraft({
+                              ...draft,
+                              questions: draft.questions.map((q, i) =>
+                                i === index ? { ...q, candidates } : q,
+                              ),
+                            })
+                          }
+                        />
+                      )}
+                    </div>
+                  ))}
+                </div>
+
+                {!locked && (
+                  <Button
+                    className="mt-3"
+                    size="sm"
+                    onClick={() =>
+                      setDraft({
+                        ...draft,
+                        questions: [...draft.questions, emptyQuestion()],
+                      })
+                    }
+                  >
+                    {t('surveysAdmin.addQuestion')}
+                  </Button>
+                )}
+              </div>
+            )}
 
             {!valid && <p className="text-sm text-muted-2">{t('labels.incomplete')}</p>}
           </>

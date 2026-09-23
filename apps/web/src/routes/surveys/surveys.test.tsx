@@ -62,8 +62,10 @@ describe('answering a nomination survey', () => {
       client.setQueryData(qk.people('', ''), fx.users);
     });
 
-    // The question itself.
-    expect(html).toContain(nomination!.questions[0]!.prompt.fa);
+    // The title IS the question for a nomination survey, so it is asked once —
+    // not printed again as a question underneath it.
+    expect(html).toContain(nomination!.title.fa);
+    expect(html).not.toContain(`>${nomination!.questions[0]!.prompt.fa}<`);
     // And the colleagues, by name — the options ARE the company.
     expect(colleagues.length).toBeGreaterThan(3);
     for (const person of colleagues.slice(0, 4)) {

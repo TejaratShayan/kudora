@@ -85,6 +85,8 @@ function SurveyCard({ survey }: { survey: SurveyDto }) {
   const [nominees, setNominees] = useState<Record<string, UserSummary>>({});
 
   const questions = survey.questions.filter((q) => ANSWERABLE.has(q.kind));
+  const titleIsTheQuestion =
+    questions.length === 1 && questions[0]?.kind === 'PEER_NOMINATION';
   const answered = survey.hasResponded;
 
   const unanswered = questions.filter(
@@ -160,9 +162,16 @@ function SurveyCard({ survey }: { survey: SurveyDto }) {
       <div className="mt-5 flex flex-col gap-6">
         {questions.map((question) => (
           <div key={question.id}>
-            <p className="text-lg leading-[1.5] font-semibold text-ink">
-              {question.prompt[locale] || question.prompt.en}
-            </p>
+            {/*
+              A nomination survey's title IS its question, and its one question
+              stores the title as wording. Printing it again under the title
+              would ask the same thing twice.
+            */}
+            {!titleIsTheQuestion && (
+              <p className="text-lg leading-[1.5] font-semibold text-ink">
+                {question.prompt[locale] || question.prompt.en}
+              </p>
+            )}
 
             {question.kind === 'SCALE' ? (
               <div className="mt-3 flex flex-wrap gap-2">
