@@ -13,7 +13,15 @@
  */
 import { Injectable, Logger } from '@nestjs/common';
 
-import { canReveal, meanScore, tally, topRated, SURVEY_DEFAULTS } from '@kudora/shared';
+import {
+  canReveal,
+  meanScore,
+  MIN_NOMINATION_CANDIDATES,
+  nominationCandidates,
+  tally,
+  topRated,
+  SURVEY_DEFAULTS,
+} from '@kudora/shared';
 
 import { Prisma } from '../generated/prisma/client.js';
 import { AUDIT_ACTIONS, AuditService } from '../audit/audit.service.js';
@@ -142,6 +150,12 @@ export class SurveysService {
         if (subject === userId) {
           throw new AppException('VALIDATION_FAILED', 'You cannot nominate yourself');
         }
+        // The picker only offers the shortlist; this is the same rule for a
+        // client that did not use the picker.
+        const shortlist = nominationCandidates(question.options);
+        if (shortlist !== null && !shortlist.includes(subject)) {
+          throw new AppException('VALIDATION_FAILED', 'That colleague is not a candidate in this survey');
+        }
         nominated.add(subject);
       }
     }
@@ -264,6 +278,47 @@ export class SurveysService {
       select: { id: true },
     });
     if (clash !== null) throw new AppException('CONFLICT', 'A survey with that slug already exists');
+
+    /*
+     * A nomination's shortlist, checked before anything is written.
+     *
+     * `options` is free JSON as far as the schema is concerned, so this is the
+     * only thing standing between an administrator's typo — or a stale editor
+     * holding somebody who has since left — and a survey whose ballot offers a
+     * person nobody can vote for. Every id must be somebody who could be
+     * nominated TODAY: active, not suspended, a person rather than a service
+     * account. `null` (everyone) needs no check; it is resolved at answer time.
+     */
+    for (const question of input.questions) {
+      if (question.kind !== 'PEER_NOMINATION') continue;
+      const shortlist = nominationCandidates(question.options);
+      if (shortlist === null) {
+        question.options = null;
+        continue;
+      }
+      if (shortlist.length < MIN_NOMINATION_CANDIDATES) {
+        throw new AppException(
+          'VALIDATION_FAILED',
+          `A nomination needs at least ${MIN_NOMINATION_CANDIDATES} candidates`,
+        );
+      }
+      const eligible = await this.prisma.db.user.count({
+        where: {
+          id: { in: shortlist },
+          isActive: true,
+          suspendedAt: null,
+          isServiceAccount: false,
+        },
+      });
+      if (eligible !== shortlist.length) {
+        throw new AppException(
+          'VALIDATION_FAILED',
+          'One of those candidates cannot be nominated — they may have left or been suspended',
+        );
+      }
+      // Stored normalised: de-duplicated, and nothing else riding along in the JSON.
+      question.options = { candidates: shortlist };
+    }
 
     const floor = Math.max(
       input.minResponsesToReveal,

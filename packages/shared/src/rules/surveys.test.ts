@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  nominationCandidates,
   SCORE_SCALE,
   SURVEY_DEFAULTS,
   canReveal,
@@ -185,5 +186,21 @@ describe('isSurveyCriteria', () => {
     expect(isSurveyCriteria(null)).toBe(false);
     expect(isSurveyCriteria('SURVEY_TOP_RATED')).toBe(false);
     expect(isSurveyCriteria({})).toBe(false);
+  });
+});
+
+describe('nominationCandidates', () => {
+  it('reads null, an empty object and a missing key as EVERYONE', () => {
+    expect(nominationCandidates(null)).toBeNull();
+    expect(nominationCandidates({})).toBeNull();
+    expect(nominationCandidates({ min: 1, max: 5 })).toBeNull();
+  });
+
+  it('returns an explicit shortlist, de-duplicated', () => {
+    expect(nominationCandidates({ candidates: ['a', 'b', 'a'] })).toEqual(['a', 'b']);
+  });
+
+  it('drops anything that is not an id rather than trusting stored JSON', () => {
+    expect(nominationCandidates({ candidates: ['a', 7, null, 'b'] })).toEqual(['a', 'b']);
   });
 });

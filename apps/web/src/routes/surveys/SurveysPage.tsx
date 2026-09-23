@@ -10,6 +10,8 @@ import { Button } from '@/components/primitives/Button';
 import { PageHeader } from '@/components/primitives/PageHeader';
 import { EmptyState } from '@/components/primitives/EmptyState';
 import { FeedSkeleton } from '@/components/primitives/Skeleton';
+import { nominationCandidates } from '@kudora/shared';
+
 import { useMe, useOpenSurveys, usePeople, useSubmitSurvey } from '@/data/queries';
 import type { SurveyAnswerInput, SurveyDto, SurveyQuestionDto, UserSummary } from '@/data/types';
 
@@ -258,9 +260,22 @@ function NominationPicker({
   const people = usePeople(query.trim(), '');
   const myId = me.data?.user.id;
 
+  /*
+   * The shortlist, when the administrator narrowed one — `null` is everyone.
+   * Filtered here so the picker never offers somebody the server will refuse;
+   * the API checks the same list with the same shared reader.
+   */
+  const shortlist = useMemo(() => {
+    const ids = nominationCandidates(question.options);
+    return ids === null ? null : new Set(ids);
+  }, [question.options]);
+
   const roster = useMemo(
-    () => (people.data ?? []).filter((person) => person.id !== myId),
-    [people.data, myId],
+    () =>
+      (people.data ?? []).filter(
+        (person) => person.id !== myId && (shortlist === null || shortlist.has(person.id)),
+      ),
+    [people.data, myId, shortlist],
   );
 
   if (picked !== null) {

@@ -255,3 +255,106 @@ describe('the shape a client must send', () => {
     expect(parsed.success).toBe(false);
   });
 });
+
+/**
+ * The shortlist: every employee by default, narrowed by unticking.
+ *
+ * The editor ticks everybody and saves that as `null`, resolved at answer time,
+ * so a joiner is still a candidate. Once somebody is unticked it stores an
+ * explicit list, and then that list is the ballot — on the server, not only in
+ * the picker, because a client that skips the picker can post any uuid.
+ */
+describe('a nomination shortlist', () => {
+  let surveys: SurveysService;
+  let admin: { id: string };
+
+  beforeEach(async () => {
+    const prismaService = { db: prisma } as unknown as PrismaService;
+    surveys = new SurveysService(
+      prismaService,
+      new SettingsService(prismaService),
+      new AuditService(prismaService),
+    );
+    admin = await makeUser();
+  });
+
+  async function create(options: Record<string, unknown> | null) {
+    return surveys.create(
+      {
+        slug: `short-${randomUUID().slice(0, 8)}`,
+        title: { en: 'Employee of the year', fa: 'کارمند سال' },
+        description: { en: 'Name one colleague', fa: 'یک همکار را نام ببر' },
+        cadence: 'ONE_OFF',
+        opensAt: new Date(Date.now() - 3600_000),
+        closesAt: new Date(Date.now() + 3600_000),
+        audience: { departmentIds: [], roles: [] },
+        minResponsesToReveal: 2,
+        seasonId: null,
+        questions: [
+          {
+            kind: 'PEER_NOMINATION',
+            prompt: { en: 'Who?', fa: 'چه کسی؟' },
+            options,
+            required: true,
+            sortOrder: 0,
+          },
+        ],
+      },
+      admin.id,
+      { ip: null, userAgent: null },
+    );
+  }
+
+  it('stores EVERYONE as null, so a joiner is still a candidate', async () => {
+    const survey = await create(null);
+    expect(survey.questions[0]?.options).toBeNull();
+  });
+
+  it('stores an explicit shortlist, de-duplicated', async () => {
+    const a = await makeUser();
+    const b = await makeUser();
+    const survey = await create({ candidates: [a.id, b.id, a.id] });
+    expect(survey.questions[0]?.options).toEqual({ candidates: [a.id, b.id] });
+  });
+
+  it('REFUSES a shortlist of one — that is an announcement, not a vote', async () => {
+    const a = await makeUser();
+    await expect(create({ candidates: [a.id] })).rejects.toThrow(/at least 2/i);
+  });
+
+  it('REFUSES a candidate who has left', async () => {
+    const a = await makeUser();
+    const gone = await makeUser();
+    await prisma.user.update({ where: { id: gone.id }, data: { isActive: false } });
+    await expect(create({ candidates: [a.id, gone.id] })).rejects.toThrow(/cannot be nominated/i);
+  });
+
+  it('REFUSES A VOTE FOR SOMEBODY OFF THE SHORTLIST, whatever the client sent', async () => {
+    const a = await makeUser();
+    const b = await makeUser();
+    const outsider = await makeUser();
+    const survey = await create({ candidates: [a.id, b.id] });
+    await prisma.survey.update({ where: { id: survey.id }, data: { status: 'OPEN' } });
+    const questionId = survey.questions[0]!.id;
+
+    const voter = await makeUser();
+    await expect(
+      surveys.respond(voter.id, survey.id, [{ questionId, subjectUserId: outsider.id }]),
+    ).rejects.toThrow(/not a candidate/i);
+
+    await surveys.respond(voter.id, survey.id, [{ questionId, subjectUserId: a.id }]);
+    expect(await prisma.surveyAnswer.count({ where: { questionId, subjectUserId: a.id } })).toBe(1);
+  });
+
+  it('accepts anyone on an everyone-survey, including somebody who joined after it was written', async () => {
+    const survey = await create(null);
+    await prisma.survey.update({ where: { id: survey.id }, data: { status: 'OPEN' } });
+    const joiner = await makeUser();
+    const voter = await makeUser();
+
+    await surveys.respond(voter.id, survey.id, [
+      { questionId: survey.questions[0]!.id, subjectUserId: joiner.id },
+    ]);
+    expect(await prisma.surveyResponse.count({ where: { surveyId: survey.id } })).toBe(1);
+  });
+});

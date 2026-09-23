@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { MIN_NOMINATION_CANDIDATES } from '@kudora/shared';
+
 import { cn } from '@/lib/cn';
 import { DateField } from '@/components/primitives/DateField';
 import { useLocale } from '@/stores/ui';
@@ -25,6 +27,7 @@ import {
 import {
   useAdminSurveys,
   useCreateSurvey,
+  usePeople,
   useScoreSurvey,
   useSetSurveyStatus,
   useSurveyResults,
@@ -49,6 +52,13 @@ type QuestionKind = 'SCALE' | 'PEER_NOMINATION';
 interface QuestionDraft {
   prompt: { en: string; fa: string };
   kind: QuestionKind;
+  /**
+   * PEER_NOMINATION only. `null` is EVERYONE — the default, every box ticked —
+   * and is saved as `null` so it is resolved when somebody answers and a joiner
+   * is still a candidate. A list appears only once somebody is unticked, and
+   * then means exactly those people. See `nominationCandidates`.
+   */
+  candidates: string[] | null;
 }
 
 interface Draft {
@@ -112,7 +122,7 @@ export default function SurveysAdminPage() {
       opensAt: isoDay(0),
       closesAt: isoDay(14),
       minResponsesToReveal: 12,
-      questions: [{ prompt: { en: '', fa: '' }, kind: 'SCALE' }],
+      questions: [{ prompt: { en: '', fa: '' }, kind: 'SCALE', candidates: null }],
     });
     setError(null);
   }
@@ -132,9 +142,14 @@ export default function SurveysAdminPage() {
         questions: draft.questions.map((q, i) => ({
           kind: q.kind,
           prompt: q.prompt,
-          // A nomination has no options: its choices ARE the directory, resolved
-          // when somebody answers rather than frozen into the question.
-          options: q.kind === 'SCALE' ? { min: 1, max: 5 } : null,
+          // A nomination's options are its shortlist — or null for everyone,
+          // resolved when somebody answers rather than frozen into the question.
+          options:
+            q.kind === 'SCALE'
+              ? { min: 1, max: 5 }
+              : q.candidates === null
+                ? null
+                : { candidates: q.candidates },
           required: true,
           sortOrder: i,
         })),
@@ -152,6 +167,13 @@ export default function SurveysAdminPage() {
     draft.title.en.trim().length > 0 &&
     draft.title.fa.trim().length > 0 &&
     draft.questions.every((q) => q.prompt.en.trim().length > 0 && q.prompt.fa.trim().length > 0) &&
+    // One candidate is an announcement with a form attached, not a vote.
+    draft.questions.every(
+      (q) =>
+        q.kind !== 'PEER_NOMINATION' ||
+        q.candidates === null ||
+        q.candidates.length >= MIN_NOMINATION_CANDIDATES,
+    ) &&
     draft.closesAt > draft.opensAt &&
     draft.minResponsesToReveal >= 2;
 
@@ -346,6 +368,20 @@ export default function SurveysAdminPage() {
                         })
                       }
                     />
+
+                    {question.kind === 'PEER_NOMINATION' && (
+                      <CandidatePicker
+                        value={question.candidates}
+                        onChange={(candidates) =>
+                          setDraft({
+                            ...draft,
+                            questions: draft.questions.map((q, i) =>
+                              i === index ? { ...q, candidates } : q,
+                            ),
+                          })
+                        }
+                      />
+                    )}
                   </div>
                 ))}
               </div>
@@ -358,7 +394,7 @@ export default function SurveysAdminPage() {
                     ...draft,
                     questions: [
                       ...draft.questions,
-                      { prompt: { en: '', fa: '' }, kind: 'SCALE' },
+                      { prompt: { en: '', fa: '' }, kind: 'SCALE', candidates: null },
                     ],
                   })
                 }
@@ -554,6 +590,135 @@ function Results({ surveyId }: { surveyId: string }) {
           );
         })}
       </div>
+    </div>
+  );
+}
+
+/**
+ * The shortlist for a nomination: every employee, ALL TICKED by default.
+ *
+ * Defaulting to everyone is the point — "best employee of the company" is a
+ * question about the company, and an administrator should have to act to
+ * narrow it rather than act to make it complete. Unticking is how managers,
+ * last year's winner, or everyone outside one department are left out.
+ *
+ * The state is `null` for as long as nothing has been unticked, and becomes an
+ * explicit list the moment something is. Ticking the last box back turns it
+ * into `null` again, so "I unticked one person and changed my mind" saves the
+ * same survey as never having touched it.
+ */
+export function CandidatePicker({
+  value,
+  onChange,
+}: {
+  value: string[] | null;
+  onChange: (next: string[] | null) => void;
+}) {
+  const { t } = useTranslation();
+  const locale = useLocale();
+  const mono = numericFontClass(locale);
+  const [query, setQuery] = useState('');
+
+  // The whole directory: `/users` with no query is everybody who can be named.
+  const people = usePeople('', '');
+  const everyone = people.data ?? [];
+  const allIds = everyone.map((person) => person.id);
+
+  const selected = new Set(value ?? allIds);
+  const allTicked = value === null || allIds.every((id) => selected.has(id));
+
+  function commit(next: Set<string>): void {
+    // Everybody ticked is `null`, not a list of everybody — see above.
+    onChange(allIds.every((id) => next.has(id)) ? null : allIds.filter((id) => next.has(id)));
+  }
+
+  function toggle(id: string): void {
+    const next = new Set(selected);
+    if (next.has(id)) next.delete(id);
+    else next.add(id);
+    commit(next);
+  }
+
+  const term = query.trim().toLowerCase();
+  const shown =
+    term === ''
+      ? everyone
+      : everyone.filter((person) =>
+          [person.displayName, person.samAccountName, person.title ?? '']
+            .join(' ')
+            .toLowerCase()
+            .includes(term),
+        );
+
+  const count = allTicked ? everyone.length : selected.size;
+  const tooFew = !allTicked && count < MIN_NOMINATION_CANDIDATES;
+
+  return (
+    <div className="mt-4 rounded-card border border-line-soft bg-surface-alt/40 p-3.5">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span className="label-section">{t('surveysAdmin.candidates')}</span>
+        <span className={cn('text-sm', tooFew ? 'font-semibold text-danger' : 'text-muted-2', mono)}>
+          {t('surveysAdmin.candidatesCount', {
+            selected: formatNumber(count, locale),
+            total: formatNumber(everyone.length, locale),
+          })}
+        </span>
+      </div>
+      <p className="mt-1 max-w-[58ch] text-sm text-muted-2">
+        {allTicked ? t('surveysAdmin.candidatesAll') : t('surveysAdmin.candidatesSome')}
+      </p>
+
+      <div className="mt-3 flex flex-wrap items-center gap-3">
+        <label className="inline-flex items-center gap-2 text-base font-semibold text-ink">
+          <input
+            type="checkbox"
+            checked={allTicked}
+            // Partly ticked reads as partly ticked, not as "off".
+            ref={(node) => {
+              if (node) node.indeterminate = !allTicked && selected.size > 0;
+            }}
+            onChange={() => onChange(allTicked ? [] : null)}
+            className="size-4 accent-[var(--color-accent-strong)]"
+          />
+          {t('surveysAdmin.selectAll')}
+        </label>
+        <div className="min-w-[12rem] flex-1">
+          <TextInput value={query} onChange={setQuery} placeholder={t('surveysAdmin.searchPeople')} />
+        </div>
+      </div>
+
+      <ul className="mt-2.5 max-h-[16rem] overflow-y-auto pe-1">
+        {shown.map((person) => (
+          <li key={person.id}>
+            <label className="flex cursor-pointer items-center gap-2.5 rounded-bar px-2 py-1.5 hover:bg-surface">
+              <input
+                type="checkbox"
+                checked={selected.has(person.id)}
+                onChange={() => toggle(person.id)}
+                className="size-4 shrink-0 accent-[var(--color-accent-strong)]"
+              />
+              <Avatar user={person} size={22} decorative />
+              <span className="min-w-0 flex-1 truncate text-base text-ink">
+                <Bidi>{person.displayName}</Bidi>
+              </span>
+              {person.title !== null && (
+                <span className="hidden shrink-0 text-sm text-muted-3 sm:block">
+                  <Bidi>{person.title}</Bidi>
+                </span>
+              )}
+            </label>
+          </li>
+        ))}
+        {!people.isPending && shown.length === 0 && (
+          <li className="px-2 py-1.5 text-md text-muted-3">{t('surveys.noColleagues')}</li>
+        )}
+      </ul>
+
+      {tooFew && (
+        <p className="mt-2 text-sm font-semibold text-danger">
+          {t('surveysAdmin.tooFewCandidates', { count: MIN_NOMINATION_CANDIDATES })}
+        </p>
+      )}
     </div>
   );
 }

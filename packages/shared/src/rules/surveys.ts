@@ -177,3 +177,37 @@ export function topRated(
 
   return ranked.filter((s) => s.count >= cutoff).map((s) => s.userId);
 }
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Nomination candidates
+// ─────────────────────────────────────────────────────────────────────────────
+
+/**
+ * Fewer than this and it is not a vote. One candidate is an announcement with a
+ * form attached; the editor and the API both refuse it.
+ */
+export const MIN_NOMINATION_CANDIDATES = 2;
+
+/**
+ * Who a PEER_NOMINATION question may name — or `null`, meaning everyone.
+ *
+ * ── Why null and not a list of everybody ────────────────────────────────────
+ *
+ * The editor shows every employee ticked by default, and saving that unchanged
+ * stores `null` rather than seventy ids. `null` is resolved when somebody
+ * ANSWERS, so a colleague who joins after the survey was written is still a
+ * candidate — which is what "everyone" means to the person who left every box
+ * ticked. An explicit list is stored only once an administrator has actually
+ * narrowed it, and then it means exactly those people, deliberately: a
+ * shortlist of five finalists must not quietly grow a sixth.
+ *
+ * Shared because three places read it — the editor, the employee's picker and
+ * the API's check on the answer — and a shape two of them agreed on and the
+ * third did not would let the picker offer somebody the server then refuses.
+ */
+export function nominationCandidates(options: unknown): string[] | null {
+  if (typeof options !== 'object' || options === null) return null;
+  const list = (options as { candidates?: unknown }).candidates;
+  if (!Array.isArray(list)) return null;
+  return [...new Set(list.filter((id): id is string => typeof id === 'string'))];
+}

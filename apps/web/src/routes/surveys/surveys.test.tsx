@@ -23,6 +23,7 @@ import { initI18n } from '@/i18n';
 import { qk } from '@/data/queries';
 import * as fx from '@/data/mock/fixtures';
 import SurveysPage from './SurveysPage';
+import { CandidatePicker } from './SurveysAdminPage';
 import type { SurveyDto, SurveyResults } from '@/data/types';
 
 initI18n('fa');
@@ -174,5 +175,69 @@ describe('nomination results', () => {
     // The vote was really cast; dropping the row would change a total somebody counted.
     expect(question.nominations[1]?.count).toBe(1);
     expect(question.distribution).toEqual([]);
+  });
+});
+
+/**
+ * The shortlist, on both screens.
+ *
+ * The editor ticks every employee by default — "best employee of the company"
+ * is about the company — and the employee's picker then offers exactly the
+ * people left ticked.
+ */
+describe('nomination candidates', () => {
+  const people = fx.users;
+
+  function renderPicker(value: string[] | null): string {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    client.setQueryData(qk.people('', ''), people);
+    return renderToStaticMarkup(
+      <QueryClientProvider client={client}>
+        <CandidatePicker value={value} onChange={() => undefined} />
+      </QueryClientProvider>,
+    );
+  }
+
+  it('TICKS EVERYONE BY DEFAULT', () => {
+    const html = renderPicker(null);
+    const boxes = html.match(/type="checkbox"/g) ?? [];
+    const ticked = html.match(/type="checkbox"[^>]*checked=""/g) ?? [];
+
+    // One box per person plus "select all" — and every one of them ticked.
+    expect(boxes).toHaveLength(people.length + 1);
+    expect(ticked).toHaveLength(people.length + 1);
+  });
+
+  it('shows the count against the whole directory', () => {
+    const html = renderPicker([people[1]!.id, people[2]!.id]);
+    const ticked = html.match(/type="checkbox"[^>]*checked=""/g) ?? [];
+
+    // Two people ticked; "select all" is not.
+    expect(ticked).toHaveLength(2);
+    expect(html).toContain(`۲ از ${people.length.toLocaleString('fa-IR')}`);
+  });
+
+  it('warns on a shortlist of one', () => {
+    expect(renderPicker([people[1]!.id])).toContain('دست‌کم');
+  });
+
+  it('the employee is offered ONLY the shortlist', () => {
+    const [first, second, outsider] = colleagues;
+    const shortlisted: SurveyDto = {
+      ...nomination!,
+      questions: [
+        { ...nomination!.questions[0]!, options: { candidates: [first!.id, second!.id] } },
+      ],
+    };
+
+    const html = render(<SurveysPage />, (client) => {
+      client.setQueryData(qk.surveys, [shortlisted]);
+      client.setQueryData(qk.me, fx.meBundle);
+      client.setQueryData(qk.people('', ''), fx.users);
+    });
+
+    expect(html).toContain(first!.displayName);
+    expect(html).toContain(second!.displayName);
+    expect(html).not.toContain(outsider!.displayName);
   });
 });
