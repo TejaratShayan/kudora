@@ -1,4 +1,7 @@
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+
+import { LEADERBOARD_RANGES, type LeaderboardRange } from '@kudora/shared';
 
 import { Bidi } from '@/components/primitives/Bidi';
 import { cn } from '@/lib/cn';
@@ -22,15 +25,52 @@ import type { LeaderboardRow } from '@/data/types';
  */
 export default function LeaderboardPage() {
   const { t } = useTranslation();
-  const { data, isPending } = useLeaderboard();
+  /*
+   * The season is the default rather than the month, though the month is the
+   * one that moves: every existing link to this screen means the season, and
+   * silently re-scoping them would change what somebody already bookmarked.
+   */
+  const [range, setRange] = useState<LeaderboardRange>('season');
+  const { data, isPending } = useLeaderboard(range);
 
   const rows = data ?? [];
+  /* The window, mid-sentence, so both board subtitles follow the chosen tab
+     instead of claiming "this season" under a month's numbers. */
+  const during = t(`leaderboard.during.${range}`);
   const appreciated = [...rows].sort((a, b) => b.earned - a.earned).slice(0, 10);
   const generous = [...rows].sort((a, b) => b.given - a.given).slice(0, 10);
 
   return (
     <div className="page-shell screen-enter max-w-[900px]">
-      <PageHeader title={t('leaderboard.title')} subtitle={t('leaderboard.season')} />
+      <PageHeader title={t('leaderboard.title')} subtitle={t(`leaderboard.window.${range}`)} />
+
+      {/*
+        The same segmented control as the wall's direction switch and the
+        profile's Received/Given tabs, rather than a third kind of tab on the
+        third screen that needed one.
+
+        The order is month, year, season — narrowest first, which is also
+        most-changing first. A board people check weekly should not be the one
+        they have to reach past two others to find.
+      */}
+      <div className="mt-5 seg-track" role="tablist" aria-label={t('leaderboard.title')}>
+        {LEADERBOARD_RANGES.map((value) => (
+          <button
+            key={value}
+            type="button"
+            role="tab"
+            aria-selected={range === value}
+            onClick={() => setRange(value)}
+            className="seg-item pressable"
+          >
+            {t(`leaderboard.range.${value}`)}
+          </button>
+        ))}
+      </div>
+
+      {range !== 'season' && (
+        <p className="mt-2 text-xs text-muted-3">{t('leaderboard.calendarNote')}</p>
+      )}
 
       {isPending ? (
         <div className="mt-6">
@@ -40,13 +80,13 @@ export default function LeaderboardPage() {
         <div className="mt-6 grid gap-3 [grid-template-columns:repeat(auto-fit,minmax(300px,1fr))]">
           <Board
             title={t('leaderboard.mostAppreciated')}
-            subtitle={t('leaderboard.mostAppreciatedSub')}
+            subtitle={t('leaderboard.mostAppreciatedSub', { window: during })}
             rows={appreciated}
             valueOf={(row) => row.earned}
           />
           <Board
             title={t('leaderboard.mostGenerous')}
-            subtitle={t('leaderboard.mostGenerousSub')}
+            subtitle={t('leaderboard.mostGenerousSub', { window: during })}
             rows={generous}
             valueOf={(row) => row.given}
           />

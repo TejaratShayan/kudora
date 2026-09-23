@@ -16,7 +16,7 @@ import type { Principal } from '../../src/auth/principal.service.js';
  */
 
 const controller = (): PeopleController =>
-  new PeopleController({ db: prisma } as unknown as PrismaService);
+  new PeopleController({ db: prisma } as unknown as PrismaService, { company: { timezone: 'Asia/Tehran' } } as unknown as AppConfigService);
 
 const asPrincipal = (id: string): Principal =>
   ({ user: { id } }) as unknown as Principal;

@@ -226,11 +226,22 @@ export const en = {
 
   leaderboard: {
     title: 'Leaderboards',
-    season: 'This season',
+    /** The tab labels: one word each, because three words on a segmented control wrap. */
+    range: { month: 'Month', year: 'Year', season: 'Season' },
+    /** The same three as a page subtitle. */
+    window: { month: 'This month', year: 'This year', season: 'This season' },
+    /*
+     * And again, lower case, for the middle of a board's subtitle. Two key sets
+     * rather than lowercasing at the call site: `toLowerCase()` is a Latin-script
+     * assumption, and this product's primary locale has no case at all.
+     */
+    during: { month: 'this month', year: 'this year', season: 'this season' },
     mostAppreciated: 'Most appreciated',
-    mostAppreciatedSub: 'Kudos received this season',
+    mostAppreciatedSub: 'Kudos received {{window}}',
     mostGenerous: 'Most generous',
-    mostGenerousSub: 'Kudos given away this season',
+    mostGenerousSub: 'Kudos given away {{window}}',
+    /** Jalali, like every other period in this product. Mordad, not August. */
+    calendarNote: 'Month and year follow the Shamsi calendar.',
   },
 
   surveys: {

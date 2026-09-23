@@ -218,11 +218,16 @@ export const fa: Resources = {
 
   leaderboard: {
     title: 'جدول‌ها',
-    season: 'این فصل',
+    range: { month: 'ماه', year: 'سال', season: 'فصل' },
+    window: { month: 'این ماه', year: 'امسال', season: 'این فصل' },
+    /* Identical to `window` here: Persian has no case, and the split exists for
+       the locales that do. Kept rather than aliased, so the two can diverge. */
+    during: { month: 'این ماه', year: 'امسال', season: 'این فصل' },
     mostAppreciated: 'بیشترین قدردانی',
-    mostAppreciatedSub: 'کودوهای دریافتی این فصل',
+    mostAppreciatedSub: 'کودوهای دریافتی {{window}}',
     mostGenerous: 'بخشنده‌ترین‌ها',
-    mostGenerousSub: 'کودوهای بخشیده‌شده این فصل',
+    mostGenerousSub: 'کودوهای بخشیده‌شده {{window}}',
+    calendarNote: 'ماه و سال بر پایهٔ تقویم شمسی است.',
   },
 
   surveys: {

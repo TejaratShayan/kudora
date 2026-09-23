@@ -5,7 +5,12 @@ import { ProfilesService } from '../../src/profiles/profiles.service.js';
 import type { AppConfigService } from '../../src/config/config.service.js';
 import { CelebrationsService } from '../../src/celebrations/celebrations.service.js';
 import { SettingsService } from '../../src/settings/settings.service.js';
-import { earnedThisSeason } from '../../src/recognitions/earned-total.js';
+import {
+  countedRecognitions,
+  creditedTo,
+  earnedThisSeason,
+} from '../../src/recognitions/earned-total.js';
+import { fromJalali, toLeaderboardRange } from '@kudora/shared';
 import { makePeriod, makeUser, prisma } from '../setup/db.js';
 import type { PrismaService } from '../../src/prisma/prisma.service.js';
 
@@ -24,7 +29,7 @@ import type { PrismaService } from '../../src/prisma/prisma.service.js';
  */
 
 const controller = (): PeopleController =>
-  new PeopleController({ db: prisma } as unknown as PrismaService);
+  new PeopleController({ db: prisma } as unknown as PrismaService, { company: { timezone: 'Asia/Tehran' } } as unknown as AppConfigService);
 
 let counter = 0;
 
@@ -428,5 +433,146 @@ describe('the balances card agrees with the board', () => {
     expect(wallet.earnedBalance).toBe(100);
     expect((await rowFor(receiver.id))?.earned).toBe(70);
     expect(await earnedThisSeason({ db: prisma } as unknown as PrismaService, receiver.id)).toBe(70);
+  });
+});
+
+/**
+ * Three windows, and the two calendar ones are SHAMSI.
+ *
+ * The board had one — the active season, or all time on a deployment that never
+ * declared one, under a heading that said "this season" either way. Month and
+ * year are the two people were actually asking for, and both have to be Jalali:
+ * the allowance period is already a Jalali month and the rollover already opens
+ * on the first of one, so a board that split the year in January would disagree
+ * with every other period boundary in the product.
+ *
+ * `instant` is passed explicitly throughout. A test that asks for "this month"
+ * and runs on the last day of Esfand is a test that fails once a year.
+ */
+describe('the leaderboard window', () => {
+  const TZ = 'Asia/Tehran';
+  const service = (): PrismaService => ({ db: prisma }) as unknown as PrismaService;
+
+  /** 10 Mordad 1405 — mid-month and mid-year, so neither bound is a boundary case. */
+  const MID_MORDAD = fromJalali({ year: 1405, month: 5, day: 10 });
+
+  async function earnedIn(
+    receiver: string,
+    range: 'month' | 'year' | 'season',
+  ): Promise<number> {
+    const where = await countedRecognitions(service(), {
+      range,
+      timeZone: TZ,
+      instant: MID_MORDAD,
+    });
+    const sum = await prisma.recognition.aggregate({
+      where: { receiverId: receiver, ...where },
+      _sum: { amount: true, bonusAmount: true, forfeitedAmount: true },
+    });
+    return creditedTo({
+      amount: sum._sum.amount ?? 0,
+      bonusAmount: sum._sum.bonusAmount ?? 0,
+      forfeitedAmount: sum._sum.forfeitedAmount ?? 0,
+    });
+  }
+
+  it('MONTH counts Mordad and not Tir, and YEAR counts both', async () => {
+    const sender = await makeUser();
+    const receiver = await makeUser();
+
+    await thank({
+      sender: sender.id,
+      receiver: receiver.id,
+      amount: 40,
+      createdAt: fromJalali({ year: 1405, month: 5, day: 2 }),
+    });
+    await thank({
+      sender: sender.id,
+      receiver: receiver.id,
+      amount: 300,
+      createdAt: fromJalali({ year: 1405, month: 4, day: 28 }),
+    });
+
+    expect(await earnedIn(receiver.id, 'month')).toBe(40);
+    expect(await earnedIn(receiver.id, 'year')).toBe(340);
+  });
+
+  it('YEAR stops at Nowruz, not at 1 January', async () => {
+    const sender = await makeUser();
+    const receiver = await makeUser();
+
+    // 1 Farvardin 1405 is the first day of the year; 29 Esfand 1404 is the last
+    // day of the previous one — and both fall inside the same Gregorian year.
+    await thank({
+      sender: sender.id,
+      receiver: receiver.id,
+      amount: 70,
+      createdAt: fromJalali({ year: 1405, month: 1, day: 1 }),
+    });
+    await thank({
+      sender: sender.id,
+      receiver: receiver.id,
+      amount: 900,
+      createdAt: fromJalali({ year: 1404, month: 12, day: 29 }),
+    });
+
+    expect(await earnedIn(receiver.id, 'year')).toBe(70);
+  });
+
+  it('counts the LAST day of the month, which an off-by-one would drop', async () => {
+    const sender = await makeUser();
+    const receiver = await makeUser();
+
+    // Mordad has 31 days. A bound written as "< the 31st" loses a whole day of
+    // recognitions, and only for the people thanked on it.
+    await thank({
+      sender: sender.id,
+      receiver: receiver.id,
+      amount: 55,
+      createdAt: fromJalali({ year: 1405, month: 5, day: 31 }),
+    });
+
+    expect(await earnedIn(receiver.id, 'month')).toBe(55);
+  });
+
+  it('REFUSES a calendar window with no timezone rather than guessing one', async () => {
+    // Silently Gregorian or silently UTC is a board a few hours out of step with
+    // the allowance period, and nothing about the numbers would look wrong.
+    await expect(countedRecognitions(service(), { range: 'month' })).rejects.toThrow(
+      /timezone/i,
+    );
+  });
+
+  it('still excludes a withdrawn recognition in every window', async () => {
+    const sender = await makeUser();
+    const receiver = await makeUser();
+
+    await thank({
+      sender: sender.id,
+      receiver: receiver.id,
+      amount: 25,
+      createdAt: fromJalali({ year: 1405, month: 5, day: 4 }),
+    });
+    await thank({
+      sender: sender.id,
+      receiver: receiver.id,
+      amount: 800,
+      createdAt: fromJalali({ year: 1405, month: 5, day: 5 }),
+    });
+    await prisma.recognition.updateMany({
+      where: { receiverId: receiver.id, amount: 800 },
+      data: { deletedAt: new Date() },
+    });
+
+    expect(await earnedIn(receiver.id, 'month')).toBe(25);
+    expect(await earnedIn(receiver.id, 'year')).toBe(25);
+  });
+
+  it('an unrecognised range is the SEASON, not a 400', async () => {
+    // A board is a read somebody arrives at from a link. A stale bookmark should
+    // show the default board rather than an error page.
+    expect(toLeaderboardRange('quarter')).toBe('season');
+    expect(toLeaderboardRange(undefined)).toBe('season');
+    expect(toLeaderboardRange('month')).toBe('month');
   });
 });

@@ -39,7 +39,7 @@ function services() {
   const tokens = new TokenService(testConfig(), prismaService);
   return {
     suspension: new UserSuspensionController(prismaService, audit, principals, tokens),
-    people: new PeopleController(prismaService),
+    people: new PeopleController(prismaService, { company: { timezone: 'Asia/Tehran' } } as unknown as AppConfigService),
     principals,
     tokens,
   };

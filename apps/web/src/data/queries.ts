@@ -35,6 +35,7 @@ import type {
   VendorBankInput,
   UpdateDatesInput,
 } from './types';
+import type { LeaderboardRange } from '@kudora/shared';
 
 /**
  * Query keys in one place, as a tree.
@@ -53,6 +54,7 @@ export const qk = {
   recentRecipients: ['users', 'recent'] as const,
   notifications: ['notifications'] as const,
   leaderboard: ['leaderboard'] as const,
+  leaderboardRange: (range: LeaderboardRange) => ['leaderboard', range] as const,
   rewards: ['rewards'] as const,
   celebrations: ['celebrations'] as const,
   vendors: ['vendors'] as const,
@@ -282,8 +284,18 @@ export function useNotifications() {
   });
 }
 
-export function useLeaderboard() {
-  return useQuery({ queryKey: qk.leaderboard, queryFn: () => api.getLeaderboard() });
+/**
+ * One cache entry per window, so switching tabs does not refetch a board the
+ * person just looked at — and `qk.leaderboard` stays the PREFIX, so the
+ * invalidations that already exist (an avatar change, a suspension) still clear
+ * all three.
+ */
+export function useLeaderboard(range: LeaderboardRange) {
+  return useQuery({
+    queryKey: qk.leaderboardRange(range),
+    queryFn: () => api.getLeaderboard(range),
+    placeholderData: (previous) => previous,
+  });
 }
 
 export function useRewards() {

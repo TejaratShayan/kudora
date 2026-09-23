@@ -71,6 +71,7 @@ import type {
   CommentDto,
   UpdateDatesInput,
 } from '../types';
+import type { LeaderboardRange } from '@kudora/shared';
 
 /**
  * The real client, against `/api/v1`.
@@ -324,8 +325,13 @@ export const httpClient: KudoraApi = {
 
   markNotificationsRead: () => request<void>('/notifications/read', { method: 'POST' }),
 
-  getLeaderboard: () =>
-    request<LeaderboardRow[]>(`/leaderboard${qs({ type: 'MOST_APPRECIATED', scope: 'COMPANY' })}`),
+  /*
+   * `type` and `scope` used to ride along here and the API has never read
+   * either — a query string describing a board this endpoint does not have.
+   * `range` is a parameter it does read.
+   */
+  getLeaderboard: (range: LeaderboardRange) =>
+    request<LeaderboardRow[]>(`/leaderboard${qs({ range })}`),
 
   getRewards: () => request<RewardDto[]>('/rewards'),
 

@@ -31,7 +31,7 @@ const feed = (): RecognitionsController =>
   );
 
 const board = (): PeopleController =>
-  new PeopleController({ db: prisma } as unknown as PrismaService);
+  new PeopleController({ db: prisma } as unknown as PrismaService, { company: { timezone: 'Asia/Tehran' } } as unknown as AppConfigService);
 
 interface Cast {
   sender: string;

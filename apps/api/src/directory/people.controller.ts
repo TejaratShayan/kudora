@@ -22,6 +22,8 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { Prisma } from '../generated/prisma/client.js';
 import type { Principal } from '../auth/principal.service.js';
 import { countedRecognitions, creditedTo } from '../recognitions/earned-total.js';
+import { AppConfigService } from '../config/config.service.js';
+import { toLeaderboardRange } from '@kudora/shared';
 
 /**
  * The public shape of a person. Deliberately narrow: a display name, a face, a
@@ -77,7 +79,11 @@ const PEOPLE_ONLY = { isActive: true, isServiceAccount: false, suspendedAt: null
 @ApiTags('directory')
 @Controller()
 export class PeopleController {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    /* For the Jalali month and year bounds — see `countedRecognitions`. */
+    private readonly config: AppConfigService,
+  ) {}
 
   /**
    * The company directory, and the recipient picker, and the colleague search —
@@ -195,9 +201,12 @@ export class PeopleController {
   @ApiOperation({
     summary: 'Most appreciated and most generous',
     description:
-      'Computed from the ledger at request time. Opted-out people and service accounts are absent, not hidden.',
+      'Computed from the ledger at request time. Opted-out people and service accounts are absent, not hidden. `range` is `month`, `year` or `season` — the first two are JALALI, matching the allowance period, and an unrecognised value falls back to the season rather than being refused.',
   })
-  async leaderboard(@Query('department') department?: string) {
+  async leaderboard(
+    @Query('department') department?: string,
+    @Query('range') range?: string,
+  ) {
     const users = await this.prisma.db.user.findMany({
       where: { ...PEOPLE_ONLY, hideFromLeaderboard: false,
         ...(department === undefined || department === '' ? {} : { dept: { slug: department } }) },
@@ -208,11 +217,19 @@ export class PeopleController {
     const ids = users.map((u) => u.id);
 
     /*
-     * The same window, the same exclusions and the same arithmetic the profile
-     * and the balances card use — see `earned-total.ts`, which exists so the
-     * three figures people compare cannot drift apart again.
+     * The same exclusions and the same arithmetic the profile and the balances
+     * card use — see `earned-total.ts`, which exists so the three figures people
+     * compare cannot drift apart again. Only the WINDOW differs, and only here:
+     * this is the one surface that offers a choice of one.
+     *
+     * An unrecognised `range` becomes the season rather than a 400. A board is a
+     * read somebody arrives at from a link, and a stale bookmark should show the
+     * default board, not an error page.
      */
-    const counted = await countedRecognitions(this.prisma);
+    const counted = await countedRecognitions(this.prisma, {
+      range: toLeaderboardRange(range),
+      timeZone: this.config.company.timezone,
+    });
 
     // One pass over the season's recognitions rather than a query per person.
     const recognitions = await this.prisma.db.recognition.findMany({

@@ -9,6 +9,7 @@ import {
   normaliseSheba,
   type I18nText,
 } from '@kudora/shared';
+import type { LeaderboardRange } from '@kudora/shared';
 
 import type { KudoraApi } from '../client';
 import type {
@@ -1328,8 +1329,22 @@ export const mockClient: KudoraApi = {
     return delay(undefined, 80);
   },
 
-  getLeaderboard(): Promise<LeaderboardRow[]> {
-    return delay(fx.leaderboard.map((row) => ({ ...row, user: withAvatar(row.user) })));
+  getLeaderboard(range: LeaderboardRange): Promise<LeaderboardRow[]> {
+    /*
+     * The narrower the window, the smaller the numbers — the mock has one set of
+     * rows and scales them rather than carrying three fixtures that would drift.
+     * The ORDER is left alone: a board whose ranking changed with the tab would
+     * look like three real boards, and this one is not.
+     */
+    const share = range === 'month' ? 0.18 : range === 'year' ? 0.74 : 1;
+    return delay(
+      fx.leaderboard.map((row) => ({
+        ...row,
+        user: withAvatar(row.user),
+        earned: Math.round(row.earned * share),
+        given: Math.round(row.given * share),
+      })),
+    );
   },
 
   getRewards(): Promise<RewardDto[]> {

@@ -1,4 +1,7 @@
+import { toJalali, type LeaderboardRange } from '@kudora/shared';
+
 import { seasonWindow } from './season-window.js';
+import { jalaliMonthBounds, jalaliMonthStart } from '../common/time/company-time.js';
 
 import type { PrismaService } from '../prisma/prisma.service.js';
 import type { Prisma } from '../generated/prisma/client.js';
@@ -29,7 +32,44 @@ import type { Prisma } from '../generated/prisma/client.js';
  */
 
 /**
- * The recognitions a season figure counts.
+ * Opening and closing instants of a Jalali YEAR, in company time.
+ *
+ * A year ends exactly where the next begins, like the month bounds it is built
+ * from: subtracting a second to make it "23:59:59" leaves a one-second hole for
+ * a recognition to fall into and be counted by neither year.
+ */
+export function jalaliYearBounds(
+  year: number,
+  timeZone: string,
+): { opensAt: Date; closesAt: Date } {
+  return {
+    opensAt: jalaliMonthStart(year, 1, timeZone),
+    closesAt: jalaliMonthStart(year + 1, 1, timeZone),
+  };
+}
+
+export interface CountedOptions {
+  /**
+   * Which window. Defaults to the season, because that is what every "this
+   * season" figure on a profile and in the sidebar means — only the leaderboard
+   * asks for anything else.
+   */
+  range?: LeaderboardRange;
+  /**
+   * The company timezone, required for `month` and `year`.
+   *
+   * A Jalali boundary is placed at local midnight, and the allowance period is
+   * already opened on exactly this boundary. A board that used a different zone
+   * would put "this month" a few hours out of step with the allowance it ranks
+   * people's giving against.
+   */
+  timeZone?: string;
+  /** Overridable so a test can ask for a month that is not the one it runs in. */
+  instant?: Date;
+}
+
+/**
+ * The recognitions a figure counts, over the window it counts them in.
  *
  * Private ones INCLUDED, deliberately and by request: "private" is about who can
  * read the story, not about whether the coins are real. Withdrawn ones excluded —
@@ -37,8 +77,29 @@ import type { Prisma } from '../generated/prisma/client.js';
  */
 export async function countedRecognitions(
   prisma: PrismaService,
+  options: CountedOptions = {},
 ): Promise<Prisma.RecognitionWhereInput> {
-  return { deletedAt: null, ...(await seasonWindow(prisma)) };
+  const range = options.range ?? 'season';
+
+  if (range === 'season') {
+    // A deployment with no Season gets all-time, which is what it already got.
+    return { deletedAt: null, ...(await seasonWindow(prisma)) };
+  }
+
+  if (options.timeZone === undefined) {
+    // Loud rather than silently Gregorian or silently UTC: a window off by a few
+    // hours is a board that disagrees with the allowance period and with itself
+    // across a month boundary, and nothing about the numbers would look wrong.
+    throw new Error(`A ${range} leaderboard window needs the company timezone`);
+  }
+
+  const today = toJalali(options.instant ?? new Date());
+  const { opensAt, closesAt } =
+    range === 'month'
+      ? jalaliMonthBounds(today.year, today.month, options.timeZone)
+      : jalaliYearBounds(today.year, options.timeZone);
+
+  return { deletedAt: null, createdAt: { gte: opensAt, lt: closesAt } };
 }
 
 /**

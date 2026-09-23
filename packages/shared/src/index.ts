@@ -1,6 +1,7 @@
 export * from './audit-actions.js';
 export * from './constants.js';
 export * from './emoji.js';
+export * from './leaderboard.js';
 export * from './notifications.js';
 export * from './release.js';
 export * from './departments.js';

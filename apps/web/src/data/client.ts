@@ -69,6 +69,7 @@ import type {
 } from './types';
 import { mockClient } from './mock/client';
 import { httpClient } from './http/client';
+import type { LeaderboardRange } from '@kudora/shared';
 
 /**
  * THE data boundary.
@@ -113,7 +114,12 @@ export interface KudoraApi {
   getNotifications(): Promise<NotificationDto[]>;
   markNotificationsRead(): Promise<void>;
 
-  getLeaderboard(): Promise<LeaderboardRow[]>;
+  /**
+   * `range` is the WINDOW, not a filter: `month` and `year` are Jalali, matching
+   * the allowance period, and `season` is whatever the company declared one to
+   * be — or all time on a deployment that has never declared one.
+   */
+  getLeaderboard(range: LeaderboardRange): Promise<LeaderboardRow[]>;
   getRewards(): Promise<RewardDto[]>;
 
   /** Today's celebrations and the next few days. Every employee may read it. */
