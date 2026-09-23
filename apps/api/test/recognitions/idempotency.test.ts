@@ -6,6 +6,7 @@ import { PrismaClient } from '../../src/generated/prisma/client.js';
 import { RecognitionsService } from '../../src/recognitions/recognitions.service.js';
 import { SettingsService } from '../../src/settings/settings.service.js';
 import { TEST_DATABASE_URL, makePeriod, makeSeason, makeUser, prisma } from '../setup/db.js';
+import type { AppConfigService } from '../../src/config/config.service.js';
 import type { PrismaService } from '../../src/prisma/prisma.service.js';
 
 /**
@@ -45,7 +46,7 @@ afterAll(async () => {
 function serviceOver(client: PrismaClient): RecognitionsService {
   const db = { db: client } as unknown as PrismaService;
   const settings = new SettingsService(db);
-  return new RecognitionsService(db, settings, new ModerationService(db, settings));
+  return new RecognitionsService(db, settings, new ModerationService(db, settings), { company: { timezone: 'Asia/Tehran' } } as unknown as AppConfigService);
 }
 
 describe('sending the same recognition twice', () => {

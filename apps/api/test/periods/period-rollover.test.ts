@@ -148,6 +148,27 @@ describe('period rollover', () => {
     });
     expect(entry).not.toBeNull();
   });
+
+  /**
+   * This runs every night now, because the first of a Jalali month is not
+   * something cron can name (see PERIOD_ROLLOVER_CRON). Twenty-nine of those
+   * thirty runs open nothing and grant nobody, and an entry saying "period
+   * opened" on each of them would leave nobody able to tell which night was the
+   * one that did.
+   */
+  it('SAYS NOTHING on a night when nothing changed', async () => {
+    await makeUser();
+    const summary = await execute(service());
+
+    const after = await execute(service());
+    expect(after.granted).toBe(0);
+    expect(after.opened).toBe(false);
+
+    const entries = await prisma.auditLog.count({
+      where: { action: 'admin.period.opened', entityId: summary.periodId },
+    });
+    expect(entries).toBe(1);
+  });
 });
 
 /**

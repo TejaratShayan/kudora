@@ -112,6 +112,19 @@ function zonedMidnightUtc(year: number, month: number, day: number, timeZone: st
   return new Date(guess - (wallAsUtc - guess));
 }
 
+/**
+ * The first instant of the local day containing `instant`.
+ *
+ * What "today" has to mean for a per-day limit. A rolling 24 hours is a
+ * different rule wearing the same words: it tells somebody who sent their
+ * fifteenth at 18:00 that they cannot send at 09:00 the next morning, which is
+ * not what "15 a day" says to anyone reading it.
+ */
+export function startOfLocalDay(instant: Date, timeZone: string): Date {
+  const p = zonedParts(instant, timeZone);
+  return zonedMidnightUtc(p.year, p.month, p.day, timeZone);
+}
+
 /** First instant of a Jalali month, in the company timezone. */
 export function jalaliMonthStart(year: number, month: number, timeZone: string): Date {
   const g = fromJalali({ year, month, day: 1 });

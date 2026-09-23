@@ -198,7 +198,25 @@ export const envSchema = z.object({
   EARNED_BALANCE_EXPIRY: bool(false),
 
   // ── Scheduled jobs ─────────────────────────────────────────────────────────
-  PERIOD_ROLLOVER_CRON: cron.default('0 0 1 * *'),
+  /**
+   * DAILY, and not "the 1st of the month" — which is the trap this used to sit in.
+   *
+   * `0 0 1 * *` is the first of the GREGORIAN month. The allowance period is a
+   * JALALI month, and the two share a start date roughly never: 1 Mehr 1405 is
+   * 23 September 2026, so a rollover waiting for 1 October would have opened the
+   * month eight days late. Shahrivar was skipped outright, because a run that
+   * finally fires opens the period it finds itself in and the one before it has
+   * gone. Cron has no Jalali calendar and never will.
+   *
+   * So it asks every night instead. `PeriodRolloverService` is idempotent by
+   * construction — it opens the period for the current Jalali month if it is not
+   * open, and every grant is keyed (user, period) in the ledger — so a run on the
+   * 12th of a month is a few reads and no writes. Daily also survives an outage:
+   * the scheduler computes the NEXT occurrence from now, so a process that was
+   * down over the boundary never catches up a missed monthly slot, and everybody
+   * waits another month.
+   */
+  PERIOD_ROLLOVER_CRON: cron.default('0 0 * * *'),
   /**
    * The daily celebration run. 01:00 is after midnight in COMPANY_TIMEZONE — a
    * birthday is a local calendar date, so the run has to fall inside the day it

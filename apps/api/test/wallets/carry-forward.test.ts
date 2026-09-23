@@ -56,7 +56,7 @@ describe('an earned balance crosses the period boundary', () => {
     beforeEach(async () => {
       const db = prismaService();
       const settings = new SettingsService(db);
-      service = new RecognitionsService(db, settings, new ModerationService(db, settings));
+      service = new RecognitionsService(db, settings, new ModerationService(db, settings), config());
 
       sender = await makeUser();
       receiver = await makeUser();

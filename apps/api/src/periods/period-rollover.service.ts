@@ -190,6 +190,27 @@ export class PeriodRolloverService {
       totalKudos,
     };
 
+    /*
+     * Recorded only when something actually moved.
+     *
+     * This runs every night now, because a Jalali month cannot be expressed as a
+     * cron pattern (see PERIOD_ROLLOVER_CRON). On twenty-nine nights out of
+     * thirty it opens nothing, closes nothing and grants nobody — and an audit
+     * trail that says "period opened" on each of them is worse than no entry at
+     * all, because somebody reading it later cannot tell which night was the
+     * one. Same for the log line.
+     */
+    const changed =
+      summary.opened ||
+      summary.closedPrevious > 0 ||
+      summary.granted > 0 ||
+      summary.toppedUp > 0;
+
+    if (!changed) {
+      this.logger.debug(summary, 'Allowance period already open and granted; nothing to do');
+      return summary;
+    }
+
     await this.audit.record({
       action: AUDIT_ACTIONS.periodOpened,
       entityType: 'AllowancePeriod',

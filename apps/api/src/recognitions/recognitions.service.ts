@@ -9,12 +9,14 @@ import {
   type SendRecognitionInput,
 } from '@kudora/shared';
 
+import { AppConfigService } from '../config/config.service.js';
 import { AppException } from '../common/errors.js';
 import { findForbidden } from '@kudora/shared';
 import { ModerationService } from '../moderation/moderation.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { SettingsService } from '../settings/settings.service.js';
 import { ensureWallet } from '../wallets/ensure-wallet.js';
+import { startOfLocalDay } from '../common/time/company-time.js';
 import { Prisma } from '../generated/prisma/client.js';
 import type { TransactionClient } from '../prisma/prisma.service.js';
 
@@ -50,6 +52,7 @@ export class RecognitionsService {
     private readonly prisma: PrismaService,
     private readonly settings: SettingsService,
     private readonly moderation: ModerationService,
+    private readonly config: AppConfigService,
   ) {}
 
   async limits(): Promise<RecognitionLimits> {
@@ -100,7 +103,9 @@ export class RecognitionsService {
 
     const period = await this.prisma.db.allowancePeriod.findFirst({
       where: { status: 'OPEN' },
-      select: { id: true },
+      // `opensAt` because the per-recipient limit is scoped to THIS period, and
+      // the period is the only thing that knows when the month began.
+      select: { id: true, opensAt: true },
     });
     if (period === null) {
       throw new AppException('FEATURE_DISABLED', 'No allowance period is currently open');
@@ -157,7 +162,11 @@ export class RecognitionsService {
         throw new AppException('VALIDATION_FAILED', 'You cannot send Kudos to a deactivated account');
       }
 
-      await this.assertWithinRateLimits(tx, senderId, input, maxPerDay, maxPerRecipient);
+      await this.assertWithinRateLimits(tx, senderId, input, {
+        maxPerDay,
+        maxPerRecipient,
+        periodOpenedAt: period.opensAt,
+      });
 
       // Read once for however many receivers this send has: the sender is the
       // same person for all of them, and each notification stores their name.
@@ -418,36 +427,58 @@ export class RecognitionsService {
   /**
    * Anti-collusion limits (§5). Both are per-sender counts, so they are safe to read
    * inside the transaction that already holds the sender's wallet lock.
+   *
+   * ── BOTH WINDOWS USED TO BE ROLLING, AND NEITHER SHOULD BE ──────────────────
+   *
+   * They were `Date.now() - 24h` and `Date.now() - 30 days`, which are not the
+   * things the settings are named after and not what the messages say.
+   *
+   * The per-recipient one was the visible fault. `maxPerRecipientPerMonth` is 5,
+   * the refusal reads "you have already thanked that person 5 times this month",
+   * and a new month began this morning — but the count still reached back into
+   * the last one, so the answer was no for another week and a half. A rule that
+   * resets on a date people can see is a rule they can work with; a 30-day
+   * shadow trailing each individual send is not, and cannot be explained to the
+   * person it refuses. It is now scoped to the OPEN ALLOWANCE PERIOD, which is
+   * what "this month" means everywhere else in this product — the Jalali month
+   * the giving allowance itself resets on.
+   *
+   * The daily one has the same shape: a rolling 24 hours tells somebody who sent
+   * their fifteenth at 18:00 that they cannot send at 09:00 the next morning.
+   * It now counts from local midnight in the company timezone.
    */
   private async assertWithinRateLimits(
     tx: TransactionClient,
     senderId: string,
     input: SendRecognitionInput,
-    maxPerDay: number,
-    maxPerRecipient: number,
+    limits: { maxPerDay: number; maxPerRecipient: number; periodOpenedAt: Date },
   ): Promise<void> {
-    const dayAgo = new Date(Date.now() - 24 * 3600_000);
+    const dayStart = startOfLocalDay(new Date(), this.config.company.timezone);
     const today = await tx.recognition.count({
-      where: { senderId, createdAt: { gte: dayAgo }, deletedAt: null },
+      where: { senderId, createdAt: { gte: dayStart }, deletedAt: null },
     });
-    if (today + input.receiverIds.length > maxPerDay) {
+    if (today + input.receiverIds.length > limits.maxPerDay) {
       throw new AppException(
         'RATE_LIMITED',
-        `You can send at most ${maxPerDay} recognitions a day`,
-        { sentToday: today, limit: maxPerDay },
+        `You can send at most ${limits.maxPerDay} recognitions a day`,
+        { sentToday: today, limit: limits.maxPerDay },
       );
     }
 
-    const monthAgo = new Date(Date.now() - 30 * 24 * 3600_000);
     for (const receiverId of input.receiverIds) {
       const toThisPerson = await tx.recognition.count({
-        where: { senderId, receiverId, createdAt: { gte: monthAgo }, deletedAt: null },
+        where: {
+          senderId,
+          receiverId,
+          createdAt: { gte: limits.periodOpenedAt },
+          deletedAt: null,
+        },
       });
-      if (toThisPerson >= maxPerRecipient) {
+      if (toThisPerson >= limits.maxPerRecipient) {
         throw new AppException(
           'RATE_LIMITED',
-          `You have already thanked that person ${maxPerRecipient} times this month`,
-          { receiverId, limit: maxPerRecipient },
+          `You have already thanked that person ${limits.maxPerRecipient} times this month`,
+          { receiverId, limit: limits.maxPerRecipient },
         );
       }
     }

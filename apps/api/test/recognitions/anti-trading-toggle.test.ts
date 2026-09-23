@@ -4,6 +4,7 @@ import { RecognitionsService } from '../../src/recognitions/recognitions.service
 import { ModerationService } from '../../src/moderation/moderation.service.js';
 import { SettingsService } from '../../src/settings/settings.service.js';
 import { makePeriod, makeSeason, makeUser, prisma } from '../setup/db.js';
+import type { AppConfigService } from '../../src/config/config.service.js';
 import type { PrismaService } from '../../src/prisma/prisma.service.js';
 
 /**
@@ -47,6 +48,7 @@ describe('settings reach the send path', () => {
       prismaService,
       settings,
       new ModerationService(prismaService, settings),
+      { company: { timezone: 'Asia/Tehran' } } as unknown as AppConfigService,
     );
 
     sender = await makeUser();
