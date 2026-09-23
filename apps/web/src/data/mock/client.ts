@@ -2133,14 +2133,29 @@ export const mockClient: KudoraApi = {
       revealed,
       questions: survey.questions.map((q, qi) => ({
         questionId: q.id,
+        kind: q.kind,
         prompt: q.prompt,
-        meanBps: revealed ? 320 + qi * 40 : null,
-        distribution: revealed
-          ? [1, 2, 3, 4, 5].map((value) => ({
-              value,
-              count: Math.max(0, Math.round(survey.responseCount / 5) + (value === 4 ? 2 : 0)),
-            }))
-          : [],
+        meanBps: revealed && q.kind === 'SCALE' ? 320 + qi * 40 : null,
+        distribution:
+          revealed && q.kind === 'SCALE'
+            ? [1, 2, 3, 4, 5].map((value) => ({
+                value,
+                count: Math.max(0, Math.round(survey.responseCount / 5) + (value === 4 ? 2 : 0)),
+              }))
+            : [],
+        /*
+         * Descending, like the API's `orderBy: { count: 'desc' }`, and the last
+         * one deliberately has no `user`: somebody who has left still holds the
+         * votes they were given, and the screen has to draw that row.
+         */
+        nominations:
+          revealed && q.kind === 'PEER_NOMINATION'
+            ? fx.users.slice(0, 4).map((person, i) => ({
+                userId: person.id,
+                user: i === 3 ? null : person,
+                count: 6 - i,
+              }))
+            : [],
       })),
     });
   },

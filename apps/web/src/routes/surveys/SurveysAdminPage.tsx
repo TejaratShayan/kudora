@@ -5,6 +5,8 @@ import { cn } from '@/lib/cn';
 import { DateField } from '@/components/primitives/DateField';
 import { useLocale } from '@/stores/ui';
 import { formatDate, formatNumber, numericFontClass } from '@/lib/format';
+import { Avatar } from '@/components/Avatar';
+import { Bidi } from '@/components/primitives/Bidi';
 import { Button } from '@/components/primitives/Button';
 import { NavIcon } from '@/components/shell/NavIcon';
 import { PageHeader } from '@/components/primitives/PageHeader';
@@ -29,8 +31,24 @@ import {
 } from '@/data/queries';
 import type { AdminSurveyDto, SurveyCadence, SurveyStatus } from '@/data/types';
 
+/**
+ * Two kinds, because two are what the employee screen can draw.
+ *
+ * SCALE is the 1–5 frequency question this product was built around.
+ * PEER_NOMINATION names a colleague — "best employee of the year" — and the data
+ * model has supported it from the start: the answer stores a userId, the
+ * aggregate buckets by person, and there is even a badge for winning one. Only
+ * these two screens never offered it.
+ *
+ * The other three kinds in the enum stay unoffered for the original reason:
+ * offering a kind the employee screen cannot render would let an administrator
+ * create a survey nobody can answer.
+ */
+type QuestionKind = 'SCALE' | 'PEER_NOMINATION';
+
 interface QuestionDraft {
   prompt: { en: string; fa: string };
+  kind: QuestionKind;
 }
 
 interface Draft {
@@ -94,7 +112,7 @@ export default function SurveysAdminPage() {
       opensAt: isoDay(0),
       closesAt: isoDay(14),
       minResponsesToReveal: 12,
-      questions: [{ prompt: { en: '', fa: '' } }],
+      questions: [{ prompt: { en: '', fa: '' }, kind: 'SCALE' }],
     });
     setError(null);
   }
@@ -112,12 +130,11 @@ export default function SurveysAdminPage() {
         closesAt: new Date(`${draft.closesAt}T23:59:59Z`).toISOString(),
         minResponsesToReveal: draft.minResponsesToReveal,
         questions: draft.questions.map((q, i) => ({
-          // Every question is a 1–5 frequency scale. The employee screen renders
-          // exactly that, and offering kinds it cannot draw would let an admin
-          // create a survey nobody can answer.
-          kind: 'SCALE' as const,
+          kind: q.kind,
           prompt: q.prompt,
-          options: { min: 1, max: 5 },
+          // A nomination has no options: its choices ARE the directory, resolved
+          // when somebody answers rather than frozen into the question.
+          options: q.kind === 'SCALE' ? { min: 1, max: 5 } : null,
           required: true,
           sortOrder: i,
         })),
@@ -292,6 +309,31 @@ export default function SurveysAdminPage() {
                         </Button>
                       )}
                     </div>
+                    {/*
+                      The kind sits ABOVE the prompt, because it changes what the
+                      prompt should say: a scale question asks how often
+                      something happens, a nomination asks who.
+                    */}
+                    <div className="mb-3 max-w-[260px]">
+                      <Field label={t('surveysAdmin.field.kind')}>
+                        <Select
+                          value={question.kind}
+                          onChange={(kind) =>
+                            setDraft({
+                              ...draft,
+                              questions: draft.questions.map((q, i) =>
+                                i === index ? { ...q, kind } : q,
+                              ),
+                            })
+                          }
+                          options={[
+                            { value: 'SCALE', label: t('surveysAdmin.kind.SCALE') },
+                            { value: 'PEER_NOMINATION', label: t('surveysAdmin.kind.PEER_NOMINATION') },
+                          ]}
+                        />
+                      </Field>
+                    </div>
+
                     <I18nInput
                       multiline
                       value={question.prompt}
@@ -299,7 +341,7 @@ export default function SurveysAdminPage() {
                         setDraft({
                           ...draft,
                           questions: draft.questions.map((q, i) =>
-                            i === index ? { prompt } : q,
+                            i === index ? { ...q, prompt } : q,
                           ),
                         })
                       }
@@ -314,7 +356,10 @@ export default function SurveysAdminPage() {
                 onClick={() =>
                   setDraft({
                     ...draft,
-                    questions: [...draft.questions, { prompt: { en: '', fa: '' } }],
+                    questions: [
+                      ...draft.questions,
+                      { prompt: { en: '', fa: '' }, kind: 'SCALE' },
+                    ],
                   })
                 }
               >
@@ -435,7 +480,15 @@ function Results({ surveyId }: { surveyId: string }) {
       <p className="label-section mb-3">{t('surveysAdmin.results')}</p>
       <div className="flex flex-col gap-5">
         {data.questions.map((question) => {
-          const total = question.distribution.reduce((sum, d) => sum + d.count, 0) || 1;
+          /*
+           * The leader's count, not the sum, is what a nomination bar is drawn
+           * against: votes are spread across the whole company, so scaling to
+           * the total would render the winner of a 72-person field as a stub
+           * and the chart would say nothing at all.
+           */
+          const scaleTotal = question.distribution.reduce((sum, d) => sum + d.count, 0) || 1;
+          const topVote = question.nominations[0]?.count ?? 1;
+
           return (
             <div key={question.questionId}>
               <p className="text-md text-ink">{question.prompt[locale] || question.prompt.en}</p>
@@ -455,11 +508,44 @@ function Results({ surveyId }: { surveyId: string }) {
                     <span className="h-2 min-w-0 flex-1 overflow-hidden rounded-[6px] bg-line">
                       <span
                         className="block h-full rounded-[6px] bg-accent"
-                        style={{ inlineSize: `${Math.round((bucket.count / total) * 100)}%` }}
+                        style={{ inlineSize: `${Math.round((bucket.count / scaleTotal) * 100)}%` }}
                       />
                     </span>
                     <span className={cn('w-8 shrink-0 text-end text-xs text-muted-2', mono)}>
                       {formatNumber(bucket.count, locale)}
+                    </span>
+                  </div>
+                ))}
+
+                {question.nominations.map((row) => (
+                  <div key={row.userId} className="flex items-center gap-2">
+                    <span className="flex w-44 shrink-0 items-center gap-2 text-xs text-ink">
+                      {/*
+                        A nominee who has left keeps their votes and loses their
+                        name: the aggregate is a historical fact, and dropping
+                        the row would silently change a total somebody counted.
+                      */}
+                      {row.user === null ? (
+                        <span className="truncate text-muted-3">
+                          {t('surveysAdmin.formerColleague')}
+                        </span>
+                      ) : (
+                        <>
+                          <Avatar user={row.user} size={22} decorative />
+                          <span className="truncate">
+                            <Bidi>{row.user.displayName}</Bidi>
+                          </span>
+                        </>
+                      )}
+                    </span>
+                    <span className="h-2 min-w-0 flex-1 overflow-hidden rounded-[6px] bg-line">
+                      <span
+                        className="block h-full rounded-[6px] bg-accent"
+                        style={{ inlineSize: `${Math.round((row.count / topVote) * 100)}%` }}
+                      />
+                    </span>
+                    <span className={cn('w-8 shrink-0 text-end text-xs text-muted-2', mono)}>
+                      {formatNumber(row.count, locale)}
                     </span>
                   </div>
                 ))}

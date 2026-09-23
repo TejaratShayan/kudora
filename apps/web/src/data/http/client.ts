@@ -48,6 +48,8 @@ import type {
   SettingsBundle,
   SurveyAnswerInput,
   SurveyDto,
+  SurveyNominee,
+  SurveyQuestionType,
   SurveyResults,
   SurveyStatus,
   TagDto,
@@ -658,12 +660,16 @@ export const httpClient: KudoraApi = {
 
   getSurveyResults: async (id: string) => {
     /**
-     * The server's results shape is bucket rows (`bucket` is a scale value as a
-     * string, `score` a mean in basis points); the screen wants a numeric
-     * distribution per question. Withheld results arrive with an empty
-     * `questions` array and `revealed: false`, and the mapping preserves that
-     * emptiness — inventing zeroes here would draw a flat chart that reads as
-     * "everyone said never" instead of "you may not see this yet".
+     * The server's results shape is bucket rows, and what a bucket MEANS depends
+     * on the question's kind: `'all'` carrying a mean for a scale, a userId for a
+     * nomination, the typed value for a choice. The screen wants those separated,
+     * so the split happens once here rather than in every component that draws a
+     * chart.
+     *
+     * Withheld results arrive with an empty `questions` array and
+     * `revealed: false`, and the mapping preserves that emptiness — inventing
+     * zeroes here would draw a flat chart that reads as "everyone said never"
+     * instead of "you may not see this yet".
      */
     interface WireResults {
       revealed: boolean;
@@ -671,8 +677,15 @@ export const httpClient: KudoraApi = {
       required?: number;
       questions: {
         id: string;
+        kind: SurveyQuestionType;
         prompt: SurveyResults['questions'][number]['prompt'];
-        buckets: { bucket: string; count: number; score: number | null }[];
+        buckets: {
+          bucket: string;
+          count: number;
+          score: number | null;
+          /* Resolved by the API: a client has no way to turn a bucket into a name. */
+          user?: SurveyNominee | null;
+        }[];
       }[];
     }
     const wire = await request<WireResults>(`/admin/surveys/${id}/results`);
@@ -683,11 +696,20 @@ export const httpClient: KudoraApi = {
       revealed: wire.revealed,
       questions: wire.questions.map((question) => ({
         questionId: question.id,
+        kind: question.kind,
         prompt: question.prompt,
         meanBps: question.buckets.find((b) => b.score !== null)?.score ?? null,
         distribution: question.buckets
           .filter((b) => /^\d+$/.test(b.bucket))
           .map((b) => ({ value: Number(b.bucket), count: b.count })),
+        nominations:
+          question.kind === 'PEER_NOMINATION'
+            ? question.buckets.map((b) => ({
+                userId: b.bucket,
+                user: b.user ?? null,
+                count: b.count,
+              }))
+            : [],
       })),
     };
   },

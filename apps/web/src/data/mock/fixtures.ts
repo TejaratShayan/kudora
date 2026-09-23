@@ -769,4 +769,41 @@ export const surveys: SurveyDto[] = [
       },
     ],
   },
+  /**
+   * A nomination survey, whose choices are the company rather than a fixed list.
+   *
+   * It is here so the employee screen's colleague picker and the admin's
+   * ranked-results view are exercised by `pnpm dev` without anybody having to
+   * open a survey, answer it from several accounts and score it first.
+   */
+  {
+    id: id(2, 'srvy'),
+    slug: 'employee-of-the-year',
+    title: {
+      en: 'Employee of the year',
+      fa: 'کارمند سال',
+    },
+    description: {
+      en: 'Name one colleague whose work made the year better. You cannot name yourself.',
+      fa: 'یک همکار را نام ببر که کارش سال را بهتر کرد. نمی‌توانی خودت را نام ببری.',
+    },
+    closesAt: new Date(Date.now() + 20 * 86_400_000).toISOString(),
+    hasResponded: false,
+    minResponsesToReveal: 12,
+    responseCount: 14,
+    questions: [
+      {
+        id: id(2, 'qstn'),
+        kind: 'PEER_NOMINATION',
+        prompt: {
+          en: 'Who was the employee of the year?',
+          fa: 'کارمند سال چه کسی بود؟',
+        },
+        // No options: the choices ARE the directory, resolved when somebody answers.
+        options: null,
+        required: true,
+        sortOrder: 0,
+      },
+    ],
+  },
 ];

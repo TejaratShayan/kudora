@@ -246,6 +246,12 @@ export const en = {
     },
     emptyTitle: 'No open questions',
     emptyBody: 'When a pulse survey opens, it will appear here.',
+    send: 'Send answers',
+    unanswered_one: '{{count, number}} question still needs an answer.',
+    unanswered_other: '{{count, number}} questions still need an answer.',
+    searchColleague: 'Search for a colleague',
+    changeNominee: 'Choose someone else',
+    noColleagues: 'Nobody matches that.',
   },
 
   rewards: {
@@ -674,7 +680,7 @@ export const en = {
     score: 'Score',
     results: 'Results',
     questions: 'Questions',
-    questionsHint: 'Every question is answered on a five-point frequency scale, which is what the employee screen renders.',
+    questionsHint: 'A question is either a five-point frequency scale or a name — the two things the employee screen can render.',
     question: 'Question {{n}}',
     addQuestion: 'Add a question',
     removeQuestion: 'Remove',
@@ -686,6 +692,7 @@ export const en = {
     needMore_one: '{{count, number}} more reply is needed before anyone, including you, can see these answers.',
     needMore_other: '{{count, number}} more replies are needed before anyone, including you, can see these answers.',
     mean: 'average {{value}} of 5',
+    formerColleague: 'No longer here',
     floorHint: 'Below this many replies the results are withheld from everyone. Snapshotted now, so lowering the company default later cannot expose this survey.',
     field: {
       title: 'Title',
@@ -694,6 +701,11 @@ export const en = {
       closes: 'Closes',
       cadence: 'Repeats',
       floor: 'Reveal after',
+      kind: 'Answered with',
+    },
+    kind: {
+      SCALE: 'A 1–5 scale',
+      PEER_NOMINATION: "A colleague's name",
     },
     cadence: { ONE_OFF: 'Once', MONTHLY: 'Monthly', QUARTERLY: 'Quarterly', ANNUAL: 'Yearly' },
     status: { DRAFT: 'Draft', OPEN: 'Open', CLOSED: 'Closed', SCORED: 'Scored' },

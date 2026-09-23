@@ -814,17 +814,47 @@ export interface SurveyResults {
   revealed: boolean;
   questions: {
     questionId: string;
+    kind: SurveyQuestionType;
     prompt: I18nText;
     /** Mean in basis points of the scale (420 = 4.20 of 5). Null when withheld. */
     meanBps: number | null;
     /** Count per scale point, 1..5. Empty when withheld. */
     distribution: { value: number; count: number }[];
+    /**
+     * PEER_NOMINATION only: who was named, most votes first.
+     *
+     * `user` is null for somebody who has since left. The count is kept anyway —
+     * the aggregate is a historical fact, and dropping the row would quietly
+     * change a total that people counted.
+     */
+    nominations: { userId: string; user: SurveyNominee | null; count: number }[];
   }[];
 }
 
 /* ── Surveys ─────────────────────────────────────────────────────────────── */
 
-export type SurveyQuestionType = 'SCALE' | 'CHOICE' | 'TEXT';
+/**
+ * The five kinds the API's enum defines, spelled as the API spells them.
+ *
+ * This list used to read `'SCALE' | 'CHOICE' | 'TEXT'` — a shape no server ever
+ * sent, because the enum has always had `SINGLE_CHOICE`, `MULTI_CHOICE` and
+ * `PEER_NOMINATION`. A narrower type does not make a wider value stop arriving;
+ * it only stops the compiler from mentioning it.
+ */
+export type SurveyQuestionType =
+  | 'SCALE'
+  | 'SINGLE_CHOICE'
+  | 'MULTI_CHOICE'
+  | 'TEXT'
+  | 'PEER_NOMINATION';
+
+/** A nominee, resolved by the API — null once the account is gone. See `SurveyResults`. */
+export interface SurveyNominee {
+  id: string;
+  displayName: string;
+  avatarUrl: string | null;
+  samAccountName: string;
+}
 
 export interface SurveyQuestionDto {
   id: string;
@@ -883,12 +913,21 @@ export interface VoucherLookup {
   status: 'VALID' | 'EXPIRED' | 'ALREADY_REDEEMED' | 'UNKNOWN';
 }
 
+/**
+ * One answer, in the shape the API actually accepts.
+ *
+ * It previously read `{ scale, choice, text }`, which the submit endpoint has
+ * never taken: its schema is `.strict()`, so every answer sent under those names
+ * was rejected as an unknown key and no survey on this screen could be answered
+ * at all. The names here are the wire's names for that reason.
+ */
 export interface SurveyAnswerInput {
   questionId: string;
-  /** SCALE questions only; 1–5 unless the question's options say otherwise. */
-  scale?: number;
-  choice?: string;
-  text?: string;
+  /** SCALE questions; 1–5 unless the question's options say otherwise. */
+  valueInt?: number | null;
+  valueText?: string | null;
+  /** PEER_NOMINATION: the colleague being named. Never the responder. */
+  subjectUserId?: string | null;
 }
 
 /* ── Access administration ───────────────────────────────────────────────── */

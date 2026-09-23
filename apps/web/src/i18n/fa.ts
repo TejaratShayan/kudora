@@ -242,6 +242,12 @@ export const fa: Resources = {
     },
     emptyTitle: 'پرسش بازی وجود ندارد',
     emptyBody: 'وقتی نظرسنجی تازه‌ای باز شود، اینجا نمایش داده می‌شود.',
+    send: 'ثبت پاسخ‌ها',
+    unanswered_one: '{{count, number}} پرسش هنوز پاسخ نگرفته است.',
+    unanswered_other: '{{count, number}} پرسش هنوز پاسخ نگرفته‌اند.',
+    searchColleague: 'جست‌وجوی همکار',
+    changeNominee: 'انتخاب فرد دیگر',
+    noColleagues: 'کسی با این نام پیدا نشد.',
   },
 
   rewards: {
@@ -665,7 +671,7 @@ export const fa: Resources = {
     score: 'امتیازدهی',
     results: 'نتایج',
     questions: 'پرسش‌ها',
-    questionsHint: 'هر پرسش با طیف پنج‌درجه‌ای بسامد پاسخ داده می‌شود؛ همان چیزی که صفحهٔ کارمند نمایش می‌دهد.',
+    questionsHint: 'هر پرسش یا طیف پنج‌درجه‌ای بسامد است یا نام یک همکار؛ همان دو چیزی که صفحهٔ کارمند می‌تواند نمایش دهد.',
     question: 'پرسش {{n}}',
     addQuestion: 'افزودن پرسش',
     removeQuestion: 'حذف',
@@ -677,6 +683,7 @@ export const fa: Resources = {
     needMore_one: '{{count, number}} پاسخ دیگر لازم است تا این نتایج برای هرکسی، از جمله خودتان، دیده شود.',
     needMore_other: '{{count, number}} پاسخ دیگر لازم است تا این نتایج برای هرکسی، از جمله خودتان، دیده شود.',
     mean: 'میانگین {{value}} از ۵',
+    formerColleague: 'دیگر در شرکت نیست',
     floorHint: 'زیر این تعداد پاسخ، نتایج از همه پنهان می‌ماند. همین حالا ثبت می‌شود، پس کاهش پیش‌فرض شرکت در آینده این نظرسنجی را فاش نمی‌کند.',
     field: {
       title: 'عنوان',
@@ -685,6 +692,11 @@ export const fa: Resources = {
       closes: 'بسته می‌شود',
       cadence: 'تکرار',
       floor: 'نمایش پس از',
+      kind: 'نوع پاسخ',
+    },
+    kind: {
+      SCALE: 'طیف ۱ تا ۵',
+      PEER_NOMINATION: 'نام یک همکار',
     },
     cadence: { ONE_OFF: 'یک‌بار', MONTHLY: 'ماهانه', QUARTERLY: 'فصلی', ANNUAL: 'سالانه' },
     status: { DRAFT: 'پیش‌نویس', OPEN: 'باز', CLOSED: 'بسته', SCORED: 'امتیازدهی‌شده' },

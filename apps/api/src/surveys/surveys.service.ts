@@ -105,6 +105,7 @@ export class SurveysService {
     }
 
     const questionById = new Map(survey.questions.map((q) => [q.id, q]));
+    const nominated = new Set<string>();
     for (const answer of answers) {
       const question = questionById.get(answer.questionId);
       if (question === undefined) {
@@ -123,15 +124,57 @@ export class SurveysService {
           throw new AppException('VALIDATION_FAILED', `That answer must be between ${min} and ${max}`);
         }
       }
-      if (question.kind === 'PEER_NOMINATION' && answer.subjectUserId != null) {
-        if (answer.subjectUserId === userId) {
+      if (question.kind === 'PEER_NOMINATION') {
+        const subject = answer.subjectUserId ?? null;
+        if (subject === null) {
+          /*
+           * An optional nomination may be skipped; a required one may not.
+           * Without this, a required "best employee" question was satisfiable by
+           * an answer row naming nobody — the required-question check below only
+           * counts questionIds, so a blank nomination passed it and then tallied
+           * into nothing at scoring time.
+           */
+          if (question.required) {
+            throw new AppException('VALIDATION_FAILED', 'Name a colleague for that question');
+          }
+          continue;
+        }
+        if (subject === userId) {
           throw new AppException('VALIDATION_FAILED', 'You cannot nominate yourself');
         }
+        nominated.add(subject);
       }
     }
 
+    /*
+     * Every nominee resolved in ONE query, and they must be people who can be
+     * nominated: a uuid is a uuid, and `subjectUserId` has no foreign key that
+     * would refuse an invented one. Checking each answer separately would be a
+     * round trip per question for a shape that is nearly always one or two.
+     */
+    if (nominated.size > 0) {
+      const eligible = await this.prisma.db.user.count({
+        where: { id: { in: [...nominated] }, isActive: true, suspendedAt: null },
+      });
+      if (eligible !== nominated.size) {
+        throw new AppException('VALIDATION_FAILED', 'That colleague cannot be nominated');
+      }
+    }
+
+    /*
+     * An answer with nothing in it is not an answer, and the database says so:
+     * `SurveyAnswer_has_a_value` refuses an all-null row. A skipped optional
+     * question therefore has to be dropped here rather than written — posting
+     * `{ questionId }` for every question on the form is the natural thing for a
+     * client to do, and it would fail on a constraint whose name explains
+     * nothing to the person who was only trying to skip one.
+     */
+    const given = answers.filter(
+      (a) => a.valueInt != null || a.valueText != null || a.subjectUserId != null,
+    );
+
     const required = survey.questions.filter((q) => q.required);
-    const answeredIds = new Set(answers.map((a) => a.questionId));
+    const answeredIds = new Set(given.map((a) => a.questionId));
     const missing = required.filter((q) => !answeredIds.has(q.id));
     if (missing.length > 0) {
       throw new AppException('VALIDATION_FAILED', `${missing.length} required question(s) unanswered`);
@@ -171,7 +214,7 @@ export class SurveysService {
       }
 
       await tx.surveyAnswer.createMany({
-        data: answers.map((a) => ({
+        data: given.map((a) => ({
           responseId: response.id,
           questionId: a.questionId,
           valueInt: a.valueInt ?? null,
@@ -180,7 +223,7 @@ export class SurveysService {
         })),
       });
 
-      return { questionsAnswered: answers.length, replaced: existing !== null };
+      return { questionsAnswered: given.length, replaced: existing !== null };
     });
   }
 
@@ -323,6 +366,31 @@ export class SurveysService {
       byQuestion.set(row.questionId, list);
     }
 
+    /*
+     * A nomination bucket is a USER ID, and a screen cannot render one.
+     *
+     * The aggregate table is deliberately generic — "all", a choice value, or a
+     * userId — so resolving the last of those belongs here rather than in a
+     * client that would have to know which kinds produce which buckets and then
+     * fetch a directory to find out.
+     *
+     * One query for every nomination across the survey, not one per bucket:
+     * "best colleague" in a company of 72 can produce 70 buckets, and a lookup
+     * each would be 70 round trips to draw one chart.
+     */
+    const nomineeIds = survey.questions
+      .filter((question) => question.kind === 'PEER_NOMINATION')
+      .flatMap((question) => (byQuestion.get(question.id) ?? []).map((row) => row.bucket));
+
+    const nominees =
+      nomineeIds.length === 0
+        ? []
+        : await this.prisma.db.user.findMany({
+            where: { id: { in: [...new Set(nomineeIds)] } },
+            select: { id: true, displayName: true, avatarUrl: true, samAccountName: true },
+          });
+    const byId = new Map(nominees.map((user) => [user.id, user]));
+
     return {
       survey: { id: survey.id, slug: survey.slug, title: survey.title, status: survey.status },
       revealed: true as const,
@@ -334,7 +402,20 @@ export class SurveysService {
         // Free text is NEVER surfaced to an admin. A verbatim comment in a company
         // of 72 is identifiable by voice alone, and promising otherwise would be
         // the same lie ADR-0005 exists to avoid.
-        buckets: question.kind === 'TEXT' ? [] : (byQuestion.get(question.id) ?? []),
+        buckets: (question.kind === 'TEXT' ? [] : (byQuestion.get(question.id) ?? [])).map(
+          (row) => ({
+            bucket: row.bucket,
+            count: row.count,
+            score: row.score,
+            /*
+             * Present only for a nomination, and null for somebody who has since
+             * left: the aggregate is a historical fact and the account may be
+             * gone, so the chart shows the count either way rather than dropping
+             * a row that was really cast.
+             */
+            user: question.kind === 'PEER_NOMINATION' ? (byId.get(row.bucket) ?? null) : null,
+          }),
+        ),
       })),
     };
   }
