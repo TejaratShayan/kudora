@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { MIN_NOMINATION_CANDIDATES } from '@kudora/shared';
+import { MIN_NOMINATION_CANDIDATES, nominationCandidates } from '@kudora/shared';
 
 import { cn } from '@/lib/cn';
 import { DateField } from '@/components/primitives/DateField';
@@ -28,6 +28,7 @@ import {
   useAdminSurveys,
   useCreateSurvey,
   usePeople,
+  useUpdateSurvey,
   useScoreSurvey,
   useSetSurveyStatus,
   useSurveyResults,
@@ -35,21 +36,22 @@ import {
 import type { AdminSurveyDto, SurveyCadence, SurveyStatus } from '@/data/types';
 
 /**
- * Two kinds, because two are what the employee screen can draw.
+ * A question the editor writes is a colleague's-name question.
  *
- * SCALE is the 1–5 frequency question this product was built around.
- * PEER_NOMINATION names a colleague — "best employee of the year" — and the data
- * model has supported it from the start: the answer stores a userId, the
- * aggregate buckets by person, and there is even a badge for winning one. Only
- * these two screens never offered it.
+ * There was an "answered with" picker offering a 1–5 scale or a name, and it did
+ * not make sense on this screen: the surveys written here are about people —
+ * "best employee of the year" — and a picker whose other option produces a
+ * different kind of survey is a way to write the wrong one. It is gone.
  *
- * The other three kinds in the enum stay unoffered for the original reason:
- * offering a kind the employee screen cannot render would let an administrator
- * create a survey nobody can answer.
+ * SCALE stays in the type because surveys written before the change still have
+ * scale questions, and editing one must not quietly turn it into something
+ * else: an existing question keeps whatever kind it was created with.
  */
 type QuestionKind = 'SCALE' | 'PEER_NOMINATION';
 
 interface QuestionDraft {
+  /** Set when editing an existing question — how its answers stay attached. */
+  id?: string;
   prompt: { en: string; fa: string };
   kind: QuestionKind;
   /**
@@ -62,6 +64,21 @@ interface QuestionDraft {
 }
 
 interface Draft {
+  /** Set when editing; absent for a new survey. */
+  editing?: {
+    id: string;
+    /** People have answered: only the words and the closing date may change. */
+    locked: boolean;
+    responses: number;
+    /*
+     * The stored instants, sent back untouched unless the day was changed. The
+     * form edits calendar days, and re-deriving an instant from a day would turn
+     * "unchanged" into "moved by a few hours" — which the server refuses on an
+     * answered survey, correctly.
+     */
+    opensAt: string;
+    closesAt: string;
+  };
   slug: string;
   title: { en: string; fa: string };
   description: { en: string; fa: string };
@@ -80,6 +97,37 @@ const STATUS_TONE: Record<SurveyStatus, 'neutral' | 'accent' | 'warn'> = {
   CLOSED: 'warn',
   SCORED: 'warn',
 };
+
+function emptyQuestion(): QuestionDraft {
+  return { prompt: { en: '', fa: '' }, kind: 'PEER_NOMINATION', candidates: null };
+}
+
+/** An existing survey as the editor holds it. */
+function draftFrom(survey: AdminSurveyDto): Draft {
+  return {
+    editing: {
+      id: survey.id,
+      locked: survey.responseCount > 0,
+      responses: survey.responseCount,
+      opensAt: survey.opensAt,
+      closesAt: survey.closesAt,
+    },
+    slug: survey.slug,
+    title: survey.title,
+    description: survey.description,
+    cadence: survey.cadence,
+    opensAt: survey.opensAt.slice(0, 10),
+    closesAt: survey.closesAt.slice(0, 10),
+    minResponsesToReveal: survey.minResponsesToReveal,
+    questions: survey.questions.map((question) => ({
+      id: question.id,
+      prompt: question.prompt,
+      // Whatever it was created as — see the note on QuestionKind.
+      kind: question.kind === 'SCALE' ? 'SCALE' : 'PEER_NOMINATION',
+      candidates: nominationCandidates(question.options),
+    })),
+  };
+}
 
 function isoDay(offsetDays: number): string {
   const d = new Date(Date.now() + offsetDays * 86_400_000);
@@ -104,6 +152,7 @@ export default function SurveysAdminPage() {
 
   const surveys = useAdminSurveys();
   const create = useCreateSurvey();
+  const update = useUpdateSurvey();
   const setStatus = useSetSurveyStatus();
   const score = useScoreSurvey();
 
@@ -122,7 +171,7 @@ export default function SurveysAdminPage() {
       opensAt: isoDay(0),
       closesAt: isoDay(14),
       minResponsesToReveal: 12,
-      questions: [{ prompt: { en: '', fa: '' }, kind: 'SCALE', candidates: null }],
+      questions: [emptyQuestion()],
     });
     setError(null);
   }
@@ -130,36 +179,53 @@ export default function SurveysAdminPage() {
   async function save(): Promise<void> {
     if (!draft) return;
     setError(null);
+    const editing = draft.editing;
+    const input = {
+      slug: draft.slug.trim(),
+      title: draft.title,
+      description: draft.description,
+      cadence: draft.cadence,
+      // Unchanged day → the stored instant, exactly. See Draft.editing.
+      opensAt:
+        draft.opensAt === editing?.opensAt.slice(0, 10)
+          ? editing.opensAt
+          : new Date(`${draft.opensAt}T00:00:00Z`).toISOString(),
+      closesAt:
+        draft.closesAt === editing?.closesAt.slice(0, 10)
+          ? editing.closesAt
+          : new Date(`${draft.closesAt}T23:59:59Z`).toISOString(),
+      minResponsesToReveal: draft.minResponsesToReveal,
+      questions: draft.questions.map((q, i) => ({
+        ...(q.id === undefined ? {} : { id: q.id }),
+        kind: q.kind,
+        prompt: q.prompt,
+        // A nomination's options are its shortlist — or null for everyone,
+        // resolved when somebody answers rather than frozen into the question.
+        options:
+          q.kind === 'SCALE'
+            ? { min: 1, max: 5 }
+            : q.candidates === null
+              ? null
+              : { candidates: q.candidates },
+        required: true,
+        sortOrder: i,
+      })),
+    };
     try {
-      await create.mutateAsync({
-        slug: draft.slug.trim(),
-        title: draft.title,
-        description: draft.description,
-        cadence: draft.cadence,
-        opensAt: new Date(`${draft.opensAt}T00:00:00Z`).toISOString(),
-        closesAt: new Date(`${draft.closesAt}T23:59:59Z`).toISOString(),
-        minResponsesToReveal: draft.minResponsesToReveal,
-        questions: draft.questions.map((q, i) => ({
-          kind: q.kind,
-          prompt: q.prompt,
-          // A nomination's options are its shortlist — or null for everyone,
-          // resolved when somebody answers rather than frozen into the question.
-          options:
-            q.kind === 'SCALE'
-              ? { min: 1, max: 5 }
-              : q.candidates === null
-                ? null
-                : { candidates: q.candidates },
-          required: true,
-          sortOrder: i,
-        })),
-      });
-      toast(t('surveysAdmin.created'), { tone: 'accent' });
+      if (editing) {
+        await update.mutateAsync({ id: editing.id, input });
+        toast(t('surveysAdmin.saved'), { tone: 'accent' });
+      } else {
+        await create.mutateAsync(input);
+        toast(t('surveysAdmin.created'), { tone: 'accent' });
+      }
       setDraft(null);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : t('errors.loadFailed'));
     }
   }
+
+  const locked = draft?.editing?.locked ?? false;
 
   const valid =
     draft !== null &&
@@ -211,6 +277,10 @@ export default function SurveysAdminPage() {
                   score.mutate(survey.id);
                   toast(t('surveysAdmin.moved.SCORED'), { tone: 'accent' });
                 }}
+                onEdit={() => {
+                  setDraft(draftFrom(survey));
+                  setError(null);
+                }}
               />
             ))}
           </ul>
@@ -221,21 +291,28 @@ export default function SurveysAdminPage() {
 
       <EditorSheet
         open={draft !== null}
-        title={t('surveysAdmin.newTitle')}
-        subtitle={t('surveysAdmin.editorSubtitle')}
+        title={draft?.editing ? t('surveysAdmin.editTitle') : t('surveysAdmin.newTitle')}
+        subtitle={draft?.editing ? t('surveysAdmin.editSubtitle') : t('surveysAdmin.editorSubtitle')}
         onClose={() => setDraft(null)}
         onSave={() => void save()}
-        saving={create.isPending}
-        saveLabel={t('surveysAdmin.saveDraft')}
+        saving={create.isPending || update.isPending}
+        saveLabel={draft?.editing ? t('common.save') : t('surveysAdmin.saveDraft')}
         error={error}
       >
         {draft && (
           <>
+            {locked && (
+              <p className="rounded-card border border-warn-line bg-warn-soft px-4 py-3 text-sm text-warn">
+                {t('surveysAdmin.lockedNote', { count: draft.editing?.responses ?? 0 })}
+              </p>
+            )}
+
             <Field label={t('catalogue.field.slug')} hint={t('labels.slugHint')}>
               <TextInput
                 value={draft.slug}
                 mono
                 dir="ltr"
+                disabled={locked}
                 placeholder="recognition-specificity"
                 onChange={(slug) => setDraft({ ...draft, slug })}
               />
@@ -265,6 +342,7 @@ export default function SurveysAdminPage() {
               <Field label={t('surveysAdmin.field.opens')}>
                 <DateField
                   value={draft.opensAt}
+                  disabled={locked}
                   onChange={(opensAt) => setDraft({ ...draft, opensAt })}
                 />
               </Field>
@@ -288,19 +366,26 @@ export default function SurveysAdminPage() {
             </Field>
 
             <Field label={t('surveysAdmin.field.floor')} hint={t('surveysAdmin.floorHint')}>
-              <NumberInput
-                value={draft.minResponsesToReveal}
-                min={2}
-                max={1000}
-                onChange={(minResponsesToReveal) =>
-                  setDraft({ ...draft, minResponsesToReveal: minResponsesToReveal ?? 2 })
-                }
-                // `replies` is a PLURAL key (`replies_one` / `replies_other`).
-                // Asked for without a count, i18next has no form to choose and
-                // returns the key itself — which is why the field read
-                // "surveysAdmin.replies" on screen.
-                suffix={t('surveysAdmin.replies', { count: draft.minResponsesToReveal })}
-              />
+              {locked ? (
+                /* Lowering it now would expose answers given under a higher one. */
+                <p className="py-2 text-lg text-ink">
+                  {t('surveysAdmin.replies', { count: draft.minResponsesToReveal })}
+                </p>
+              ) : (
+                <NumberInput
+                  value={draft.minResponsesToReveal}
+                  min={2}
+                  max={1000}
+                  onChange={(minResponsesToReveal) =>
+                    setDraft({ ...draft, minResponsesToReveal: minResponsesToReveal ?? 2 })
+                  }
+                  // `replies` is a PLURAL key (`replies_one` / `replies_other`).
+                  // Asked for without a count, i18next has no form to choose and
+                  // returns the key itself — which is why the field read
+                  // "surveysAdmin.replies" on screen.
+                  suffix={t('surveysAdmin.replies', { count: draft.minResponsesToReveal })}
+                />
+              )}
             </Field>
 
             <div>
@@ -316,7 +401,7 @@ export default function SurveysAdminPage() {
                       <span className="label-caps">
                         {t('surveysAdmin.question', { n: formatNumber(index + 1, locale) })}
                       </span>
-                      {draft.questions.length > 1 && (
+                      {!locked && draft.questions.length > 1 && (
                         <Button
                           size="sm"
                           variant="ghost"
@@ -331,31 +416,6 @@ export default function SurveysAdminPage() {
                         </Button>
                       )}
                     </div>
-                    {/*
-                      The kind sits ABOVE the prompt, because it changes what the
-                      prompt should say: a scale question asks how often
-                      something happens, a nomination asks who.
-                    */}
-                    <div className="mb-3 max-w-[260px]">
-                      <Field label={t('surveysAdmin.field.kind')}>
-                        <Select
-                          value={question.kind}
-                          onChange={(kind) =>
-                            setDraft({
-                              ...draft,
-                              questions: draft.questions.map((q, i) =>
-                                i === index ? { ...q, kind } : q,
-                              ),
-                            })
-                          }
-                          options={[
-                            { value: 'SCALE', label: t('surveysAdmin.kind.SCALE') },
-                            { value: 'PEER_NOMINATION', label: t('surveysAdmin.kind.PEER_NOMINATION') },
-                          ]}
-                        />
-                      </Field>
-                    </div>
-
                     <I18nInput
                       multiline
                       value={question.prompt}
@@ -371,6 +431,7 @@ export default function SurveysAdminPage() {
 
                     {question.kind === 'PEER_NOMINATION' && (
                       <CandidatePicker
+                        disabled={locked}
                         value={question.candidates}
                         onChange={(candidates) =>
                           setDraft({
@@ -386,21 +447,20 @@ export default function SurveysAdminPage() {
                 ))}
               </div>
 
-              <Button
-                className="mt-3"
-                size="sm"
-                onClick={() =>
-                  setDraft({
-                    ...draft,
-                    questions: [
-                      ...draft.questions,
-                      { prompt: { en: '', fa: '' }, kind: 'SCALE', candidates: null },
-                    ],
-                  })
-                }
-              >
-                {t('surveysAdmin.addQuestion')}
-              </Button>
+              {!locked && (
+                <Button
+                  className="mt-3"
+                  size="sm"
+                  onClick={() =>
+                    setDraft({
+                      ...draft,
+                      questions: [...draft.questions, emptyQuestion()],
+                    })
+                  }
+                >
+                  {t('surveysAdmin.addQuestion')}
+                </Button>
+              )}
             </div>
 
             {!valid && <p className="text-sm text-muted-2">{t('labels.incomplete')}</p>}
@@ -418,6 +478,7 @@ function SurveyRow({
   onToggleResults,
   onStatus,
   onScore,
+  onEdit,
 }: {
   survey: AdminSurveyDto;
   busy: boolean;
@@ -425,6 +486,7 @@ function SurveyRow({
   onToggleResults: () => void;
   onStatus: (status: SurveyStatus) => void;
   onScore: () => void;
+  onEdit: () => void;
 }) {
   const { t } = useTranslation();
   const locale = useLocale();
@@ -445,6 +507,12 @@ function SurveyRow({
       }
       actions={
         <>
+          {/* A scored survey is final: its results and badges came from it. */}
+          {survey.status !== 'SCORED' && (
+            <Button size="sm" variant="ghost" onClick={onEdit}>
+              {t('surveysAdmin.edit')}
+            </Button>
+          )}
           {survey.status === 'DRAFT' && (
             <Button size="sm" variant="primary" disabled={busy} onClick={() => onStatus('OPEN')}>
               {t('surveysAdmin.open')}
@@ -610,9 +678,12 @@ function Results({ surveyId }: { surveyId: string }) {
 export function CandidatePicker({
   value,
   onChange,
+  disabled = false,
 }: {
   value: string[] | null;
   onChange: (next: string[] | null) => void;
+  /** Read-only once people have answered: narrowing it would void their votes. */
+  disabled?: boolean;
 }) {
   const { t } = useTranslation();
   const locale = useLocale();
@@ -677,6 +748,7 @@ export function CandidatePicker({
             ref={(node) => {
               if (node) node.indeterminate = !allTicked && selected.size > 0;
             }}
+            disabled={disabled}
             onChange={() => onChange(allTicked ? [] : null)}
             className="size-4 accent-[var(--color-accent-strong)]"
           />
@@ -694,6 +766,7 @@ export function CandidatePicker({
               <input
                 type="checkbox"
                 checked={selected.has(person.id)}
+                disabled={disabled}
                 onChange={() => toggle(person.id)}
                 className="size-4 shrink-0 accent-[var(--color-accent-strong)]"
               />

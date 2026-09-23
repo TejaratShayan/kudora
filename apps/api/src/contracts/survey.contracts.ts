@@ -28,6 +28,13 @@ export const surveyStatusSchema = z.enum(['DRAFT', 'OPEN', 'CLOSED', 'SCORED']);
 
 const questionSchema = z
   .object({
+    /**
+     * Only on an edit, and only meaningful once people have answered: it is how
+     * a reworded question is matched to the one they answered. On a survey
+     * nobody has answered yet the questions are replaced wholesale and this is
+     * ignored.
+     */
+    id: z.uuid().optional(),
     kind: surveyQuestionTypeSchema,
     prompt: i18nText,
     /** SCALE: { min, max, minLabel, maxLabel }. Choice kinds: an options array. */
@@ -75,6 +82,13 @@ export const createSurveySchema = z
   });
 
 export class CreateSurveyDto extends createZodDto('CreateSurvey', createSurveySchema) {}
+
+/**
+ * An edit sends the whole survey, like a create. What it is allowed to CHANGE
+ * depends on whether anybody has answered — see `SurveysService.update`.
+ */
+export const updateSurveySchema = createSurveySchema;
+export class UpdateSurveyDto extends createZodDto('UpdateSurvey', updateSurveySchema) {}
 
 export const setSurveyStatusSchema = z
   .object({ status: z.enum(['DRAFT', 'OPEN', 'CLOSED']) })

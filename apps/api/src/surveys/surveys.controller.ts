@@ -7,7 +7,7 @@
  * absent by design, not by omission — see ADR-0005, and the test that reads this
  * file to make sure they stay absent.
  */
-import { Body, Controller, Get, Param, Post, Req } from '@nestjs/common';
+import { Body, Controller, Get, Param, Patch, Post, Req } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import type { Request } from 'express';
 
@@ -16,6 +16,7 @@ import { CurrentUser, Roles } from '../auth/auth.decorators.js';
 import { ApiZodBody } from '../common/openapi/zod-api.decorators.js';
 import {
   CreateSurveyDto,
+  UpdateSurveyDto,
   SetSurveyStatusDto,
   SubmitResponseDto,
 } from '../contracts/survey.contracts.js';
@@ -89,6 +90,23 @@ export class SurveysAdminController {
     @Req() request: Request,
   ) {
     return this.surveys.create(body, principal.user.id, fingerprintOf(request));
+  }
+
+  @Roles('SUPER_ADMIN', 'HR_ADMIN')
+  @Patch(':id')
+  @ApiOperation({
+    summary: 'Edit a survey',
+    description:
+      'The whole survey is sent, as on create. Before anyone has answered, everything can change. After, only the title, the description, the wording of each question and the closing date can — adding, removing or reordering questions, changing what a question takes, narrowing who can be named, lowering the reveal threshold or moving the opening date would rewrite what people already answered, and is refused. A scored survey is final.',
+  })
+  @ApiZodBody(UpdateSurveyDto)
+  async update(
+    @Param('id') id: string,
+    @Body() body: UpdateSurveyDto,
+    @CurrentUser() principal: Principal,
+    @Req() request: Request,
+  ) {
+    return this.surveys.update(id, body, principal.user.id, fingerprintOf(request));
   }
 
   @Roles('SUPER_ADMIN', 'HR_ADMIN')

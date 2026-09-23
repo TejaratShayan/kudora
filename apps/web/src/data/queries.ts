@@ -179,6 +179,20 @@ export function useCreateSurvey() {
   });
 }
 
+export function useUpdateSurvey() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, input }: { id: string; input: CreateSurveyInput }) =>
+      api.updateSurvey(id, input),
+    // The employee list too: a reworded open question has to read the new way
+    // on the next render of the answer screen, not after a reload.
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: qk.adminSurveys });
+      void qc.invalidateQueries({ queryKey: qk.surveys });
+    },
+  });
+}
+
 export function useSetSurveyStatus() {
   const qc = useQueryClient();
   return useMutation({

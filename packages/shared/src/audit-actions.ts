@@ -90,6 +90,7 @@ export const AUDIT_ACTIONS = {
   vendorOperatorRemoved: 'admin.vendor.operator_removed',
   /** Feature 9 — surveys. Scoring is the event that awards badges and can pay Kudos. */
   surveyCreated: 'admin.survey.created',
+  surveyUpdated: 'admin.survey.updated',
   surveyStatusChanged: 'admin.survey.status_changed',
   surveyScored: 'admin.survey.scored',
   /**

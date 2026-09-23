@@ -2091,6 +2091,41 @@ export const mockClient: KudoraApi = {
     return delay(structuredClone(survey));
   },
 
+  updateSurvey: (id: string, input: CreateSurveyInput) => {
+    const survey = adminSurveys.find((s) => s.id === id);
+    if (!survey) return Promise.reject(new Error(`mock: no survey ${id}`));
+    if (survey.status === 'SCORED') {
+      return Promise.reject(new Error('A scored survey is final and cannot be edited'));
+    }
+    // The same line the API draws: once answered, the words and the closing date.
+    const answered = survey.responseCount > 0;
+    if (answered && input.questions.length !== survey.questions.length) {
+      return Promise.reject(
+        new Error('People have already answered this survey, so the number of questions can no longer change'),
+      );
+    }
+    Object.assign(survey, {
+      title: input.title,
+      description: input.description,
+      cadence: input.cadence,
+      closesAt: input.closesAt,
+      ...(answered
+        ? {}
+        : { slug: input.slug, opensAt: input.opensAt, minResponsesToReveal: input.minResponsesToReveal }),
+      questions: answered
+        ? survey.questions.map((q, i) => ({ ...q, prompt: input.questions[i]?.prompt ?? q.prompt }))
+        : input.questions.map((q, i) => ({
+            id: q.id ?? `question-${nextId++}-${i}`,
+            kind: q.kind,
+            prompt: q.prompt,
+            options: q.options ?? null,
+            required: q.required ?? true,
+            sortOrder: i,
+          })),
+    });
+    return delay(structuredClone(survey));
+  },
+
   scoreSurvey: (id: string) => {
     const survey = adminSurveys.find((s) => s.id === id);
     if (!survey) return Promise.reject(new Error(`mock: no survey ${id}`));

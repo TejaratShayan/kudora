@@ -655,6 +655,9 @@ export const httpClient: KudoraApi = {
   createSurvey: (input: CreateSurveyInput) =>
     request<AdminSurveyDto>('/admin/surveys', { method: 'POST', body: JSON.stringify(input) }),
 
+  updateSurvey: (id: string, input: CreateSurveyInput) =>
+    request<AdminSurveyDto>(`/admin/surveys/${id}`, { method: 'PATCH', body: JSON.stringify(input) }),
+
   setSurveyStatus: (id: string, status: SurveyStatus) =>
     request<AdminSurveyDto>(`/admin/surveys/${id}/status`, {
       method: 'POST',

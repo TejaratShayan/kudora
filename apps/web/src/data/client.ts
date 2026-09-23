@@ -262,6 +262,12 @@ export interface KudoraApi {
   /** Every survey in every state, not just the open ones an employee answers. */
   getAdminSurveys(): Promise<AdminSurveyDto[]>;
   createSurvey(input: CreateSurveyInput): Promise<AdminSurveyDto>;
+  /**
+   * The whole survey again. Before anyone has answered, anything may change;
+   * after, only the title, description, question wording and closing date —
+   * the server refuses the rest by name.
+   */
+  updateSurvey(id: string, input: CreateSurveyInput): Promise<AdminSurveyDto>;
   setSurveyStatus(id: string, status: SurveyStatus): Promise<AdminSurveyDto>;
   /** Close-out: materialise aggregates and award survey badges. Irreversible. */
   scoreSurvey(id: string): Promise<AdminSurveyDto>;

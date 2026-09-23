@@ -802,6 +802,11 @@ export interface AdminSurveyDto {
 }
 
 export interface CreateSurveyQuestionInput {
+  /**
+   * On an edit only: which existing question this is. Once people have
+   * answered, the server matches reworded questions to their answers by it.
+   */
+  id?: string;
   kind: SurveyQuestionType;
   prompt: I18nText;
   options?: Record<string, unknown> | null;

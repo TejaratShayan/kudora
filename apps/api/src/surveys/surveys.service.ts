@@ -263,6 +263,8 @@ export class SurveysService {
       minResponsesToReveal: number;
       seasonId: string | null;
       questions: {
+        /** Present on an edit; see `update`. Ignored by `create`. */
+        id?: string | undefined;
         kind: 'SCALE' | 'SINGLE_CHOICE' | 'MULTI_CHOICE' | 'TEXT' | 'PEER_NOMINATION';
         prompt: { en: string; fa: string };
         options: Record<string, unknown> | null;
@@ -279,46 +281,7 @@ export class SurveysService {
     });
     if (clash !== null) throw new AppException('CONFLICT', 'A survey with that slug already exists');
 
-    /*
-     * A nomination's shortlist, checked before anything is written.
-     *
-     * `options` is free JSON as far as the schema is concerned, so this is the
-     * only thing standing between an administrator's typo — or a stale editor
-     * holding somebody who has since left — and a survey whose ballot offers a
-     * person nobody can vote for. Every id must be somebody who could be
-     * nominated TODAY: active, not suspended, a person rather than a service
-     * account. `null` (everyone) needs no check; it is resolved at answer time.
-     */
-    for (const question of input.questions) {
-      if (question.kind !== 'PEER_NOMINATION') continue;
-      const shortlist = nominationCandidates(question.options);
-      if (shortlist === null) {
-        question.options = null;
-        continue;
-      }
-      if (shortlist.length < MIN_NOMINATION_CANDIDATES) {
-        throw new AppException(
-          'VALIDATION_FAILED',
-          `A nomination needs at least ${MIN_NOMINATION_CANDIDATES} candidates`,
-        );
-      }
-      const eligible = await this.prisma.db.user.count({
-        where: {
-          id: { in: shortlist },
-          isActive: true,
-          suspendedAt: null,
-          isServiceAccount: false,
-        },
-      });
-      if (eligible !== shortlist.length) {
-        throw new AppException(
-          'VALIDATION_FAILED',
-          'One of those candidates cannot be nominated — they may have left or been suspended',
-        );
-      }
-      // Stored normalised: de-duplicated, and nothing else riding along in the JSON.
-      question.options = { candidates: shortlist };
-    }
+    await this.normaliseNominations(input.questions);
 
     const floor = Math.max(
       input.minResponsesToReveal,
@@ -362,6 +325,214 @@ export class SurveysService {
     });
 
     return created;
+  }
+
+  /**
+   * Edits a survey — as far as the answers already given allow.
+   *
+   * ── Nobody has answered: everything is editable ─────────────────────────────
+   *
+   * The questions are replaced wholesale. There is nothing that references them
+   * yet, so there is nothing to keep consistent.
+   *
+   * ── Somebody has answered: only the WORDS and the closing date ──────────────
+   *
+   * A survey that has collected answers is a record of what people were asked
+   * and how they replied, and some edits would rewrite that record:
+   *
+   *   - adding, removing or reordering questions would attach answers to
+   *     questions that were never asked, or orphan them;
+   *   - changing a question from a scale to a name, or narrowing a shortlist,
+   *     would leave answers that the new question cannot hold;
+   *   - lowering the reveal floor would expose answers given under a promise of
+   *     more privacy — the exact thing snapshotting it at creation prevents;
+   *   - moving the opening date would place answers before the survey opened.
+   *
+   * So those are refused, loudly and by name. What stays editable is what can
+   * be corrected without changing what anyone answered: the title, the
+   * description, a typo in a question's wording, and when it closes.
+   *
+   * A SCORED survey is final: its results and badges have been computed from it.
+   */
+  async update(
+    id: string,
+    input: Parameters<SurveysService['create']>[0],
+    actorId: string,
+    fingerprint: RequestFingerprint,
+  ) {
+    const survey = await this.prisma.db.survey.findUnique({
+      where: { id },
+      include: {
+        questions: { orderBy: { sortOrder: 'asc' } },
+        _count: { select: { responses: true } },
+      },
+    });
+    if (survey === null) throw new AppException('NOT_FOUND', 'No such survey');
+    if (survey.status === 'SCORED') {
+      throw new AppException('CONFLICT', 'A scored survey is final and cannot be edited');
+    }
+
+    const answered = survey._count.responses > 0;
+
+    if (answered) {
+      const refuse = (what: string): never => {
+        throw new AppException(
+          'CONFLICT',
+          `People have already answered this survey, so ${what} can no longer change`,
+        );
+      };
+      if (input.slug !== survey.slug) refuse('its slug');
+      if (input.opensAt.getTime() !== survey.opensAt.getTime()) refuse('its opening date');
+      if (input.minResponsesToReveal !== survey.minResponsesToReveal) refuse('its reveal threshold');
+      if (input.questions.length !== survey.questions.length) refuse('the number of questions');
+      input.questions.forEach((question, index) => {
+        const existing = survey.questions[index];
+        if (existing === undefined || question.id !== existing.id) {
+          return refuse('the order of the questions');
+        }
+        if (question.kind !== existing.kind) refuse('what kind of answer a question takes');
+        const before = nominationCandidates(existing.options);
+        const after = nominationCandidates(question.options);
+        if (JSON.stringify(before) !== JSON.stringify(after)) refuse('who can be named');
+      });
+    } else {
+      if (input.slug !== survey.slug) {
+        const clash = await this.prisma.db.survey.findUnique({
+          where: { slug: input.slug },
+          select: { id: true },
+        });
+        if (clash !== null) throw new AppException('CONFLICT', 'A survey with that slug already exists');
+      }
+      await this.normaliseNominations(input.questions);
+    }
+
+    const floor = answered
+      ? survey.minResponsesToReveal
+      : Math.max(
+          input.minResponsesToReveal,
+          await this.settings.getInt('survey.minResponsesToReveal', SURVEY_DEFAULTS.minResponsesToReveal),
+        );
+
+    const updated = await this.prisma.db.$transaction(async (tx) => {
+      if (answered) {
+        // Wording only, matched by id — the check above guarantees the ids line up.
+        for (const [index, question] of input.questions.entries()) {
+          // Matched by POSITION to the stored row, whose id the check above
+          // already required the input to repeat.
+          const existing = survey.questions[index];
+          if (existing === undefined) continue;
+          await tx.surveyQuestion.update({
+            where: { id: existing.id },
+            data: { prompt: question.prompt },
+          });
+        }
+      } else {
+        await tx.surveyQuestion.deleteMany({ where: { surveyId: id } });
+        await tx.surveyQuestion.createMany({
+          data: input.questions.map((q, index) => ({
+            surveyId: id,
+            kind: q.kind,
+            prompt: q.prompt,
+            options: q.options === null ? Prisma.DbNull : (q.options as Prisma.InputJsonValue),
+            required: q.required,
+            sortOrder: index,
+          })),
+        });
+      }
+
+      return tx.survey.update({
+        where: { id },
+        data: {
+          title: input.title,
+          description: input.description,
+          cadence: input.cadence,
+          closesAt: input.closesAt,
+          ...(answered
+            ? {}
+            : {
+                slug: input.slug,
+                opensAt: input.opensAt,
+                audience: input.audience,
+                minResponsesToReveal: floor,
+                seasonId: input.seasonId,
+              }),
+        },
+        include: { questions: { orderBy: { sortOrder: 'asc' } } },
+      });
+    });
+
+    await this.audit.record({
+      action: AUDIT_ACTIONS.surveyUpdated,
+      entityType: 'Survey',
+      entityId: id,
+      actorId,
+      before: {
+        slug: survey.slug,
+        title: survey.title,
+        closesAt: survey.closesAt,
+        questions: survey.questions.map((q) => ({ kind: q.kind, prompt: q.prompt })),
+      },
+      after: {
+        slug: updated.slug,
+        title: updated.title,
+        closesAt: updated.closesAt,
+        questions: updated.questions.map((q) => ({ kind: q.kind, prompt: q.prompt })),
+        answered,
+      },
+      fingerprint,
+    });
+
+    return updated;
+  }
+
+  /**
+   * A nomination's shortlist, checked before anything is written — on create and
+   * on edit alike. Mutates the questions it is given into their stored form.
+   */
+  private async normaliseNominations(
+    questions: { kind: string; options: Record<string, unknown> | null }[],
+  ): Promise<void> {
+    /*
+     * A nomination's shortlist, checked before anything is written.
+     *
+     * `options` is free JSON as far as the schema is concerned, so this is the
+     * only thing standing between an administrator's typo — or a stale editor
+     * holding somebody who has since left — and a survey whose ballot offers a
+     * person nobody can vote for. Every id must be somebody who could be
+     * nominated TODAY: active, not suspended, a person rather than a service
+     * account. `null` (everyone) needs no check; it is resolved at answer time.
+     */
+    for (const question of questions) {
+      if (question.kind !== 'PEER_NOMINATION') continue;
+      const shortlist = nominationCandidates(question.options);
+      if (shortlist === null) {
+        question.options = null;
+        continue;
+      }
+      if (shortlist.length < MIN_NOMINATION_CANDIDATES) {
+        throw new AppException(
+          'VALIDATION_FAILED',
+          `A nomination needs at least ${MIN_NOMINATION_CANDIDATES} candidates`,
+        );
+      }
+      const eligible = await this.prisma.db.user.count({
+        where: {
+          id: { in: shortlist },
+          isActive: true,
+          suspendedAt: null,
+          isServiceAccount: false,
+        },
+      });
+      if (eligible !== shortlist.length) {
+        throw new AppException(
+          'VALIDATION_FAILED',
+          'One of those candidates cannot be nominated — they may have left or been suspended',
+        );
+      }
+      // Stored normalised: de-duplicated, and nothing else riding along in the JSON.
+      question.options = { candidates: shortlist };
+    }
+
   }
 
   async listForAdmin() {
