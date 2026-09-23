@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import cronParser from 'cron-parser';
 import { describe, expect, it } from 'vitest';
 
@@ -28,30 +29,56 @@ const A_DAY = 24 * 3600_000;
 /** The default is what runs when a deployment has not overridden it. */
 const pattern = envSchema.shape.PERIOD_ROLLOVER_CRON.parse(undefined);
 
-function firstRunAfter(from: Date): Date {
-  return cronParser
-    .parseExpression(pattern, { currentDate: from, tz: TZ })
-    .next()
-    .toDate();
+/**
+ * And what the CLUSTER runs, which is not the same question.
+ *
+ * The default was only half the bug. `k8s/configmap.yaml` set the value
+ * explicitly, and an environment variable beats a default — so production would
+ * have kept opening the month on the Gregorian first no matter what the schema
+ * said. Anything asserting only the default would have passed while the deployed
+ * system stayed broken, which is exactly the shape of failure that hid this for
+ * two months.
+ */
+const CONFIGMAP = new URL('../../../../k8s/configmap.yaml', import.meta.url).pathname;
+
+function configuredCron(key: string): string | null {
+  const line = new RegExp(`^\\s*${key}:\\s*"([^"]+)"`, 'm').exec(readFileSync(CONFIGMAP, 'utf8'));
+  return line === null ? null : line[1]!;
+}
+
+function firstRunAfter(from: Date, expression: string = pattern): Date {
+  return cronParser.parseExpression(expression, { currentDate: from, tz: TZ }).next().toDate();
+}
+
+/** Every month of a year, and how late the first run after it opens would be. */
+function monthsOpenedLateBy(expression: string): string[] {
+  const late: string[] = [];
+  for (let month = 1; month <= 12; month++) {
+    const opensAt = jalaliMonthStart(1405, month, TZ);
+    const run = firstRunAfter(new Date(opensAt.getTime() - 1_000), expression);
+    const lateBy = run.getTime() - opensAt.getTime();
+    if (lateBy >= A_DAY) late.push(`month ${month}: ${Math.floor(lateBy / A_DAY)} days late`);
+  }
+  return late;
 }
 
 describe('the period rollover schedule', () => {
-  it('RUNS ON THE FIRST DAY OF EVERY JALALI MONTH', async () => {
-    const late: string[] = [];
+  it('RUNS ON THE FIRST DAY OF EVERY JALALI MONTH', () => {
+    expect(monthsOpenedLateBy(pattern)).toEqual([]);
+  });
 
-    for (let month = 1; month <= 12; month++) {
-      const opensAt = jalaliMonthStart(1405, month, TZ);
-      // A second before the month opens, so the next run is the one that would
-      // have to open it.
-      const run = firstRunAfter(new Date(opensAt.getTime() - 1_000));
-      const lateBy = run.getTime() - opensAt.getTime();
+  it('and so does the value the cluster is actually configured with', () => {
+    const deployed = configuredCron('PERIOD_ROLLOVER_CRON');
+    expect(deployed, 'PERIOD_ROLLOVER_CRON is missing from k8s/configmap.yaml').not.toBeNull();
+    expect(monthsOpenedLateBy(deployed!)).toEqual([]);
+  });
 
-      if (lateBy >= A_DAY) {
-        late.push(`month ${month}: ${Math.floor(lateBy / A_DAY)} days late`);
-      }
-    }
-
-    expect(late).toEqual([]);
+  it('ships the two schedules that had no cron entry at all', () => {
+    // Both jobs have a working default, so a missing entry breaks nothing — it
+    // just means the cluster's copy of the schedule is silence, and the next
+    // person to ask "when do birthday grants run?" reads a file that does not say.
+    expect(configuredCron('CELEBRATION_CRON')).not.toBeNull();
+    expect(configuredCron('VOUCHER_SWEEP_CRON')).not.toBeNull();
   });
 
   it('is not a day-of-month pattern, which is the shape of the bug', () => {

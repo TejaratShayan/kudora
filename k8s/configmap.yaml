@@ -94,7 +94,28 @@ data:
   ALLOWANCE_ROLLOVER: "false"
   EARNED_BALANCE_EXPIRY: "false"
 
-  PERIOD_ROLLOVER_CRON: "0 0 1 * *"
+  # DAILY, and the reason matters: the allowance period is a JALALI month, and
+  # "1" in cron is the first of the GREGORIAN one. 1 Mehr 1405 is 23 September
+  # 2026, so `0 0 1 * *` opened the month between one and ten days late every
+  # month — and skipped Shahrivar outright, because a run opens the period it
+  # finds itself in and by 1 September that month had already begun.
+  #
+  # The run is a no-op on a night the current period is already open, and daily
+  # is also what makes an outage cost a day rather than a month: the scheduler
+  # computes the next occurrence from now and never catches up a missed slot.
+  PERIOD_ROLLOVER_CRON: "0 0 * * *"
+
+  # Birthday and anniversary grants. After midnight in COMPANY_TIMEZONE, because
+  # a birthday is a local calendar date and the run has to fall inside the day it
+  # pays for — and an hour clear of the 02:00 directory sync that corrects those
+  # dates. Paying twice is prevented by SystemGrant's unique key, not by this.
+  CELEBRATION_CRON: "0 1 * * *"
+
+  # Refunds café vouchers that expired unburned. Frequent by design: a voucher
+  # lives 15 minutes, and coins held overnight over an uncollected coffee would
+  # be worse than the bug this fixed. Each run is one indexed query.
+  VOUCHER_SWEEP_CRON: "*/5 * * * *"
+
   RECONCILIATION_CRON: "0 3 * * *"
   LEADERBOARD_REBUILD_CRON: "0 4 * * *"
   DIGEST_CRON: "0 9 * * 1"
