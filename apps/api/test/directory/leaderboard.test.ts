@@ -7,11 +7,11 @@ import { CelebrationsService } from '../../src/celebrations/celebrations.service
 import { SettingsService } from '../../src/settings/settings.service.js';
 import {
   countedRecognitions,
-  creditedTo,
   earnedThisSeason,
+  ledgerTotalsFor,
 } from '../../src/recognitions/earned-total.js';
 import { fromJalali, toLeaderboardRange } from '@kudora/shared';
-import { makePeriod, makeUser, prisma } from '../setup/db.js';
+import { makePeriod, makeUser, prisma, recordRecognition } from '../setup/db.js';
 import type { PrismaService } from '../../src/prisma/prisma.service.js';
 
 /**
@@ -42,29 +42,9 @@ async function tagged(multiplierBps: number): Promise<string> {
   return row.id;
 }
 
-async function thank(opts: {
-  sender: string;
-  receiver: string;
-  amount: number;
-  bonusAmount?: number;
-  forfeitedAmount?: number;
-  createdAt?: Date;
-  visibility?: 'PUBLIC' | 'PRIVATE';
-}): Promise<void> {
-  const forfeited = opts.forfeitedAmount ?? 0;
-  await prisma.recognition.create({
-    data: {
-      senderId: opts.sender,
-      receiverId: opts.receiver,
-      amount: opts.amount,
-      bonusAmount: opts.bonusAmount ?? 0,
-      forfeitedAmount: forfeited,
-      spendableAmount: opts.amount + (opts.bonusAmount ?? 0) - forfeited,
-      message: 'Something specific and true about what they actually did here.',
-      visibility: opts.visibility ?? 'PUBLIC',
-      ...(opts.createdAt === undefined ? {} : { createdAt: opts.createdAt }),
-    },
-  });
+/** A recognition with the ledger entries the send path writes — see recordRecognition. */
+async function thank(opts: Parameters<typeof recordRecognition>[0]): Promise<void> {
+  await recordRecognition(opts);
 }
 
 const rowFor = async (id: string): Promise<{ earned: number; given: number } | undefined> => {
@@ -460,20 +440,13 @@ describe('the leaderboard window', () => {
     receiver: string,
     range: 'month' | 'year' | 'season',
   ): Promise<number> {
-    const where = await countedRecognitions(service(), {
+    // The production path: the window resolved, then the ledger summed over it.
+    const totals = await ledgerTotalsFor(service(), receiver, {
       range,
       timeZone: TZ,
       instant: MID_MORDAD,
     });
-    const sum = await prisma.recognition.aggregate({
-      where: { receiverId: receiver, ...where },
-      _sum: { amount: true, bonusAmount: true, forfeitedAmount: true },
-    });
-    return creditedTo({
-      amount: sum._sum.amount ?? 0,
-      bonusAmount: sum._sum.bonusAmount ?? 0,
-      forfeitedAmount: sum._sum.forfeitedAmount ?? 0,
-    });
+    return totals.earned;
   }
 
   it('MONTH counts Mordad and not Tir, and YEAR counts both', async () => {

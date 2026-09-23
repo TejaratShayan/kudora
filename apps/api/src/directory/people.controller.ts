@@ -21,7 +21,7 @@ import { CurrentUser } from '../auth/auth.decorators.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { Prisma } from '../generated/prisma/client.js';
 import type { Principal } from '../auth/principal.service.js';
-import { countedRecognitions, creditedTo } from '../recognitions/earned-total.js';
+import { countedRecognitions, ledgerTotals, windowBounds } from '../recognitions/earned-total.js';
 import { AppConfigService } from '../config/config.service.js';
 import { toLeaderboardRange } from '@kudora/shared';
 
@@ -226,90 +226,39 @@ export class PeopleController {
      * read somebody arrives at from a link, and a stale bookmark should show the
      * default board, not an error page.
      */
-    const counted = await countedRecognitions(this.prisma, {
+    const options = {
       range: toLeaderboardRange(range),
       timeZone: this.config.company.timezone,
-    });
+    };
 
-    // One pass over the season's recognitions rather than a query per person.
+    /*
+     * THE AMOUNTS COME FROM THE LEDGER, not from the recognitions' own columns.
+     *
+     * Private recognitions are included and withdrawn ones are not — both rules
+     * live in `ledgerTotals`, next to the join that applies them. Received is
+     * what the EARNED wallet was credited against each recognition (face value,
+     * multiplier top-up, pair-cap forfeit, and any refund of that forfeit);
+     * given is what the GIVING wallet paid, face value only, since the company
+     * pool funded the top-up and ranking the sender for it would rank them for
+     * generosity they did not fund.
+     */
+    const [totals, counted] = await Promise.all([
+      ledgerTotals(this.prisma, await windowBounds(this.prisma, options), ids),
+      countedRecognitions(this.prisma, options),
+    ]);
+
+    // The tag mix is about WHAT people were thanked for, not how much, so it
+    // is still read from the recognitions themselves — one pass, not per person.
     const recognitions = await this.prisma.db.recognition.findMany({
-      where: {
-        OR: [{ senderId: { in: ids } }, { receiverId: { in: ids } }],
-        /*
-         * EVERY recognition, private ones included. Asked for directly, and it
-         * reverses what this query did for its whole life.
-         *
-         * The case for excluding them was that a rank moving on a private
-         * message tells the room the message exists. The case against — and the
-         * one that won — is that a private recognition PAYS: "private" is about
-         * who can read the story, not about whether the coins are real. A board
-         * that leaves them out ranks people by how public their colleagues chose
-         * to be, and understates anyone whose team writes quietly.
-         *
-         * What it costs is real and small: the board shows TOTALS, never
-         * messages or senders, so what an observer can infer is that somebody
-         * was appreciated — which is the thing the board exists to say. Somebody
-         * watching one person's number across two page loads could deduce that a
-         * recognition happened, and nothing about it.
-         *
-         * This is also what makes the figure comparable to the wallet again,
-         * which is where the question started.
-         *
-         * Withdrawn ones are NOT included, which this query was alone in getting
-         * wrong: it carried no `deletedAt` filter at all, so a moderated
-         * recognition would have kept its coins on the board after leaving every
-         * other surface. `countedRecognitions` carries both rules now.
-         */
-        ...counted,
-      },
+      where: { receiverId: { in: ids }, ...counted },
       select: {
-        senderId: true,
         receiverId: true,
-        amount: true,
-        /*
-         * The tag multiplier's top-up, which this board was leaving out.
-         *
-         * The wallet is credited `amount + bonusAmount` (capped), and the board
-         * summed `amount` alone — so somebody thanked with a ×1.25 label counted
-         * the same as somebody thanked without one, and their leaderboard total
-         * read lower than their own balance. That is the reported gap: 730 in
-         * the card, 620 on the board.
-         *
-         * Counting the bonus is the point of having multipliers. A board that
-         * ignores them says the label made no difference.
-         */
-        bonusAmount: true,
-        /*
-         * And what the pair cap took back out again.
-         *
-         * `amount + bonusAmount` is what the recognition was WORTH; it is not what
-         * the receiver got once the per-colleague cap bit. Summing it put the board
-         * back out of step with the balances card, in the opposite direction from
-         * the gap above — the board now reading HIGHER than the wallet it is meant
-         * to rank. Subtracting the forfeit is exactly `spendableAmount`, computed
-         * from columns that are correct for rows written before that column existed.
-         */
-        forfeitedAmount: true,
         tags: { select: { tag: { select: { slug: true } } } },
       },
     });
 
-    const earned = new Map<string, number>();
-    const given = new Map<string, number>();
     const tagCounts = new Map<string, Map<string, number>>();
-
     for (const r of recognitions) {
-      /*
-       * Received counts the bonus; GIVEN does not.
-       *
-       * Not an inconsistency — the two measure different sides of the same
-       * transaction. The receiver was appreciated to the tune of the full
-       * credited value, multiplier included. The sender paid the face value and
-       * the company pool paid the rest, so crediting them with the top-up would
-       * rank them for generosity they did not fund.
-       */
-      earned.set(r.receiverId, (earned.get(r.receiverId) ?? 0) + creditedTo(r));
-      given.set(r.senderId, (given.get(r.senderId) ?? 0) + r.amount);
       const mix = tagCounts.get(r.receiverId) ?? new Map<string, number>();
       for (const t of r.tags) mix.set(t.tag.slug, (mix.get(t.tag.slug) ?? 0) + 1);
       tagCounts.set(r.receiverId, mix);
@@ -323,8 +272,8 @@ export class PeopleController {
         for (const [slug, n] of counts) tagMix[slug] = total === 0 ? 0 : n / total;
         return {
           user: toSummary(user),
-          earned: earned.get(user.id) ?? 0,
-          given: given.get(user.id) ?? 0,
+          earned: totals.get(user.id)?.earned ?? 0,
+          given: totals.get(user.id)?.given ?? 0,
           tagMix,
         };
       })

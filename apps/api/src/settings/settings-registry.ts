@@ -251,8 +251,8 @@ export const SETTING_DEFINITIONS: readonly SettingDefinition[] = [
     fallback: ANTI_TRADING_DEFAULTS.pairSpendableCapPerSeason,
     label: { en: 'Spendable per colleague per season', fa: 'سقف قابل‌خرج از هر همکار در فصل' },
     help: {
-      en: 'Beyond this, Kudos from the same colleague still arrive and still show on the wall, but are clawed back as non-spendable. 0 disables the cap. Applies from the next send — past recognitions are not re-scored.',
-      fa: 'فراتر از این مقدار، کودوهای همان همکار همچنان می‌رسند و روی دیوار دیده می‌شوند اما به‌صورت غیرقابل‌خرج بازپس گرفته می‌شوند. مقدار ۰ سقف را غیرفعال می‌کند. از ارسال بعدی اعمال می‌شود و قدردانی‌های گذشته بازمحاسبه نمی‌شوند.',
+      en: 'Beyond this, Kudos from the same colleague still arrive and still show on the wall, but are clawed back as non-spendable. Counted per SEASON, so it only applies while a season is active — with none, nothing is capped. 0 disables the cap. Applies from the next send — past recognitions are not re-scored.',
+      fa: 'فراتر از این مقدار، کودوهای همان همکار همچنان می‌رسند و روی دیوار دیده می‌شوند اما به‌صورت غیرقابل‌خرج بازپس گرفته می‌شوند. در هر فصل حساب می‌شود، پس فقط وقتی فصلی فعال است اعمال می‌شود — بدون فصل، سقفی در کار نیست. مقدار ۰ سقف را غیرفعال می‌کند. از ارسال بعدی اعمال می‌شود و قدردانی‌های گذشته بازمحاسبه نمی‌شوند.',
     },
   },
   {

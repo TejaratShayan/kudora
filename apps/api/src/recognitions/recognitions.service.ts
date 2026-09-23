@@ -242,11 +242,30 @@ export class RecognitionsService {
                 select: { spendableTotal: true },
               });
 
-        const { spendable, forfeited } = applyPairCap({
-          faceValue: credited,
-          alreadySpendable: pair?.spendableTotal ?? 0,
-          cap: pairCap,
-        });
+        /*
+         * NO SEASON, NO CAP.
+         *
+         * The cap is "this much spendable from one colleague PER SEASON", and it
+         * is the season that lets it accumulate: `PairCredit` is keyed by one.
+         * Without an active season nothing accumulated, and the cap degraded
+         * into "cut any single recognition above the cap" — in production, with
+         * the cap at 50ᵏ and the maximum send at 100ᵏ, that halved every 100ᵏ
+         * recognition from everybody, including a colleague's first, while a
+         * pair already past the cap could keep trading underneath it. It was
+         * failing at both halves of its job; 1,600ᵏ was clawed back from twenty
+         * people in two days before anyone noticed.
+         *
+         * The honest rule without a window to accumulate over is not to apply a
+         * per-window rule at all. The setting's help text says so.
+         */
+        const { spendable, forfeited } =
+          season === null
+            ? { spendable: credited, forfeited: 0 }
+            : applyPairCap({
+                faceValue: credited,
+                alreadySpendable: pair?.spendableTotal ?? 0,
+                cap: pairCap,
+              });
 
         const recognition = await tx.recognition.create({
           data: {

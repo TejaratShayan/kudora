@@ -101,6 +101,17 @@ function SettingRow({
 }) {
   const { t } = useTranslation();
   const locale = useLocale();
+  /*
+   * A number waits for SAVE. It used to be written on every click of − and +.
+   *
+   * With a step of 1 that turned one decision into a hundred: taking the pair
+   * cap from 150 to 50 in production posted 101 PATCHes two tenths of a second
+   * apart, left 101 rows in the change log, and put every value in between live
+   * for a moment — 149, 148, … — on a setting marked as affecting money. The
+   * buttons and the typed box now edit a local draft, and one save commits it.
+   * Toggles still apply at once: a switch is one decision by construction.
+   */
+  const [pending, setPending] = useState<number | null>(null);
 
   const label = setting.label[locale] || setting.label.en;
   const help = setting.help[locale] || setting.help.en;
@@ -184,15 +195,36 @@ function SettingRow({
         <p className="mt-1 max-w-[58ch] text-sm text-muted-2">{help}</p>
       </div>
 
-      <Stepper
-        value={value}
-        step={step}
-        min={0}
-        busy={busy}
-        label={label}
-        {...(setting.unit === 'kudos' ? { suffix: 'kudos' as const } : {})}
-        onChange={onChange}
-      />
+      <div className="flex flex-wrap items-center gap-2">
+        <Stepper
+          value={pending ?? value}
+          step={step}
+          min={0}
+          busy={busy}
+          label={label}
+          {...(setting.unit === 'kudos' ? { suffix: 'kudos' as const } : {})}
+          // Back to the saved value is no change at all, not a pending one.
+          onChange={(next) => setPending(next === value ? null : next)}
+        />
+        {pending !== null && (
+          <>
+            <Button
+              size="sm"
+              variant="primary"
+              disabled={busy}
+              onClick={() => {
+                onChange(pending);
+                setPending(null);
+              }}
+            >
+              {t('common.save')}
+            </Button>
+            <Button size="sm" variant="ghost" disabled={busy} onClick={() => setPending(null)}>
+              {t('common.cancel')}
+            </Button>
+          </>
+        )}
+      </div>
     </div>
   );
 }

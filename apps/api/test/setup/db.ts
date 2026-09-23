@@ -334,3 +334,72 @@ export async function typeTotal(type: string): Promise<number> {
   });
   return agg._sum.delta ?? 0;
 }
+
+/**
+ * The ledger entries the send path writes for a recognition, posted for one that
+ * a test inserted directly.
+ *
+ * The totals on the board, a profile and the balances card are read from the
+ * ledger, so a bare `Recognition` row is a recognition that paid nobody — and is
+ * correctly invisible to every total. This writes what `RecognitionsService.send`
+ * writes: SEND on the sender's giving wallet; RECEIVE (face value), BONUS (the
+ * multiplier top-up) and PAIR_CAP_FORFEIT on the receiver's earned wallet.
+ * `balanceAfter` is not meaningful here; nothing in the totals reads it.
+ */
+export async function postLedgerFor(recognitionId: string): Promise<void> {
+  const r = await prisma.recognition.findUniqueOrThrow({
+    where: { id: recognitionId },
+    select: { senderId: true, receiverId: true, amount: true, bonusAmount: true, forfeitedAmount: true },
+  });
+  const ref = { refType: 'Recognition', refId: recognitionId, balanceAfter: 0 };
+  await prisma.ledgerEntry.createMany({
+    data: [
+      { ...ref, userId: r.senderId, wallet: 'GIVING', type: 'SEND', delta: -r.amount },
+      { ...ref, userId: r.receiverId, wallet: 'EARNED', type: 'RECEIVE', delta: r.amount },
+      ...(r.bonusAmount > 0
+        ? [{ ...ref, userId: r.receiverId, wallet: 'EARNED' as const, type: 'BONUS' as const, delta: r.bonusAmount }]
+        : []),
+      ...(r.forfeitedAmount > 0
+        ? [{ ...ref, userId: r.receiverId, wallet: 'EARNED' as const, type: 'PAIR_CAP_FORFEIT' as const, delta: -r.forfeitedAmount }]
+        : []),
+    ],
+  });
+}
+
+/** `prisma.recognition.create`, plus the ledger entries a real send would post. */
+export async function createRecognition(
+  args: Parameters<typeof prisma.recognition.create>[0],
+): Promise<{ id: string }> {
+  const row = (await prisma.recognition.create(args)) as { id: string };
+  await postLedgerFor(row.id);
+  return row;
+}
+
+/** A recognition as the send path records it — the row and its ledger entries. */
+export async function recordRecognition(opts: {
+  sender: string;
+  receiver: string;
+  amount: number;
+  bonusAmount?: number;
+  forfeitedAmount?: number;
+  createdAt?: Date;
+  visibility?: 'PUBLIC' | 'PRIVATE';
+  message?: string;
+}): Promise<{ id: string }> {
+  const bonus = opts.bonusAmount ?? 0;
+  const forfeited = opts.forfeitedAmount ?? 0;
+  return createRecognition({
+    data: {
+      senderId: opts.sender,
+      receiverId: opts.receiver,
+      amount: opts.amount,
+      bonusAmount: bonus,
+      forfeitedAmount: forfeited,
+      spendableAmount: opts.amount + bonus - forfeited,
+      message: opts.message ?? 'Something specific and true about what they actually did here.',
+      visibility: opts.visibility ?? 'PUBLIC',
+      ...(opts.createdAt === undefined ? {} : { createdAt: opts.createdAt }),
+    },
+    select: { id: true },
+  });
+}

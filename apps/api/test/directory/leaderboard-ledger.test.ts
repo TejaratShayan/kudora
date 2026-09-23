@@ -6,7 +6,7 @@ import { ModerationService } from '../../src/moderation/moderation.service.js';
 import { PeopleController } from '../../src/directory/people.controller.js';
 import { RecognitionsService } from '../../src/recognitions/recognitions.service.js';
 import { SettingsService } from '../../src/settings/settings.service.js';
-import { countedRecognitions } from '../../src/recognitions/earned-total.js';
+import { countedRecognitions, earnedThisSeason } from '../../src/recognitions/earned-total.js';
 import { makePeriod, makeSeason, makeUser, prisma } from '../setup/db.js';
 import type { AppConfigService } from '../../src/config/config.service.js';
 import type { PrismaService } from '../../src/prisma/prisma.service.js';
@@ -166,5 +166,131 @@ describe('the board equals the ledger, through the real send path', () => {
     expect(truth.earned).toBe(150);
     expect(await boardRow(bob.id, 'year')).toEqual(truth);
     expect(await boardRow(alice.id, 'year')).toEqual(await ledgerTruth(alice.id, 'year'));
+  });
+});
+
+/**
+ * Found in production on 1 Mehr 1405: 1,600ᵏ clawed back from twenty people in
+ * two days, with no season defined.
+ *
+ * The cap is "this much spendable from one colleague PER SEASON", and the season
+ * is what lets it accumulate. Without one it degraded into "cut every single
+ * recognition above the cap" — a 50ᵏ cap under a 100ᵏ maximum halved every
+ * 100ᵏ recognition from everybody, a colleague's first included, while a pair
+ * already past the cap kept trading beneath it.
+ */
+describe('the per-colleague cap', () => {
+  let service: RecognitionsService;
+  let alice: { id: string };
+  let bob: { id: string };
+  let tag: string;
+
+  beforeEach(async () => {
+    await prisma.setting.upsert({
+      where: { key: 'antiTrading.pairSpendableCapPerSeason' },
+      create: { key: 'antiTrading.pairSpendableCapPerSeason', value: 50 },
+      update: { value: 50 },
+    });
+    const settings = new SettingsService(db());
+    service = new RecognitionsService(db(), settings, new ModerationService(db(), settings), config());
+
+    alice = await makeUser();
+    bob = await makeUser();
+    const period = await makePeriod({ status: 'OPEN' });
+    await prisma.wallet.create({ data: { userId: alice.id, periodId: period.id, givingBalance: 1_000 } });
+    tag = (
+      await prisma.tag.create({
+        data: { slug: `cap-${process.pid}-${Date.now()}`, label: { en: 'Cap', fa: 'سقف' }, icon: 'flag', color: '#F2A93B' },
+        select: { id: true },
+      })
+    ).id;
+  });
+
+  const send = (amount: number) =>
+    service.send(alice.id, { receiverIds: [bob.id], amount, message: MESSAGE, tagIds: [tag] });
+
+  it('TAKES NOTHING WHEN NO SEASON IS ACTIVE — there is nothing to count over', async () => {
+    await send(100);
+
+    const forfeits = await prisma.ledgerEntry.count({ where: { userId: bob.id, type: 'PAIR_CAP_FORFEIT' } });
+    const row = await prisma.recognition.findFirstOrThrow({ where: { receiverId: bob.id } });
+
+    expect(forfeits).toBe(0);
+    expect(row.forfeitedAmount).toBe(0);
+    expect((await ledgerTruth(bob.id, 'season')).earned).toBe(100);
+  });
+
+  it('ACCUMULATES within a season, so the second gift from the same colleague is capped too', async () => {
+    await makeSeason({
+      startsAt: new Date(Date.now() - 86_400_000),
+      endsAt: new Date(Date.now() + 86_400_000),
+    });
+
+    await send(100); // 50 spendable, 50 forfeited
+    await send(100); // headroom already used: all 100 forfeited
+
+    const truth = await ledgerTruth(bob.id, 'year');
+    expect(truth.earned).toBe(50);
+    expect(await boardRow(bob.id, 'year')).toEqual(truth);
+  });
+});
+
+/**
+ * One source of truth: a correction posted to the ledger reaches every total.
+ *
+ * Refunding a forfeit is an ADMIN_ADJUST against the recognition it corrects.
+ * A board summing the recognition's own columns would never have seen it; the
+ * board, the profile and the balances card all read the ledger now.
+ */
+describe('a refund of a forfeit', () => {
+  it('REACHES THE BOARD AND THE CARD, and lands in the recognition’s own month', async () => {
+    const settings = new SettingsService(db());
+    const service = new RecognitionsService(db(), settings, new ModerationService(db(), settings), config());
+    await prisma.setting.upsert({
+      where: { key: 'antiTrading.pairSpendableCapPerSeason' },
+      create: { key: 'antiTrading.pairSpendableCapPerSeason', value: 50 },
+      update: { value: 50 },
+    });
+    await makeSeason({ startsAt: new Date(Date.now() - 86_400_000), endsAt: new Date(Date.now() + 86_400_000) });
+
+    const alice = await makeUser();
+    const bob = await makeUser();
+    const period = await makePeriod({ status: 'OPEN' });
+    await prisma.wallet.create({ data: { userId: alice.id, periodId: period.id, givingBalance: 1_000 } });
+    const tag = (
+      await prisma.tag.create({
+        data: { slug: `ref-${process.pid}-${Date.now()}`, label: { en: 'R', fa: 'ر' }, icon: 'flag', color: '#F2A93B' },
+        select: { id: true },
+      })
+    ).id;
+    await service.send(alice.id, { receiverIds: [bob.id], amount: 100, message: MESSAGE, tagIds: [tag] });
+    expect((await boardRow(bob.id, 'month')).earned).toBe(50);
+
+    const recognition = await prisma.recognition.findFirstOrThrow({ where: { receiverId: bob.id } });
+    await prisma.ledgerEntry.create({
+      data: {
+        userId: bob.id,
+        wallet: 'EARNED',
+        type: 'ADMIN_ADJUST',
+        delta: 50,
+        balanceAfter: 100,
+        refType: 'Recognition',
+        refId: recognition.id,
+        periodId: period.id,
+        reason: 'Refund of a pair-cap forfeit',
+      },
+    });
+
+    expect((await boardRow(bob.id, 'month')).earned).toBe(100);
+    expect(await earnedThisSeason(db(), bob.id)).toBe(100);
+  });
+
+  it('but an adjustment that is NOT about a recognition never reaches the board', async () => {
+    const bob = await makeUser();
+    await prisma.ledgerEntry.create({
+      data: { userId: bob.id, wallet: 'EARNED', type: 'ADMIN_ADJUST', delta: 500, balanceAfter: 500, reason: 'Manual top-up' },
+    });
+    // Coins, but not appreciation: the board ranks the latter.
+    expect((await boardRow(bob.id, 'season')).earned).toBe(0);
   });
 });

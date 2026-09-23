@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { PeopleController } from '../../src/directory/people.controller.js';
-import { makeUser, prisma } from '../setup/db.js';
+import { createRecognition, makeUser, prisma } from '../setup/db.js';
 import type { PrismaService } from '../../src/prisma/prisma.service.js';
 import type { Principal } from '../../src/auth/principal.service.js';
 
@@ -119,7 +119,7 @@ describe('GET /users/recent-recipients', () => {
       data: { slug: `t-${Date.now()}`, label: { en: 'T', fa: 'ت' }, icon: '★', color: '#2f8f6b' },
     });
     const send = async (receiverId: string, at: Date): Promise<void> => {
-      await prisma.recognition.create({
+      await createRecognition({
         data: {
           senderId: sender.id,
           receiverId,
@@ -179,7 +179,7 @@ describe('GET /leaderboard', () => {
     });
 
     const give = async (senderId: string, receiverId: string, amount: number): Promise<void> => {
-      await prisma.recognition.create({
+      await createRecognition({
         data: {
           senderId,
           receiverId,
@@ -260,7 +260,7 @@ describe('GET /leaderboard', () => {
     const tag = await prisma.tag.create({
       data: { slug: `p-${Date.now()}`, label: { en: 'T', fa: 'ت' }, icon: '★', color: '#2f8f6b' },
     });
-    await prisma.recognition.create({
+    await createRecognition({
       data: {
         senderId: giver.id,
         receiverId: receiver.id,

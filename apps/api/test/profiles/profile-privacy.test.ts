@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { ProfilesService } from '../../src/profiles/profiles.service.js';
-import { makeUser, prisma } from '../setup/db.js';
+import { createRecognition, makeUser, prisma } from '../setup/db.js';
 import type { AppConfigService } from '../../src/config/config.service.js';
 import type { PrismaService } from '../../src/prisma/prisma.service.js';
 
@@ -48,7 +48,7 @@ describe('whose recognitions show on a profile', () => {
       },
     });
 
-    const priv = await prisma.recognition.create({
+    const priv = await createRecognition({
       data: {
         senderId: sender.id,
         receiverId: subject.id,
@@ -61,7 +61,7 @@ describe('whose recognitions show on a profile', () => {
     });
     privateId = priv.id;
 
-    const pub = await prisma.recognition.create({
+    const pub = await createRecognition({
       data: {
         senderId: sender.id,
         receiverId: subject.id,
@@ -134,7 +134,7 @@ describe('what a profile says about a person', () => {
       [b.id, 1],
     ] as const) {
       for (let i = 0; i < times; i++) {
-        await prisma.recognition.create({
+        await createRecognition({
           data: {
             senderId,
             receiverId: subject.id,

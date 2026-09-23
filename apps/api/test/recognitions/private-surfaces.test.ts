@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { PeopleController } from '../../src/directory/people.controller.js';
 import { RecognitionsController } from '../../src/recognitions/recognitions.controller.js';
-import { makeUser, prisma } from '../setup/db.js';
+import { createRecognition, makeUser, prisma } from '../setup/db.js';
 import type { Principal } from '../../src/auth/principal.service.js';
 import type { PrismaService } from '../../src/prisma/prisma.service.js';
 import type { RecognitionsService } from '../../src/recognitions/recognitions.service.js';
@@ -60,7 +60,7 @@ async function cast(): Promise<Cast> {
   }
 
   const make = async (visibility: 'PUBLIC' | 'PRIVATE', amount: number): Promise<string> => {
-    const row = await prisma.recognition.create({
+    const row = await createRecognition({
       data: {
         senderId: sender.id,
         receiverId: receiver.id,
@@ -179,7 +179,7 @@ describe('a private send to several people', () => {
 
     const ids: string[] = [];
     for (const receiver of [first.id, second.id]) {
-      const row = await prisma.recognition.create({
+      const row = await createRecognition({
         data: {
           senderId: sender.id,
           receiverId: receiver,

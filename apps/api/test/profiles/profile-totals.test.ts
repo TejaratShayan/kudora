@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { ProfilesService } from '../../src/profiles/profiles.service.js';
-import { makeUser, prisma } from '../setup/db.js';
+import { createRecognition, makeUser, prisma } from '../setup/db.js';
 import type { AppConfigService } from '../../src/config/config.service.js';
 import type { PrismaService } from '../../src/prisma/prisma.service.js';
 
@@ -27,7 +27,7 @@ describe('the earned figure on a profile', () => {
     const subject = await makeUser();
     const sender = await makeUser();
 
-    await prisma.recognition.create({
+    await createRecognition({
       data: {
         senderId: sender.id,
         receiverId: subject.id,
@@ -53,7 +53,7 @@ describe('the earned figure on a profile', () => {
     const subject = await makeUser();
     const sender = await makeUser();
 
-    await prisma.recognition.create({
+    await createRecognition({
       data: {
         senderId: sender.id,
         receiverId: subject.id,

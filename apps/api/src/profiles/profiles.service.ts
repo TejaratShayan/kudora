@@ -21,7 +21,7 @@ import { timelineFor } from '../recognitions/recognition-visibility.js';
 import { effectiveDate, yearsOfServiceOn } from '@kudora/shared';
 import { AppConfigService } from '../config/config.service.js';
 import type { Viewer } from '../recognitions/recognition-visibility.js';
-import { CREDITED_COLUMNS, countedRecognitions, creditedTo } from '../recognitions/earned-total.js';
+import { countedRecognitions, ledgerTotalsFor } from '../recognitions/earned-total.js';
 
 @Injectable()
 export class ProfilesService {
@@ -79,24 +79,18 @@ export class ProfilesService {
      */
     const counted = await countedRecognitions(this.prisma);
 
-    const [received, given, badges, streak, timeline, tagRows] = await Promise.all([
+    const [received, given, badges, streak, timeline, tagRows, totals] = await Promise.all([
       // Totals count EVERYTHING, private included. A private thank-you is still
       // money and still appreciation; excluding it would make this page disagree
       // with the wallet it describes — and with the leaderboard, which counts
       // private recognitions for the same reason.
+      // COUNTS only. The amounts come from the ledger below, like the board's.
       this.prisma.db.recognition.aggregate({
         where: { receiverId: user.id, ...counted },
-        // Received counts the multiplier's top-up and subtracts what the pair cap
-        // forfeited; GIVEN does neither. The receiver keeps the credited value the
-        // cap let through, which is what their wallet says — and the sender is
-        // credited with the face value they funded, not with a company top-up they
-        // did not. Same split as the leaderboard.
-        _sum: CREDITED_COLUMNS,
         _count: true,
       }),
       this.prisma.db.recognition.aggregate({
         where: { senderId: user.id, ...counted },
-        _sum: { amount: true },
         _count: true,
       }),
       this.prisma.db.userBadge.findMany({
@@ -123,6 +117,7 @@ export class ProfilesService {
         where: { recognition: { receiverId: user.id, ...counted } },
         _count: { tagId: true },
       }),
+      ledgerTotalsFor(this.prisma, user.id),
     ]);
 
     const tags = await this.prisma.db.tag.findMany({
@@ -165,12 +160,9 @@ export class ProfilesService {
         recognitionsGiven: given._count,
         distinctColleagues: distinctSenders.length,
       },
-      earned: creditedTo({
-        amount: received._sum.amount ?? 0,
-        bonusAmount: received._sum.bonusAmount ?? 0,
-        forfeitedAmount: received._sum.forfeitedAmount ?? 0,
-      }),
-      given: given._sum.amount ?? 0,
+      // From the ledger, like the board and the balances card — see ledgerTotals.
+      earned: totals.earned,
+      given: totals.given,
       streak: streak === null ? null : { current: streak.currentMonths, longest: streak.longestMonths },
       badges,
       recognitions: timeline,

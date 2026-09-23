@@ -29,6 +29,22 @@ import type { Prisma } from '../generated/prisma/client.js';
  * Three surfaces now share both: the leaderboard, a profile, and the balances
  * card in the sidebar. They are the figures people compare with each other, and
  * "these two numbers disagree" has been reported three times.
+ *
+ * ── The amounts come from the LEDGER ─────────────────────────────────────────
+ *
+ * The totals used to be summed from `Recognition`'s own columns — `amount`,
+ * `bonusAmount`, `forfeitedAmount` — which are a copy of what the send path
+ * posted to the ledger, written in the same transaction. A copy agrees with its
+ * original until something corrects the original: a refund of a pair-cap
+ * forfeit is an ADMIN_ADJUST in the ledger, and a board reading the columns
+ * would never see it. There is one source of truth for coins and it is the
+ * append-only ledger, so the totals read it.
+ *
+ * `Recognition` still decides WHICH entries count and WHEN: an entry counts if
+ * it references a recognition that has not been withdrawn, and it lands in the
+ * window of that recognition's `createdAt`. So a refund posted on 1 Mehr for a
+ * recognition sent on 31 Shahrivar corrects Shahrivar — it is a correction to
+ * that recognition, not new appreciation in a new month.
  */
 
 /**
@@ -103,48 +119,90 @@ export async function countedRecognitions(
 }
 
 /**
- * What the RECEIVER was credited with — which is what their wallet was credited
- * with, by the same expression, in `recognitions.service.ts`.
- *
- * Face value, plus the tag multiplier's top-up (paid by the company pool, and
- * the whole point of having multipliers), minus whatever the per-colleague cap
- * took back out again. Anything else is what the recognition was WORTH rather
- * than what arrived.
- *
- * The SENDER's side is `amount` alone: they funded the face value and the pool
- * funded the rest, so crediting them with the top-up would rank them for
- * generosity they did not pay for.
+ * The ledger entry types that make up what a recognition CREDITED its receiver:
+ * the face value, the multiplier's top-up, minus what the pair cap clawed back,
+ * plus any administrator correction posted against that recognition (a refund
+ * of a forfeit is exactly that). Celebration grants, redemptions and refunds of
+ * redemptions are coins but not appreciation, and none of them references a
+ * recognition — so none of them can reach this sum.
  */
-export function creditedTo(row: {
-  amount: number;
-  bonusAmount: number;
-  forfeitedAmount: number;
-}): number {
-  return row.amount + row.bonusAmount - row.forfeitedAmount;
+export const EARNED_TYPES = ['RECEIVE', 'BONUS', 'PAIR_CAP_FORFEIT', 'ADMIN_ADJUST'] as const;
+
+/** The date bounds a window resolves to; `null` on a side means unbounded. */
+export interface WindowBounds {
+  from: Date | null;
+  to: Date | null;
 }
 
-/** The columns `creditedTo` needs, for a `select` or an `_sum`. */
-export const CREDITED_COLUMNS = {
-  amount: true,
-  bonusAmount: true,
-  forfeitedAmount: true,
-} as const;
+/**
+ * The window as instants, for the ledger query — the same resolution as
+ * `countedRecognitions`, which it reads, so the two cannot disagree about when a
+ * month starts.
+ */
+export async function windowBounds(
+  prisma: PrismaService,
+  options: CountedOptions = {},
+): Promise<WindowBounds> {
+  const where = await countedRecognitions(prisma, options);
+  const createdAt = where.createdAt as { gte?: Date; lt?: Date } | undefined;
+  return { from: createdAt?.gte ?? null, to: createdAt?.lt ?? null };
+}
+
+export interface LedgerTotals {
+  /** Credited by recognitions received, from the EARNED wallet's ledger. */
+  earned: number;
+  /** Paid for recognitions sent, from the GIVING wallet's ledger. */
+  given: number;
+}
 
 /**
- * One person's season total, for the balances card.
+ * Everybody's received and given totals over a window, from the ledger, in one
+ * grouped query.
  *
- * Deliberately the same three columns and the same arithmetic as the board, so
- * the sidebar figure and the row on the leaderboard are the same number rather
- * than two numbers that ought to agree.
+ * The join is on `r.id::text = l."refId"` rather than the other way round:
+ * `refId` holds ids of several kinds, and casting it to uuid would fail on the
+ * first one that is not — Postgres does not promise to apply the `refType`
+ * filter first. Served by `LedgerEntry(refType, refId)`.
+ */
+export async function ledgerTotals(
+  prisma: PrismaService,
+  bounds: WindowBounds,
+  userIds?: readonly string[],
+): Promise<Map<string, LedgerTotals>> {
+  const rows = await prisma.db.$queryRaw<{ userId: string; earned: number; given: number }[]>`
+    SELECT l."userId" AS "userId",
+      COALESCE(SUM(l.delta) FILTER (
+        WHERE l.wallet = 'EARNED' AND l.type::text = ANY(${[...EARNED_TYPES]}::text[])
+      ), 0)::int AS earned,
+      COALESCE(-SUM(l.delta) FILTER (
+        WHERE l.wallet = 'GIVING' AND l.type::text = 'SEND'
+      ), 0)::int AS given
+    FROM "LedgerEntry" l
+    JOIN "Recognition" r ON r.id::text = l."refId"
+    WHERE l."refType" = 'Recognition'
+      AND r."deletedAt" IS NULL
+      AND (${bounds.from}::timestamptz IS NULL OR r."createdAt" >= ${bounds.from}::timestamptz)
+      AND (${bounds.to}::timestamptz IS NULL OR r."createdAt" < ${bounds.to}::timestamptz)
+      AND (${userIds === undefined}::boolean OR l."userId" = ANY(${userIds ?? []}::uuid[]))
+    GROUP BY l."userId"
+  `;
+  return new Map(rows.map((row) => [row.userId, { earned: row.earned, given: row.given }]));
+}
+
+/** One person's totals, zero rather than absent when they have none. */
+export async function ledgerTotalsFor(
+  prisma: PrismaService,
+  userId: string,
+  options: CountedOptions = {},
+): Promise<LedgerTotals> {
+  const totals = await ledgerTotals(prisma, await windowBounds(prisma, options), [userId]);
+  return totals.get(userId) ?? { earned: 0, given: 0 };
+}
+
+/**
+ * One person's season total, for the balances card — the same query the board
+ * runs, so the sidebar figure and the row on the leaderboard are one number.
  */
 export async function earnedThisSeason(prisma: PrismaService, userId: string): Promise<number> {
-  const received = await prisma.db.recognition.aggregate({
-    where: { receiverId: userId, ...(await countedRecognitions(prisma)) },
-    _sum: CREDITED_COLUMNS,
-  });
-  return creditedTo({
-    amount: received._sum.amount ?? 0,
-    bonusAmount: received._sum.bonusAmount ?? 0,
-    forfeitedAmount: received._sum.forfeitedAmount ?? 0,
-  });
+  return (await ledgerTotalsFor(prisma, userId)).earned;
 }
