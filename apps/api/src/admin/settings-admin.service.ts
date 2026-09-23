@@ -32,7 +32,7 @@ import {
   settingDefinition,
   validateSettingsPatch,
 } from '../settings/settings-registry.js';
-import { SettingsService } from '../settings/settings.service.js';
+import { SETTING_KEYS, SettingsService } from '../settings/settings.service.js';
 import type { AllowanceResolution } from '../settings/settings.service.js';
 import type { RequestFingerprint } from '../audit/audit.service.js';
 import type { Role } from '../generated/prisma/enums.js';
@@ -106,7 +106,11 @@ export class SettingsAdminService {
    * the bootstrap fallback, and an admin who has never saved that group needs to see
    * that the number on screen is the code's opinion rather than the company's.
    */
-  async listSettings(): Promise<{ groups: string[]; settings: SettingView[] }> {
+  async listSettings(): Promise<{
+    groups: string[];
+    settings: SettingView[];
+    limitsResetAt: Date | null;
+  }> {
     const rows = await this.prisma.db.setting.findMany({
       select: { key: true, value: true, updatedBy: true, updatedAt: true },
     });
@@ -130,7 +134,61 @@ export class SettingsAdminService {
       };
     });
 
-    return { groups: [...SETTING_GROUPS], settings };
+    return {
+      groups: [...SETTING_GROUPS],
+      settings,
+      // Not one of the editable rows — see `resetRecognitionLimits`. Served
+      // alongside them because the screen that offers the reset is the screen
+      // that has to say when it last happened.
+      limitsResetAt: await this.settings.getInstant(SETTING_KEYS.recognitionLimitsResetAt),
+    };
+  }
+
+  /**
+   * Clears the send limits for everybody, from now.
+   *
+   * ── WHY A MARKER AND NOT A COUNTER ──────────────────────────────────────────
+   *
+   * There is no counter to zero. Both limits are counted by asking how many
+   * recognitions this person has sent since a point in time, so the only honest
+   * way to reset them is to move that point — which is what this writes. The
+   * recognitions themselves are untouched, because they are the record of
+   * something that actually happened and an admin unblocking a send is not a
+   * reason to edit history.
+   *
+   * ── IT IS A RELEASE VALVE, NOT A SCHEDULE ───────────────────────────────────
+   *
+   * The limits already reset on their own: the per-recipient one is scoped to the
+   * open allowance period, so it clears when the Jalali month turns, and the daily
+   * one clears at local midnight. This is for the case that does not wait — a team
+   * mid-launch that has spent its sends, or a limit an admin has just lowered and
+   * wants to apply from today rather than retroactively.
+   *
+   * Recorded in the trail with a name and a time, because for a window afterwards
+   * the product will allow sends its own configured rules would have refused, and
+   * somebody reading the feed later should be able to find out why.
+   */
+  async resetRecognitionLimits(
+    actorId: string,
+    fingerprint: RequestFingerprint,
+  ): Promise<{ resetAt: Date }> {
+    const previous = await this.settings.getInstant(SETTING_KEYS.recognitionLimitsResetAt);
+    const resetAt = new Date();
+
+    await this.settings.set(SETTING_KEYS.recognitionLimitsResetAt, resetAt.toISOString(), actorId);
+
+    await this.audit.record({
+      action: AUDIT_ACTIONS.recognitionLimitsReset,
+      entityType: 'Setting',
+      entityId: SETTING_KEYS.recognitionLimitsResetAt,
+      actorId,
+      before: { resetAt: previous?.toISOString() ?? null },
+      after: { resetAt: resetAt.toISOString() },
+      fingerprint,
+    });
+
+    this.logger.warn({ actorId }, 'Recognition send limits reset for everybody');
+    return { resetAt };
   }
 
   /**
@@ -145,7 +203,7 @@ export class SettingsAdminService {
     updates: Readonly<Record<string, unknown>>,
     actorId: string,
     fingerprint: RequestFingerprint,
-  ): Promise<{ groups: string[]; settings: SettingView[] }> {
+  ): Promise<{ groups: string[]; settings: SettingView[]; limitsResetAt: Date | null }> {
     const current = await this.settings.snapshot();
 
     const issues = validateSettingsPatch(current, updates);

@@ -487,6 +487,9 @@ export const httpClient: KudoraApi = {
    * rather than a bare ok, so the screen re-renders from what the server actually
    * stored — not from what the form believes it sent.
    */
+  resetRecognitionLimits: () =>
+    request<{ resetAt: string }>('/admin/settings/recognition/reset-limits', { method: 'POST' }),
+
   updateAdminSettings: (updates: Record<string, unknown>) =>
     request<SettingsBundle>('/admin/settings', {
       method: 'PATCH',

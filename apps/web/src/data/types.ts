@@ -572,6 +572,8 @@ export interface SettingDto {
 export interface SettingsBundle {
   groups: string[];
   settings: SettingDto[];
+  /** When an admin last cleared the send limits, if ever. Not an editable row. */
+  limitsResetAt: string | null;
 }
 
 /** Which tier decided an allowance. Mirrors the API's `AllowanceTier`. */

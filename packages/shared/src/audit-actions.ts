@@ -92,6 +92,12 @@ export const AUDIT_ACTIONS = {
   surveyCreated: 'admin.survey.created',
   surveyStatusChanged: 'admin.survey.status_changed',
   surveyScored: 'admin.survey.scored',
+  /**
+   * The send limits were cleared by hand. Not a settings change — the numbers are
+   * untouched — but it lets everybody send again inside a window the rules had
+   * closed, so it belongs in the trail with a name and a time on it.
+   */
+  recognitionLimitsReset: 'admin.recognition.limits_reset',
   tagCreated: 'admin.tag.created',
   tagChanged: 'admin.tag.changed',
   tagDeactivated: 'admin.tag.deactivated',

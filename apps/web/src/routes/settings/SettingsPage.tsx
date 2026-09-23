@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { cn } from '@/lib/cn';
@@ -7,12 +8,14 @@ import { PageHeader, SectionHeading } from '@/components/primitives/PageHeader';
 import { FeedSkeleton } from '@/components/primitives/Skeleton';
 import { NavIcon } from '@/components/shell/NavIcon';
 import { TagChip } from '@/components/primitives/TagChip';
+import { Button } from '@/components/primitives/Button';
 import { MoneyFlag, Pill, Toggle } from '@/components/primitives/form';
 import { Stepper } from '@/routes/catalogue/CataloguePage';
 import { toast } from '@/components/primitives/Toast';
 import {
   useAdminSettings,
   useAdminTags,
+  useResetRecognitionLimits,
   useRetireAdminTag,
   useUpdateAdminSettings,
 } from '@/data/queries';
@@ -80,6 +83,7 @@ export default function SettingsPage() {
         ))
       )}
 
+      <ResetLimitsSection className="mt-11" resetAt={settings.data?.limitsResetAt ?? null} />
       <TagsSection className="mt-11" />
       <AuditSection className="mt-11" rows={settings.data?.settings ?? []} />
     </div>
@@ -190,6 +194,87 @@ function SettingRow({
         onChange={onChange}
       />
     </div>
+  );
+}
+
+/**
+ * Clearing the send limits.
+ *
+ * Sits under the rules rather than beside them because it is not one: the two
+ * numbers above are unchanged by it. What it moves is the instant they are
+ * counted from, which is the only thing there is to reset — both limits are a
+ * count of recognitions since a point in time, and the recognitions themselves
+ * are the record of something that happened.
+ *
+ * Two steps, following the suspension panel. One click clears a rule for the
+ * whole company, and a button that does that at rest is a button somebody
+ * eventually presses while scrolling.
+ */
+function ResetLimitsSection({
+  resetAt,
+  className,
+}: {
+  resetAt: string | null;
+  className?: string;
+}) {
+  const { t } = useTranslation();
+  const locale = useLocale();
+  const [armed, setArmed] = useState(false);
+  const reset = useResetRecognitionLimits();
+
+  async function confirm(): Promise<void> {
+    try {
+      await reset.mutateAsync();
+      toast(t('settings.resetLimits.done'), { tone: 'accent' });
+      setArmed(false);
+    } catch (error) {
+      toast(error instanceof Error ? error.message : String(error), { tone: 'danger' });
+    }
+  }
+
+  return (
+    <section className={className}>
+      <SectionHeading rank="label" className="mb-3">
+        {t('settings.resetLimits.title')}
+      </SectionHeading>
+
+      <div className="card px-5 py-4">
+        {armed ? (
+          <>
+            <p className="text-md font-semibold text-ink">
+              {t('settings.resetLimits.confirmTitle')}
+            </p>
+            <p className="mt-1 max-w-[62ch] text-sm text-muted-2">
+              {t('settings.resetLimits.confirmBody')}
+            </p>
+            <div className="mt-3 flex flex-wrap gap-2">
+              <Button variant="danger" size="sm" busy={reset.isPending} onClick={() => void confirm()}>
+                {t('settings.resetLimits.confirm')}
+              </Button>
+              <Button variant="ghost" size="sm" onClick={() => setArmed(false)}>
+                {t('settings.resetLimits.cancel')}
+              </Button>
+            </div>
+          </>
+        ) : (
+          <div className="flex flex-wrap items-center gap-4">
+            <div className="min-w-0 flex-1">
+              <p className="max-w-[62ch] text-sm text-muted-2">{t('settings.resetLimits.body')}</p>
+              <p className="mt-1 text-xs text-muted-3">
+                {resetAt === null
+                  ? t('settings.resetLimits.never')
+                  : t('settings.resetLimits.lastReset', {
+                      when: formatDateTime(resetAt, locale),
+                    })}
+              </p>
+            </div>
+            <Button variant="secondary" size="sm" onClick={() => setArmed(true)}>
+              {t('settings.resetLimits.action')}
+            </Button>
+          </div>
+        )}
+      </div>
+    </section>
   );
 }
 

@@ -595,6 +595,18 @@ export const en = {
     tagRetired: 'Tag retired.',
     recentChanges: 'Recent changes',
     noChanges: 'Nothing has been changed yet.',
+    resetLimits: {
+      title: 'Send limits',
+      body: 'The limits clear on their own — the per-person one when the allowance month turns, the daily one at midnight. This clears both now, for everybody, without changing either number.',
+      action: 'Clear the limits now',
+      lastReset: 'Last cleared {{when}}.',
+      never: 'Never cleared by hand.',
+      confirmTitle: 'Clear the send limits for everybody?',
+      confirmBody: 'From this moment, nobody has sent anything as far as the limits are concerned. No recognition is altered, and the limits themselves stay exactly as they are — they simply start counting again from now. It is recorded in the change log with your name.',
+      confirm: 'Yes, clear them',
+      cancel: 'Cancel',
+      done: 'Send limits cleared.',
+    },
   },
 
   labels: {
@@ -872,6 +884,7 @@ export const en = {
       admin_survey_created: 'Created a survey',
       admin_survey_status_changed: 'Changed a survey’s status',
       admin_survey_scored: 'Scored a survey',
+      admin_recognition_limits_reset: 'Cleared the send limits',
       admin_tag_created: 'Added a label',
       admin_tag_changed: 'Changed a label',
       admin_tag_deactivated: 'Retired a label',

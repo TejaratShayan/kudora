@@ -434,6 +434,24 @@ export function useAdminSettings() {
 }
 
 /**
+ * Clears the send limits, then re-reads the bundle for the new timestamp.
+ *
+ * Invalidating rather than patching the cache: the answer carries one field and
+ * the screen shows it beside settings the server owns, so the cheap thing and the
+ * correct thing are the same request.
+ */
+export function useResetRecognitionLimits() {
+  const qc = useQueryClient();
+
+  return useMutation({
+    mutationFn: () => api.resetRecognitionLimits(),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: qk.adminSettings });
+    },
+  });
+}
+
+/**
  * Saves a patch and replaces the cache with the SERVER's answer.
  *
  * No optimistic update, on purpose. The server validates across keys — a minimum

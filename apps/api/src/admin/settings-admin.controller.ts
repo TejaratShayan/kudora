@@ -63,6 +63,20 @@ export class SettingsAdminController {
     return this.admin.updateSettings(body.updates, principal.user.id, fingerprintOf(request));
   }
 
+  @Roles('SUPER_ADMIN')
+  @Post('settings/recognition/reset-limits')
+  @ApiOperation({
+    summary: 'Clear the send limits for everybody, from now',
+    description:
+      'The limits already reset on their own — the per-recipient one when the allowance period turns, the daily one at local midnight. This is the release valve for the case that cannot wait. It moves the point both are counted from; no recognition is altered, and nothing about the configured numbers changes.',
+  })
+  async resetRecognitionLimits(
+    @CurrentUser() principal: Principal,
+    @Req() request: Request,
+  ) {
+    return this.admin.resetRecognitionLimits(principal.user.id, fingerprintOf(request));
+  }
+
   // ── allowance ─────────────────────────────────────────────────────────────
 
   @Roles('SUPER_ADMIN', 'HR_ADMIN')

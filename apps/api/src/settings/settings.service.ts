@@ -73,6 +73,14 @@ export const SETTING_KEYS = {
   /** Failed logins per username per window before the API starts rejecting. */
   loginMaxAttempts: 'auth.loginMaxAttemptsPerWindow',
   loginWindowSeconds: 'auth.loginWindowSeconds',
+  /**
+   * When an admin last cleared the send limits.
+   *
+   * Deliberately NOT in the settings registry: the registry is the allow-list for
+   * values an admin types, and a timestamp nobody should hand-edit does not belong
+   * in a form. It is written by the reset endpoint and read by the send path.
+   */
+  recognitionLimitsResetAt: 'recognition.limitsResetAt',
   /** Master switch for the per-pair spendable cap. */
   antiTradingEnabled: 'antiTrading.enabled',
   antiTradingPairCap: 'antiTrading.pairSpendableCapPerSeason',
@@ -145,6 +153,25 @@ export class SettingsService {
   async getBoolean(key: string, fallback: boolean): Promise<boolean> {
     const value = await this.getRaw(key);
     return typeof value === 'boolean' ? value : fallback;
+  }
+
+  /**
+   * An instant stored as an ISO string, or null.
+   *
+   * Null for "never set" AND for anything unparseable, because the callers use
+   * these to widen a window: a garbled value must fall back to the rule rather
+   * than to `Invalid Date`, which compares false against everything and would
+   * silently disable the limit it was meant to move.
+   */
+  async getInstant(key: string): Promise<Date | null> {
+    const value = await this.getRaw(key);
+    if (typeof value !== 'string') return null;
+    const at = new Date(value);
+    if (Number.isNaN(at.getTime())) {
+      this.logger.warn({ key, value }, 'Setting is not a valid instant; ignoring it');
+      return null;
+    }
+    return at;
   }
 
   /** The company-wide default. Per-department, per-role and per-user tiers override it. */

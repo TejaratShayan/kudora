@@ -367,8 +367,12 @@ const MOCK_SETTINGS: readonly Omit<SettingDto, 'value' | 'isDefault' | 'updatedB
 const savedKeys = new Set<string>();
 const settingValues = new Map<string, unknown>(MOCK_SETTINGS.map((d) => [d.key, d.defaultValue]));
 
+/** Set by the reset button, read back by the bundle. Mirrors the Setting row. */
+let limitsResetAt: string | null = null;
+
 function settingsBundle(): SettingsBundle {
   return {
+    limitsResetAt,
     groups: ['allowance', 'recognition', 'antiTrading', 'payout'],
     settings: MOCK_SETTINGS.map((d) => ({
       ...d,
@@ -1657,6 +1661,14 @@ export const mockClient: KudoraApi = {
   /* ── admin (feature 3) ─────────────────────────────────────────────────── */
 
   getAdminSettings: () => delay(settingsBundle()),
+
+  resetRecognitionLimits: () => {
+    // The mock keeps no send history, so there is nothing here to un-count. What
+    // it models is the OUTCOME the screen needs: a timestamp that comes back in
+    // the bundle, so "last cleared" renders the way it will against the API.
+    limitsResetAt = new Date().toISOString();
+    return delay({ resetAt: limitsResetAt }, 120);
+  },
 
   /**
    * Validates the same way the server does, including the cross-key rule.

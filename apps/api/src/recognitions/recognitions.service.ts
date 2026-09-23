@@ -14,7 +14,7 @@ import { AppException } from '../common/errors.js';
 import { findForbidden } from '@kudora/shared';
 import { ModerationService } from '../moderation/moderation.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
-import { SettingsService } from '../settings/settings.service.js';
+import { SETTING_KEYS, SettingsService } from '../settings/settings.service.js';
 import { ensureWallet } from '../wallets/ensure-wallet.js';
 import { startOfLocalDay } from '../common/time/company-time.js';
 import { Prisma } from '../generated/prisma/client.js';
@@ -130,6 +130,15 @@ export class RecognitionsService {
      * keeps "disabled" from also skipping the PairCredit bookkeeping that a later
      * re-enable depends on.
      */
+    /**
+     * When an admin last cleared the limits, if ever.
+     *
+     * Read here rather than inside the check so one send is measured against one
+     * instant, and so the reset is visible in the same place as the limits it
+     * moves.
+     */
+    const limitsResetAt = await this.settings.getInstant(SETTING_KEYS.recognitionLimitsResetAt);
+
     const antiTradingEnabled = await this.settings.getBoolean('antiTrading.enabled', true);
     const pairCap = antiTradingEnabled
       ? await this.settings.getInt('antiTrading.pairSpendableCapPerSeason', 150)
@@ -166,6 +175,7 @@ export class RecognitionsService {
         maxPerDay,
         maxPerRecipient,
         periodOpenedAt: period.opensAt,
+        limitsResetAt,
       });
 
       // Read once for however many receivers this send has: the sender is the
@@ -451,9 +461,27 @@ export class RecognitionsService {
     tx: TransactionClient,
     senderId: string,
     input: SendRecognitionInput,
-    limits: { maxPerDay: number; maxPerRecipient: number; periodOpenedAt: Date },
+    limits: {
+      maxPerDay: number;
+      maxPerRecipient: number;
+      periodOpenedAt: Date;
+      limitsResetAt: Date | null;
+    },
   ): Promise<void> {
-    const dayStart = startOfLocalDay(new Date(), this.config.company.timezone);
+    /**
+     * An admin reset moves the start of BOTH windows forward, never back.
+     *
+     * `later` rather than "use the reset if there is one": a reset from last month
+     * is not a reason to count this month from last month, and a reset is meant to
+     * forgive what came before it rather than to re-admit it.
+     */
+    const later = (a: Date, b: Date | null): Date =>
+      b !== null && b.getTime() > a.getTime() ? b : a;
+
+    const dayStart = later(
+      startOfLocalDay(new Date(), this.config.company.timezone),
+      limits.limitsResetAt,
+    );
     const today = await tx.recognition.count({
       where: { senderId, createdAt: { gte: dayStart }, deletedAt: null },
     });
@@ -465,12 +493,14 @@ export class RecognitionsService {
       );
     }
 
+    const monthStart = later(limits.periodOpenedAt, limits.limitsResetAt);
+
     for (const receiverId of input.receiverIds) {
       const toThisPerson = await tx.recognition.count({
         where: {
           senderId,
           receiverId,
-          createdAt: { gte: limits.periodOpenedAt },
+          createdAt: { gte: monthStart },
           deletedAt: null,
         },
       });

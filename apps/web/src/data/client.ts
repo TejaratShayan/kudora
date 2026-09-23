@@ -159,6 +159,8 @@ export interface KudoraApi {
 
   getAdminSettings(): Promise<SettingsBundle>;
   updateAdminSettings(updates: Record<string, unknown>): Promise<SettingsBundle>;
+  /** Clears the per-day and per-recipient send limits for everybody, from now. */
+  resetRecognitionLimits(): Promise<{ resetAt: string }>;
 
   /** Every department, so a rule can be written for one that has none yet. */
   getDepartments(): Promise<DepartmentSummary[]>;
