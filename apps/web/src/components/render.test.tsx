@@ -121,6 +121,41 @@ describe('renders without a DOM', () => {
   });
 
   /**
+   * The card carries the number the LEADERBOARD ranks on, beside the one it
+   * does not.
+   *
+   * Reported from production with a screenshot: an "EARNED" figure that did not
+   * match the board. It never could — it is a spendable balance, which a
+   * celebration grant raises without being a recognition and a redemption
+   * lowers. The word was the bug. Both figures are on the card now, and the one
+   * people compare is present and labelled as a season.
+   */
+  it('BalanceCard separates the spendable balance from what the board counts', () => {
+    const wallet = fx.meBundle.wallet;
+    expect(wallet).not.toBeNull();
+    // The fixture keeps them different on purpose; equal ones would prove nothing.
+    expect(wallet!.earnedThisSeason).not.toBe(wallet!.earnedBalance);
+
+    const html = renderToStaticMarkup(<BalanceCard me={fx.meBundle} wallet={wallet} />);
+
+    expect(html).toContain('برای خرج');
+    expect(html).toContain('کسب‌شده در این فصل');
+    // ۱٬۱۸۰ᵏ spendable and ۱٬۰۵۰ᵏ earned this season, both in Persian digits.
+    expect(html).toContain('۱٬۱۸۰');
+    expect(html).toContain('۱٬۰۵۰');
+  });
+
+  it('BalanceCard omits the season line for a bundle from an older API', () => {
+    // A missing field must not render as zero: "nobody thanked you this season"
+    // is a sentence this card should never say by accident.
+    const { earnedThisSeason: _dropped, ...older } = fx.meBundle.wallet!;
+    const html = renderToStaticMarkup(<BalanceCard me={fx.meBundle} wallet={older} />);
+
+    expect(html).not.toContain('کسب‌شده در این فصل');
+    expect(html).toContain('برای خرج');
+  });
+
+  /**
    * The white screen of 2026-08-19, as a test.
    *
    * `GET /me` returns `wallet: null` until the first allowance grant — for a
@@ -171,7 +206,7 @@ describe('renders without a DOM', () => {
 
     // Both labels present, so the card is there…
     expect(html).toContain('برای بخشش');
-    expect(html).toContain('کسب‌شده');
+    expect(html).toContain('برای خرج');
     // …with dashes rather than zeroes, and the reason underneath.
     expect(html).toContain('—');
     expect(html).toContain('هنوز سهمیه‌ای تخصیص نشده');

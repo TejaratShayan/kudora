@@ -3,9 +3,11 @@ import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { useQueryClient } from '@tanstack/react-query';
 
+import { type Locale } from '@kudora/shared';
+
 import { cn } from '@/lib/cn';
 import { useLocale } from '@/stores/ui';
-import { formatRelativeTime } from '@/lib/format';
+import { formatKudos, formatRelativeTime } from '@/lib/format';
 import { PageHeader } from '@/components/primitives/PageHeader';
 import { EmptyState } from '@/components/primitives/EmptyState';
 import { FeedSkeleton } from '@/components/primitives/Skeleton';
@@ -78,7 +80,7 @@ function Row({ item }: { item: NotificationDto }) {
    * every field is narrowed at this render site, and a payload that does not
    * match renders the generic sentence rather than "undefined thanked you".
    */
-  const text = describe(item, t);
+  const text = describe(item, t, locale);
   const link = linkFor(item);
 
   const body = (
@@ -116,13 +118,17 @@ function Row({ item }: { item: NotificationDto }) {
 
 type Translate = ReturnType<typeof useTranslation>['t'];
 
-function describe(item: NotificationDto, t: Translate): string {
+function describe(item: NotificationDto, t: Translate, locale: Locale): string {
   const name =
     typeof item.payload.senderName === 'string'
       ? item.payload.senderName
       : typeof item.payload.displayName === 'string'
         ? item.payload.displayName
         : null;
+
+  /* Narrowed here like every other payload field: a row written without one
+     renders the sentence that does not promise a number. */
+  const amount = typeof item.payload.amount === 'number' ? item.payload.amount : null;
 
   switch (item.type) {
     case 'RECOGNITION_RECEIVED':
@@ -139,15 +145,25 @@ function describe(item: NotificationDto, t: Translate): string {
       return t('notifications.kind.allowance');
     case 'ALLOWANCE_EXPIRING':
       return t('notifications.kind.expiring');
-    case 'ANNIVERSARY':
-      return t('notifications.kind.anniversary');
     /*
-     * BIRTHDAY is raised for real by the celebrations service and had no branch
-     * here, because the client's type union did not know the type existed. It
-     * fell to `generic` — a birthday gift announced as "Something happened".
+     * BIRTHDAY and ANNIVERSARY are two of the three types anything actually
+     * raises, and both used to announce coins WITHOUT SAYING HOW MANY. The
+     * anniversary one said the anniversary "is coming up", which was the wrong
+     * tense for a notification written at the moment the grant is paid.
+     *
+     * That silence is the other half of the balances bug: a celebration credits
+     * the earned wallet without being a recognition, so somebody's card moves,
+     * their leaderboard row does not, and nothing they were told accounts for
+     * the difference. The amount is in the payload and always has been.
      */
+    case 'ANNIVERSARY':
+      return amount === null
+        ? t('notifications.kind.anniversaryPlain')
+        : t('notifications.kind.anniversary', { amount: formatKudos(amount, locale) });
     case 'BIRTHDAY':
-      return t('notifications.kind.birthday');
+      return amount === null
+        ? t('notifications.kind.birthdayPlain')
+        : t('notifications.kind.birthday', { amount: formatKudos(amount, locale) });
     case 'RECOGNITION_COMMENTED':
       return t('notifications.kind.commented');
     case 'ACHIEVEMENT_AWARDED':

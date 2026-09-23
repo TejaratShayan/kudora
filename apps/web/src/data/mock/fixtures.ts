@@ -298,6 +298,12 @@ export const wallet: WalletDto = {
   heldBalance: 45,
   lifetimeGiven: 4_260,
   lifetimeEarned: 6_915,
+  /*
+   * Deliberately NOT equal to `earnedBalance`. The two measure different things
+   * — a spendable balance against a season's recognitions — and a fixture that
+   * made them match would hide the very case the card now exists to explain.
+   */
+  earnedThisSeason: 1_050,
   updatedAt: hoursAgo(3),
 };
 
@@ -548,6 +554,28 @@ export const notifications: NotificationDto[] = [
     groupKey: null,
     readAt: hoursAgo(50),
     createdAt: hoursAgo(52),
+  },
+  /*
+   * A celebration grant, which is the one coin movement nobody asked for: no
+   * colleague sent it, it appears in no feed, and the only trace of it is a
+   * balance that moved. The payload carries the amount so the sentence can say
+   * how much, rather than leaving somebody to subtract yesterday's number.
+   */
+  {
+    id: id(5, 'notf'),
+    type: 'BIRTHDAY',
+    payload: { amount: 100, reason: 'Birthday gift from the company' },
+    groupKey: null,
+    readAt: null,
+    createdAt: hoursAgo(30),
+  },
+  {
+    id: id(6, 'notf'),
+    type: 'ANNIVERSARY',
+    payload: { amount: 175, yearsOfService: 3, reason: 'Work anniversary' },
+    groupKey: null,
+    readAt: hoursAgo(48),
+    createdAt: hoursAgo(60),
   },
 ];
 

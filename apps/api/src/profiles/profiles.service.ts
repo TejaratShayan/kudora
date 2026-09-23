@@ -21,7 +21,7 @@ import { timelineFor } from '../recognitions/recognition-visibility.js';
 import { effectiveDate, yearsOfServiceOn } from '@kudora/shared';
 import { AppConfigService } from '../config/config.service.js';
 import type { Viewer } from '../recognitions/recognition-visibility.js';
-import { seasonWindow } from '../recognitions/season-window.js';
+import { CREDITED_COLUMNS, countedRecognitions, creditedTo } from '../recognitions/earned-total.js';
 
 @Injectable()
 export class ProfilesService {
@@ -77,7 +77,7 @@ export class ProfilesService {
      * and their row on the board are the two figures somebody naturally compares,
      * and they have to be measured the same way to survive that comparison.
      */
-    const season = await seasonWindow(this.prisma);
+    const counted = await countedRecognitions(this.prisma);
 
     const [received, given, badges, streak, timeline, tagRows] = await Promise.all([
       // Totals count EVERYTHING, private included. A private thank-you is still
@@ -85,17 +85,17 @@ export class ProfilesService {
       // with the wallet it describes — and with the leaderboard, which counts
       // private recognitions for the same reason.
       this.prisma.db.recognition.aggregate({
-        where: { receiverId: user.id, deletedAt: null, ...season },
+        where: { receiverId: user.id, ...counted },
         // Received counts the multiplier's top-up and subtracts what the pair cap
         // forfeited; GIVEN does neither. The receiver keeps the credited value the
         // cap let through, which is what their wallet says — and the sender is
         // credited with the face value they funded, not with a company top-up they
         // did not. Same split as the leaderboard.
-        _sum: { amount: true, bonusAmount: true, forfeitedAmount: true },
+        _sum: CREDITED_COLUMNS,
         _count: true,
       }),
       this.prisma.db.recognition.aggregate({
-        where: { senderId: user.id, deletedAt: null, ...season },
+        where: { senderId: user.id, ...counted },
         _sum: { amount: true },
         _count: true,
       }),
@@ -120,7 +120,7 @@ export class ProfilesService {
         by: ['tagId'],
         // Bounded too: "recognised for" describes the same season the figures
         // above do, or the bars would be a lifetime shape beside seasonal totals.
-        where: { recognition: { receiverId: user.id, deletedAt: null, ...season } },
+        where: { recognition: { receiverId: user.id, ...counted } },
         _count: { tagId: true },
       }),
     ]);
@@ -165,10 +165,11 @@ export class ProfilesService {
         recognitionsGiven: given._count,
         distinctColleagues: distinctSenders.length,
       },
-      earned:
-        (received._sum.amount ?? 0) +
-        (received._sum.bonusAmount ?? 0) -
-        (received._sum.forfeitedAmount ?? 0),
+      earned: creditedTo({
+        amount: received._sum.amount ?? 0,
+        bonusAmount: received._sum.bonusAmount ?? 0,
+        forfeitedAmount: received._sum.forfeitedAmount ?? 0,
+      }),
       given: given._sum.amount ?? 0,
       streak: streak === null ? null : { current: streak.currentMonths, longest: streak.longestMonths },
       badges,

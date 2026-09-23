@@ -21,7 +21,7 @@ import { CurrentUser } from '../auth/auth.decorators.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { Prisma } from '../generated/prisma/client.js';
 import type { Principal } from '../auth/principal.service.js';
-import { seasonWindow } from '../recognitions/season-window.js';
+import { countedRecognitions, creditedTo } from '../recognitions/earned-total.js';
 
 /**
  * The public shape of a person. Deliberately narrow: a display name, a face, a
@@ -207,9 +207,12 @@ export class PeopleController {
 
     const ids = users.map((u) => u.id);
 
-    // The same window the profile measures its "this season" figures over — see
-    // seasonWindow, which exists so the two cannot drift apart again.
-    const season = await seasonWindow(this.prisma);
+    /*
+     * The same window, the same exclusions and the same arithmetic the profile
+     * and the balances card use — see `earned-total.ts`, which exists so the
+     * three figures people compare cannot drift apart again.
+     */
+    const counted = await countedRecognitions(this.prisma);
 
     // One pass over the season's recognitions rather than a query per person.
     const recognitions = await this.prisma.db.recognition.findMany({
@@ -234,8 +237,13 @@ export class PeopleController {
          *
          * This is also what makes the figure comparable to the wallet again,
          * which is where the question started.
+         *
+         * Withdrawn ones are NOT included, which this query was alone in getting
+         * wrong: it carried no `deletedAt` filter at all, so a moderated
+         * recognition would have kept its coins on the board after leaving every
+         * other surface. `countedRecognitions` carries both rules now.
          */
-        ...season,
+        ...counted,
       },
       select: {
         senderId: true,
@@ -283,10 +291,7 @@ export class PeopleController {
        * the company pool paid the rest, so crediting them with the top-up would
        * rank them for generosity they did not fund.
        */
-      earned.set(
-        r.receiverId,
-        (earned.get(r.receiverId) ?? 0) + r.amount + r.bonusAmount - r.forfeitedAmount,
-      );
+      earned.set(r.receiverId, (earned.get(r.receiverId) ?? 0) + creditedTo(r));
       given.set(r.senderId, (given.get(r.senderId) ?? 0) + r.amount);
       const mix = tagCounts.get(r.receiverId) ?? new Map<string, number>();
       for (const t of r.tags) mix.set(t.tag.slug, (mix.get(t.tag.slug) ?? 0) + 1);

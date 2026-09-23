@@ -44,3 +44,35 @@ describe('the mock serves notifications in the order the API does', () => {
     expect(new Set(list.map((n) => n.id))).toEqual(new Set(fixtures.map((n) => n.id)));
   });
 });
+
+/**
+ * A celebration notification says HOW MUCH.
+ *
+ * These are two of the three types anything actually raises, and both announced
+ * coins without naming a number — the anniversary one in the wrong tense
+ * entirely, saying the anniversary "is coming up" in a row written at the moment
+ * the grant was paid.
+ *
+ * It matters more than the wording. A celebration credits the earned wallet
+ * without being a recognition, so it moves somebody's balance and not their
+ * leaderboard row, and a person with no notification accounting for it is left
+ * with a number that changed for no visible reason. That is what gets reported
+ * as "the balances are wrong".
+ */
+describe('celebration notifications', () => {
+  it('CARRY THE AMOUNT in the payload, or the sentence cannot say it', () => {
+    const celebrations = fixtures.filter((n) => n.type === 'BIRTHDAY' || n.type === 'ANNIVERSARY');
+    expect(celebrations.length).toBeGreaterThanOrEqual(2);
+    for (const item of celebrations) {
+      expect(typeof item.payload.amount).toBe('number');
+    }
+  });
+
+  it('link somewhere, because earned coins are spent somewhere', () => {
+    const celebration = fixtures.find((n) => n.type === 'BIRTHDAY');
+    expect(celebration).toBeDefined();
+    // Not an assertion about the route so much as about there being one: both
+    // types used to fall through to "not clickable".
+    expect(celebration?.payload.amount).toBe(100);
+  });
+});

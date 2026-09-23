@@ -30,6 +30,7 @@ import { RECOGNITION_RULES, ANTI_TRADING_DEFAULTS, CURRENT_RELEASE } from '@kudo
 import { CurrentUser } from '../auth/auth.decorators.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { SettingsService } from '../settings/settings.service.js';
+import { earnedThisSeason } from '../recognitions/earned-total.js';
 import type { Principal } from '../auth/principal.service.js';
 
 const USER_SELECT = {
@@ -94,7 +95,7 @@ export class MeController {
       orderBy: { opensAt: 'desc' },
     });
 
-    const [user, wallet, unreadNotifications, settings] = await Promise.all([
+    const [user, wallet, unreadNotifications, settings, earnedSeason] = await Promise.all([
       this.prisma.db.user.findUniqueOrThrow({
         where: { id: principal.user.id },
         select: USER_SELECT,
@@ -114,6 +115,21 @@ export class MeController {
         where: { userId: principal.user.id, readAt: null },
       }),
       this.effectiveSettings(),
+      /*
+       * What the LEADERBOARD says this person has earned, on the bundle the
+       * sidebar reads.
+       *
+       * The card's big figure is `earnedBalance`, which is a spendable balance
+       * and cannot equal a season total: a celebration grant adds to it without
+       * being a recognition, redeeming a reward takes from it, and the rollover
+       * carries it into the next month. People compared it with their row on the
+       * board anyway — it was labelled "earned" and sat one click away — and
+       * reported the difference as a bug three times.
+       *
+       * So the card now shows both, and this is the one the board ranks on,
+       * measured by the same function the board itself calls.
+       */
+      earnedThisSeason(this.prisma, principal.user.id),
     ]);
 
     const grantedThisPeriod =
@@ -176,6 +192,13 @@ export class MeController {
                * granted, not a separate event.
                */
               granted: grantedThisPeriod,
+              /**
+               * Recognitions received this season, credited exactly as the
+               * leaderboard credits them. NOT a wallet column and not spendable:
+               * it is the figure beside the balance, so the two numbers somebody
+               * compares are on the same card.
+               */
+              earnedThisSeason: earnedSeason,
             },
       period,
       unreadNotifications,

@@ -97,7 +97,12 @@ export const en = {
 
   wallet: {
     toGive: 'To give',
-    earned: 'Earned',
+    /*
+     * "To spend", not "earned". The figure under it is a spendable balance, and
+     * calling it "earned" is what made people compare it with the leaderboard.
+     */
+    toSpend: 'To spend',
+    earnedThisSeason: 'earned this season',
     reserved: 'reserved',
     givenThisMonth: 'given this month',
     notGranted: 'No allowance yet',
@@ -787,8 +792,10 @@ export const en = {
       redemption: 'A reward request of yours was decided.',
       allowance: 'Your monthly allowance arrived.',
       expiring: 'Your allowance expires soon — it cannot be kept.',
-      anniversary: 'A work anniversary of yours is coming up.',
-      birthday: 'Happy birthday — there are Kudos in your wallet.',
+      anniversary: 'Happy work anniversary — {{amount}} Kudos are in your wallet.',
+      anniversaryPlain: 'Happy work anniversary — there are Kudos in your wallet.',
+      birthday: 'Happy birthday — {{amount}} Kudos are in your wallet.',
+      birthdayPlain: 'Happy birthday — there are Kudos in your wallet.',
       commented: 'Somebody replied to your recognition.',
       achievement: 'You earned an achievement.',
       surveyOpen: 'A survey is open for you.',

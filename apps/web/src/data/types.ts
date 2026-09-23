@@ -135,6 +135,20 @@ export interface WalletDto {
    * read zero for them permanently.
    */
   granted?: number;
+  /**
+   * Recognitions received this season, credited exactly as the LEADERBOARD
+   * credits them.
+   *
+   * Not a wallet column and not spendable. It is here because `earnedBalance` —
+   * the figure beside it — is a spendable balance that a celebration grant adds
+   * to, a reward redemption takes from, and the rollover carries forward, so it
+   * cannot equal a season total and never could. People compared the two anyway
+   * and reported the gap as a bug, so the card shows both.
+   *
+   * Optional: a bundle from an older API has no such field, and the card omits
+   * the line rather than rendering a zero that reads as "nobody thanked you".
+   */
+  earnedThisSeason?: number;
   updatedAt: string;
 }
 

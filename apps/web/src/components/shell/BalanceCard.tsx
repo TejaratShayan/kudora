@@ -110,7 +110,21 @@ export function BalanceCard({ me, wallet }: { me: MeBundle; wallet: WalletDto | 
 
       <hr className="my-3 border-0 border-t border-line-soft" />
 
-      <span className="label-caps">{t('wallet.earned')}</span>
+      {/*
+        "TO SPEND", not "EARNED", and the relabel is the fix rather than the
+        cosmetics around it.
+
+        `earnedBalance` is a SPENDABLE BALANCE. A celebration grant adds to it
+        without being a recognition, redeeming a reward takes from it, and the
+        rollover carries it into next month — so it cannot equal what the
+        leaderboard says somebody earned, and never could. Under the word
+        "earned", one click from a board headed with the same word, people
+        compared them and reported the difference as a bug. Three times.
+
+        Both numbers are now on the card: what you can spend, and what the board
+        ranks you on, which `/me` gets from the function the board itself calls.
+      */}
+      <span className="label-caps">{t('wallet.toSpend')}</span>
       <div className="mt-1 flex items-baseline justify-between gap-2">
         <p className={cn('text-[26px] leading-8 font-semibold tracking-[-0.02em] text-accent-strong', mono)}>
           <bdi>{formatKudos(wallet.earnedBalance, locale)}</bdi>
@@ -131,6 +145,19 @@ export function BalanceCard({ me, wallet }: { me: MeBundle; wallet: WalletDto | 
           </span>
         )}
       </div>
+
+      {/*
+        Mirrors "given this month" under the block above: a balance, then the
+        flow that explains it. Absent on a bundle from an older API rather than
+        rendered as zero — "nobody has thanked you this season" is a sentence
+        this card must not say by accident.
+      */}
+      {wallet.earnedThisSeason !== undefined && (
+        <p className="mt-1.5 text-xs text-muted-2">
+          <bdi className={mono}>{formatKudos(wallet.earnedThisSeason, locale)}</bdi>{' '}
+          {t('wallet.earnedThisSeason')}
+        </p>
+      )}
     </div>
   );
 }
@@ -160,7 +187,7 @@ function EmptyBalances() {
 
       <hr className="my-3 border-0 border-t border-line-soft" />
 
-      <span className="label-caps">{t('wallet.earned')}</span>
+      <span className="label-caps">{t('wallet.toSpend')}</span>
       <p className="mt-1 text-[26px] leading-8 font-semibold tracking-[-0.02em] text-muted-3">—</p>
 
       <p className="mt-3 text-xs font-semibold text-ink">{t('wallet.notGranted')}</p>
