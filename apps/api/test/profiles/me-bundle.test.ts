@@ -1,10 +1,11 @@
-import { CURRENT_RELEASE } from '@kudora/shared';
+import { CURRENT_RELEASE, fromJalali, toJalali } from '@kudora/shared';
 import { describe, expect, it } from 'vitest';
 
 import { MeController } from '../../src/profiles/me.controller.js';
 import { SettingsService } from '../../src/settings/settings.service.js';
-import { makePeriod, makeUser, prisma } from '../setup/db.js';
+import { makePeriod, makeReward, makeUser, prisma } from '../setup/db.js';
 import type { PrismaService } from '../../src/prisma/prisma.service.js';
+import type { AppConfigService } from '../../src/config/config.service.js';
 import type { Principal } from '../../src/auth/principal.service.js';
 
 /**
@@ -23,7 +24,11 @@ import type { Principal } from '../../src/auth/principal.service.js';
 
 function controller() {
   const prismaService = { db: prisma } as unknown as PrismaService;
-  return new MeController(prismaService, new SettingsService(prismaService));
+  return new MeController(
+    prismaService,
+    new SettingsService(prismaService),
+    { company: { timezone: 'Asia/Tehran' } } as unknown as AppConfigService,
+  );
 }
 
 const asPrincipal = (id: string, roles: string[] = ['EMPLOYEE']): Principal =>
@@ -244,5 +249,77 @@ describe('release notes', () => {
     });
 
     expect((await controller().me(asPrincipal(user.id))).showReleaseNotes).toBe(false);
+  });
+});
+
+/**
+ * "Spent this year", computed where the redemptions are.
+ *
+ * The rewards page summed whatever `/redemptions/mine` returned: the latest
+ * fifty requests, with no date bound. Under a heading saying "this year" it
+ * showed all-time spending — and for anybody past fifty requests, not even that.
+ */
+describe('spent this year', () => {
+  async function redeemed(
+    userId: string,
+    cost: number,
+    createdAt: Date,
+    status: 'REQUESTED' | 'APPROVED' | 'FULFILLED' | 'REJECTED' | 'CANCELLED' = 'FULFILLED',
+  ): Promise<void> {
+    const reward = await makeReward({ cost });
+    await prisma.redemption.create({
+      data: { userId, rewardId: reward.id, cost, status, createdAt, quarterKey: '2026-Q3' },
+    });
+  }
+
+  async function spent(userId: string): Promise<number | undefined> {
+    const period = await makePeriod({ status: 'OPEN' });
+    await prisma.wallet.upsert({
+      where: { userId_periodId: { userId, periodId: period.id } },
+      create: { userId, periodId: period.id },
+      update: {},
+    });
+    const bundle = await controller().me(asPrincipal(userId));
+    return (bundle.wallet as { spentThisYear?: number } | null)?.spentThisYear;
+  }
+
+  const thisYear = toJalali(new Date()).year;
+
+  it('COUNTS ONLY THIS JALALI YEAR — last year\u2019s spending is not this year\u2019s', async () => {
+    const user = await makeUser();
+    await redeemed(user.id, 45, fromJalali({ year: thisYear, month: 1, day: 5 }));
+    await redeemed(user.id, 300, fromJalali({ year: thisYear - 1, month: 12, day: 20 }));
+
+    expect(await spent(user.id)).toBe(45);
+  });
+
+  it('starts the year at Nowruz, not on 1 January', async () => {
+    const user = await makeUser();
+    // 1 Farvardin is in; the last day of Esfand before it is not — and both can
+    // fall in the same Gregorian year, which is the whole point.
+    await redeemed(user.id, 20, fromJalali({ year: thisYear, month: 1, day: 1 }));
+    await redeemed(user.id, 500, fromJalali({ year: thisYear - 1, month: 12, day: 29 }));
+
+    expect(await spent(user.id)).toBe(20);
+  });
+
+  it('leaves out rejected and withdrawn requests, whose coins came back', async () => {
+    const user = await makeUser();
+    const inYear = fromJalali({ year: thisYear, month: 2, day: 10 });
+    await redeemed(user.id, 60, inYear, 'FULFILLED');
+    await redeemed(user.id, 40, inYear, 'REQUESTED');
+    await redeemed(user.id, 999, inYear, 'REJECTED');
+    await redeemed(user.id, 888, inYear, 'CANCELLED');
+
+    // Waiting counts: the hold has already left the balance.
+    expect(await spent(user.id)).toBe(100);
+  });
+
+  it('COUNTS PAST FIFTY — the old sum stopped at the endpoint\u2019s page size', async () => {
+    const user = await makeUser();
+    const inYear = fromJalali({ year: thisYear, month: 3, day: 1 });
+    for (let i = 0; i < 55; i++) await redeemed(user.id, 10, inYear);
+
+    expect(await spent(user.id)).toBe(550);
   });
 });

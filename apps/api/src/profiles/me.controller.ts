@@ -25,12 +25,13 @@
  */
 import { Controller, Get, Patch } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
-import { RECOGNITION_RULES, ANTI_TRADING_DEFAULTS, CURRENT_RELEASE } from '@kudora/shared';
+import { RECOGNITION_RULES, ANTI_TRADING_DEFAULTS, CURRENT_RELEASE, toJalali } from '@kudora/shared';
 
 import { CurrentUser } from '../auth/auth.decorators.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { SettingsService } from '../settings/settings.service.js';
-import { earnedThisSeason } from '../recognitions/earned-total.js';
+import { AppConfigService } from '../config/config.service.js';
+import { earnedThisSeason, jalaliYearBounds } from '../recognitions/earned-total.js';
 import type { Principal } from '../auth/principal.service.js';
 
 const USER_SELECT = {
@@ -61,6 +62,8 @@ export class MeController {
   constructor(
     private readonly prisma: PrismaService,
     private readonly settings: SettingsService,
+    /* For the Jalali year bound on `spentThisYear`. */
+    private readonly config: AppConfigService,
   ) {}
 
   /**
@@ -95,7 +98,7 @@ export class MeController {
       orderBy: { opensAt: 'desc' },
     });
 
-    const [user, wallet, unreadNotifications, settings, earnedSeason] = await Promise.all([
+    const [user, wallet, unreadNotifications, settings, earnedSeason, spentYear] = await Promise.all([
       this.prisma.db.user.findUniqueOrThrow({
         where: { id: principal.user.id },
         select: USER_SELECT,
@@ -130,6 +133,7 @@ export class MeController {
        * measured by the same function the board itself calls.
        */
       earnedThisSeason(this.prisma, principal.user.id),
+      this.spentThisYear(principal.user.id),
     ]);
 
     const grantedThisPeriod =
@@ -199,6 +203,12 @@ export class MeController {
                * compares are on the same card.
                */
               earnedThisSeason: earnedSeason,
+              /**
+               * Rewards requested this JALALI year, excluding the ones that were
+               * rejected or withdrawn. See `spentThisYear` below for why this
+               * moved off the client.
+               */
+              spentThisYear: spentYear,
             },
       period,
       unreadNotifications,
@@ -221,6 +231,37 @@ export class MeController {
    * The rules as they are RIGHT NOW, with the shared constants as fallbacks for
    * a key the Setting table has not been seeded with yet.
    */
+  /**
+   * What somebody spent on rewards this year — a figure the rewards page had
+   * been computing on the client, and getting wrong twice over.
+   *
+   * It summed whatever `/redemptions/mine` returned, which is the latest FIFTY
+   * requests with no date bound at all. So under a heading that said "this
+   * year" it showed all-time spending, and for anybody past fifty requests it
+   * silently stopped counting the oldest ones — an all-time figure that was not
+   * even all of time.
+   *
+   * The year is JALALI, starting at Nowruz, like the leaderboard's year tab and
+   * every other period in the product. Rejected and withdrawn requests are
+   * excluded because their coins came back; everything else — waiting,
+   * approved, fulfilled — is money that has left.
+   */
+  private async spentThisYear(userId: string): Promise<number> {
+    const { opensAt, closesAt } = jalaliYearBounds(
+      toJalali(new Date()).year,
+      this.config.company.timezone,
+    );
+    const spent = await this.prisma.db.redemption.aggregate({
+      where: {
+        userId,
+        status: { notIn: ['REJECTED', 'CANCELLED'] },
+        createdAt: { gte: opensAt, lt: closesAt },
+      },
+      _sum: { cost: true },
+    });
+    return spent._sum.cost ?? 0;
+  }
+
   private async effectiveSettings() {
     const [minAmount, maxAmount, messageMinLength, messageMaxLength, maxTags, pairSpendableCapPerSeason] =
       await Promise.all([

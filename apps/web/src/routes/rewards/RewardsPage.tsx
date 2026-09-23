@@ -31,6 +31,7 @@ export default function RewardsPage() {
   const mine = useMyRedemptions();
 
   const spendable = me.data?.wallet?.earnedBalance ?? 0;
+  const spentThisYear = me.data?.wallet?.spentThisYear;
   const items = (rewards.data ?? []).filter((reward) => reward.isActive);
 
   return (
@@ -71,19 +72,20 @@ export default function RewardsPage() {
         <SectionHeading
           className="mb-3"
           action={
-            <div className="text-end">
-              <span className="label-caps">{t('rewards.spentThisYear')}</span>
-              <p className={cn('text-2xl font-semibold text-ink', mono)}>
-                <bdi>
-                  {formatKudos(
-                    (mine.data ?? [])
-                      .filter((row) => row.status !== 'REJECTED' && row.status !== 'CANCELLED')
-                      .reduce((sum, row) => sum + row.cost, 0),
-                    locale,
-                  )}
-                </bdi>
-              </p>
-            </div>
+            /*
+              From the server, and absent rather than guessed when it is not
+              there. This was summed here from `/redemptions/mine`, which is the
+              latest fifty requests with no date bound — so "spent this year"
+              was all-time spending, and for a heavy user not even that.
+            */
+            spentThisYear === undefined ? undefined : (
+              <div className="text-end">
+                <span className="label-caps">{t('rewards.spentThisYear')}</span>
+                <p className={cn('text-2xl font-semibold text-ink', mono)}>
+                  <bdi>{formatKudos(spentThisYear, locale)}</bdi>
+                </p>
+              </div>
+            )
           }
         >
           {t('rewards.yours')}

@@ -304,6 +304,7 @@ export const wallet: WalletDto = {
    * made them match would hide the very case the card now exists to explain.
    */
   earnedThisSeason: 1_050,
+  spentThisYear: 180,
   updatedAt: hoursAgo(3),
 };
 

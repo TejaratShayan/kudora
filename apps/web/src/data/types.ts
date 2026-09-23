@@ -149,6 +149,16 @@ export interface WalletDto {
    * the line rather than rendering a zero that reads as "nobody thanked you".
    */
   earnedThisSeason?: number;
+  /**
+   * Rewards requested this JALALI year, rejected and withdrawn ones excluded.
+   *
+   * Server-computed because the client could not get it right: it summed the
+   * latest fifty redemptions with no date bound, so "spent this year" was
+   * all-time spending, truncated at fifty. Optional for the same reason as the
+   * field above — an older API omits it, and the page hides the figure rather
+   * than printing a wrong one.
+   */
+  spentThisYear?: number;
   updatedAt: string;
 }
 

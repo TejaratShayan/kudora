@@ -289,12 +289,19 @@ export function useNotifications() {
  * person just looked at — and `qk.leaderboard` stays the PREFIX, so the
  * invalidations that already exist (an avatar change, a suspension) still clear
  * all three.
+ *
+ * NO `placeholderData`. It was here, and it meant that switching from Season to
+ * Year put "امسال" in the heading instantly while the rows underneath were still
+ * the season's, until the year's response arrived. On a slow link that is long
+ * enough to read a number, compare it with what you expected for the year, and
+ * report it as wrong — which is exactly what a leaderboard with a heading over
+ * someone else's numbers deserves. A tab you have already opened is cached and
+ * switches instantly; one you have not shows a skeleton, not a lie.
  */
 export function useLeaderboard(range: LeaderboardRange) {
   return useQuery({
     queryKey: qk.leaderboardRange(range),
     queryFn: () => api.getLeaderboard(range),
-    placeholderData: (previous) => previous,
   });
 }
 
